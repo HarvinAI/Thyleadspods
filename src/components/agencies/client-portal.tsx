@@ -97,7 +97,7 @@ function ClientLogo({ name, size = 56, websiteUrl, logoUrl }: { name: string; si
   if (showFallback) {
     return (
       <div
-        className="rounded-2xl bg-gradient-to-br from-[#6800FF] to-[#4a00b8] text-white flex items-center justify-center font-bold shrink-0 shadow-md shadow-[#6800FF]/20"
+        className="rounded-2xl bg-gradient-to-br from-[#8B2E3A] to-[#4a00b8] text-white flex items-center justify-center font-bold shrink-0 shadow-md shadow-[#8B2E3A]/20"
         style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }}
       >
         {initial}
@@ -576,7 +576,7 @@ export default function ClientPortal() {
                   void saveIntake("submit");
                 }}
                 disabled={intakeSubmitting || isSubmitted}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg disabled:opacity-50"
               >
                 {intakeSubmitting ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />}
                 {isSubmitted ? "Submitted" : "Submit"}
@@ -633,7 +633,7 @@ export default function ClientPortal() {
                 onFocus={() => markMounted(item.key)}
                 title={navCollapsed ? item.label : undefined}
                 className={`w-full rounded-lg text-sm flex items-center transition-colors ${navCollapsed ? "justify-center px-0 py-2.5" : "text-left px-3 py-2 justify-between gap-2"} ${
-                  active ? "bg-[#6800FF] text-white font-semibold shadow-sm" : "text-slate-400 hover:text-white hover:bg-white/5"
+                  active ? "bg-[#8B2E3A] text-white font-semibold shadow-sm" : "text-slate-400 hover:text-white hover:bg-white/5"
                 }`}
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
@@ -687,8 +687,8 @@ export default function ClientPortal() {
         )}
 
         {intake && !intakeLoading && intake.status !== "submitted" && safeTab !== "onboarding" && safeTab !== "inbox" && (
-          <div className="mb-6 rounded-xl border border-[#6800FF]/30 bg-gradient-to-r from-[#f0e6ff] to-white p-4 flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#6800FF] text-white flex items-center justify-center shrink-0">
+          <div className="mb-6 rounded-xl border border-[#8B2E3A]/30 bg-gradient-to-r from-[#FAEFF1] to-white p-4 flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#8B2E3A] text-white flex items-center justify-center shrink-0">
               <ClipboardCheck size={18} />
             </div>
             <div className="min-w-0 flex-1">
@@ -701,7 +701,7 @@ export default function ClientPortal() {
             </div>
             <button
               onClick={() => setOnboardingTab("intake")}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] rounded-lg shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] rounded-lg shrink-0"
             >
               {intake.status === "in_progress" ? "Continue form" : "Open form"} <ChevronRight size={13} />
             </button>
@@ -759,13 +759,13 @@ export default function ClientPortal() {
               <div className="ml-auto inline-flex items-center gap-1 bg-slate-100 rounded-xl p-1">
                 <button
                   onClick={() => setVerifiedDbView("accounts")}
-                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${verifiedDbView === "accounts" ? "bg-white text-[#6800FF] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${verifiedDbView === "accounts" ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
                 >
                   Accounts
                 </button>
                 <button
                   onClick={() => setVerifiedDbView("leads")}
-                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${verifiedDbView === "leads" ? "bg-white text-[#6800FF] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${verifiedDbView === "leads" ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
                 >
                   Leads
                 </button>
@@ -818,13 +818,13 @@ export default function ClientPortal() {
               <div className="ml-auto inline-flex items-center gap-1 bg-slate-100 rounded-xl p-1">
                 <button
                   onClick={() => setDataBuildingView("accounts")}
-                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${dataBuildingView === "accounts" ? "bg-white text-[#6800FF] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${dataBuildingView === "accounts" ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
                 >
                   Accounts
                 </button>
                 <button
                   onClick={() => setDataBuildingView("leads")}
-                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${dataBuildingView === "leads" ? "bg-white text-[#6800FF] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${dataBuildingView === "leads" ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
                 >
                   Leads
                 </button>
@@ -953,7 +953,7 @@ export default function ClientPortal() {
                     </div>
                   )}
                   {selected.meetingLink && (
-                    <a href={selected.meetingLink} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-[#6800FF] hover:text-[#5800DD]">
+                    <a href={selected.meetingLink} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-[#8B2E3A] hover:text-[#70232E]">
                       <Video size={13} /> Join Meeting
                     </a>
                   )}
@@ -972,7 +972,7 @@ export default function ClientPortal() {
                     </div>
                   )}
                   {selected.contactEmail && (
-                    <a href={`mailto:${selected.contactEmail}`} className="flex items-center gap-2 text-sm text-[#6800FF] hover:text-[#5800DD]">
+                    <a href={`mailto:${selected.contactEmail}`} className="flex items-center gap-2 text-sm text-[#8B2E3A] hover:text-[#70232E]">
                       <Mail size={13} /> {selected.contactEmail}
                     </a>
                   )}
@@ -1002,9 +1002,9 @@ export default function ClientPortal() {
                 </div>
               )}
 
-              <div className="bg-[#6800FF]/5 rounded-xl p-4 border border-[#6800FF]/10">
+              <div className="bg-[#8B2E3A]/5 rounded-xl p-4 border border-[#8B2E3A]/10">
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-[10px] font-semibold text-[#6800FF] uppercase flex items-center gap-1.5">
+                  <p className="text-[10px] font-semibold text-[#8B2E3A] uppercase flex items-center gap-1.5">
                     <MessageSquare size={11} /> Remarks
                   </p>
                   {remarks[selected.meetingId]?.updatedAt && (
@@ -1101,7 +1101,7 @@ function ChangePasswordModal({ email, onClose }: { email: string; onClose: () =>
       >
         <div className="px-6 pt-6 pb-5 border-b border-slate-100 flex items-start justify-between gap-3">
           <div className="flex items-start gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center shrink-0">
               <KeyRound size={17} />
             </div>
             <div className="min-w-0">
@@ -1200,7 +1200,7 @@ function ChangePasswordModal({ email, onClose }: { email: string; onClose: () =>
                 <button
                   onClick={submit}
                   disabled={!canSubmit}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#6800FF] hover:bg-[#5800DD] disabled:bg-slate-300 rounded-lg shadow-sm transition-colors"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 rounded-lg shadow-sm transition-colors"
                 >
                   {busy ? <><Loader2 size={13} className="animate-spin" /> Saving…</> : <>Update password</>}
                 </button>
@@ -1235,12 +1235,12 @@ function PwField({ label, value, onChange, show, onToggle, autoFocus, placeholde
           onKeyDown={(e) => { if (e.key === "Enter" && onEnter) onEnter(); }}
           autoFocus={autoFocus}
           placeholder={placeholder}
-          className="w-full pl-3 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:border-[#6800FF] focus:bg-white focus:ring-2 focus:ring-[#6800FF]/15 transition-colors"
+          className="w-full pl-3 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:border-[#8B2E3A] focus:bg-white focus:ring-2 focus:ring-[#8B2E3A]/15 transition-colors"
         />
         <button
           type="button"
           onClick={onToggle}
-          className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-[#6800FF] transition-colors"
+          className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-[#8B2E3A] transition-colors"
           tabIndex={-1}
           aria-label={show ? "Hide password" : "Show password"}
         >
@@ -1262,7 +1262,7 @@ function ReqChip({ ok, label }: { ok: boolean; label: string }) {
     <span
       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold border transition-colors ${
         ok
-          ? "bg-[#f0e6ff] text-[#6800FF] border-[#6800FF]/30"
+          ? "bg-[#FAEFF1] text-[#8B2E3A] border-[#8B2E3A]/30"
           : "bg-white text-slate-400 border-slate-200"
       }`}
     >
@@ -1491,10 +1491,10 @@ function CampaignsSection({ smartlead, loading, error, projectId }: CampaignsSec
                 key={t.key}
                 onClick={() => setStatusTab(t.key)}
                 className={`pb-2.5 text-[11.5px] font-bold uppercase tracking-wider transition-colors border-b-2 ${
-                  active ? "text-[#6800FF] border-[#6800FF]" : "text-slate-500 hover:text-slate-700 border-transparent"
+                  active ? "text-[#8B2E3A] border-[#8B2E3A]" : "text-slate-500 hover:text-slate-700 border-transparent"
                 }`}
               >
-                {t.label} <span className={active ? "text-[#6800FF]" : "text-slate-400"}>({t.count})</span>
+                {t.label} <span className={active ? "text-[#8B2E3A]" : "text-slate-400"}>({t.count})</span>
               </button>
             );
           })}
@@ -1505,7 +1505,7 @@ function CampaignsSection({ smartlead, loading, error, projectId }: CampaignsSec
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search campaign"
-            className="w-56 pl-7 pr-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]"
+            className="w-56 pl-7 pr-2 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]"
           />
         </div>
       </div>
@@ -1686,7 +1686,7 @@ function CampaignDetailFullView({
                   return (
                     <div key={s.id ?? idx} className="bg-white border border-slate-200 rounded-xl overflow-hidden">
                       <div className="px-4 py-2.5 border-b border-slate-100 flex items-center gap-3">
-                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#f0e6ff] text-[#6800FF] text-[11px] font-bold">
+                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#FAEFF1] text-[#8B2E3A] text-[11px] font-bold">
                           {s.seq_number ?? idx + 1}
                         </span>
                         <div className="min-w-0 flex-1">
@@ -1711,7 +1711,7 @@ function CampaignDetailFullView({
                             )}
                             {v.email_body && (
                               <div
-                                className="prose prose-sm max-w-none text-[12px] leading-[1.6] text-slate-700 [&_a]:text-[#6800FF] [&_p]:my-1 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0"
+                                className="prose prose-sm max-w-none text-[12px] leading-[1.6] text-slate-700 [&_a]:text-[#8B2E3A] [&_p]:my-1 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0"
                                 dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(v.email_body) }}
                               />
                             )}
@@ -1776,7 +1776,7 @@ function DetailHeader({ name, status, onBack }: { name: string; status?: string;
     <header className="px-6 py-4 border-b border-slate-200 flex items-center gap-3 flex-wrap">
       <button
         onClick={onBack}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-[#6800FF] bg-slate-50 hover:bg-[#f0e6ff] border border-slate-200 hover:border-[#6800FF]/30 rounded-lg transition-colors"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-[#8B2E3A] bg-slate-50 hover:bg-[#FAEFF1] border border-slate-200 hover:border-[#8B2E3A]/30 rounded-lg transition-colors"
       >
         <ChevronRight size={13} className="rotate-180" /> Back to campaigns
       </button>
@@ -2018,7 +2018,7 @@ function DashboardView({
     { key: "signupCompleted", label: "Signup Completed", value: signupCompletedScoped, trend: trendPct((m) => m.meetingStatus === "signupCompleted"), accent: "#22c55e" },
     { key: "firstTransactionDone", label: "First Transaction", value: firstTxnScoped, trend: trendPct((m) => m.meetingStatus === "firstTransactionDone"), accent: "#ec4899" },
   ] : [
-    { key: "all", label: "Total Meetings", value: totalInScope, trend: trendTotal, accent: "#6800FF" },
+    { key: "all", label: "Total Meetings", value: totalInScope, trend: trendTotal, accent: "#8B2E3A" },
     { key: "pipeline", label: "Pipeline", value: pipelineCount, trend: trendPipeline, accent: "#f59e0b" },
     { key: "scheduled", label: "Scheduled", value: scheduledCount, trend: trendScheduled, accent: "#0ea5e9" },
     { key: "done", label: "Meeting Happened", value: doneCount, trend: trendDone, accent: "#10b981" },
@@ -2035,7 +2035,7 @@ function DashboardView({
           <select
             value={monthFilter}
             onChange={(e) => setMonthFilter(e.target.value)}
-            className="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] hover:border-slate-300 min-w-[120px]"
+            className="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] hover:border-slate-300 min-w-[120px]"
           >
             <option value="all">All months</option>
             {monthOptions.map((m) => <option key={m} value={m}>{m}</option>)}
@@ -2043,7 +2043,7 @@ function DashboardView({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
-            className="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] hover:border-slate-300 min-w-[140px]"
+            className="px-3 py-2 text-xs font-medium bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] hover:border-slate-300 min-w-[140px]"
           >
             <option value="all">All Statuses</option>
             {(isWise ? WISE_PIPELINE_STATUSES : (["pipeline", "scheduled", "done"] as MeetingStatus[])).map((s) => (
@@ -2057,7 +2057,7 @@ function DashboardView({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search…"
-              className="w-44 pl-8 pr-2 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF]"
+              className="w-44 pl-8 pr-2 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]"
             />
           </div>
           {filtersAreActive && (
@@ -2090,7 +2090,7 @@ function DashboardView({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
         <div className="lg:col-span-2 bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
           <div className="flex items-center gap-2 mb-3">
-            <span className="w-7 h-7 rounded-lg bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center"><BarChart3 size={15} /></span>
+            <span className="w-7 h-7 rounded-lg bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center"><BarChart3 size={15} /></span>
             <h3 className="text-[15px] font-bold text-slate-900">Meeting Summary</h3>
           </div>
           <div className="flex items-start gap-8 flex-wrap mb-4">
@@ -2115,7 +2115,7 @@ function DashboardView({
                   const mon = parts[1] ? MONTH_NAMES[Number(parts[1]) - 1]?.slice(0, 3) : "";
                   const day = parts[2] || "";
                   return (
-                    <button key={m.id || m.meetingId || i} onClick={() => onOpen(m)} className="w-full text-left flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-100 hover:border-[#6800FF]/30 hover:bg-violet-50/40 transition-colors">
+                    <button key={m.id || m.meetingId || i} onClick={() => onOpen(m)} className="w-full text-left flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-100 hover:border-[#8B2E3A]/30 hover:bg-violet-50/40 transition-colors">
                       <span className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex flex-col items-center justify-center shrink-0 leading-none">
                         <span className="text-[8px] font-bold uppercase">{mon}</span>
                         <span className="text-[13px] font-bold">{day}</span>
@@ -2125,14 +2125,14 @@ function DashboardView({
                         <p className="text-[10.5px] text-slate-500 truncate">{m.meetingTime || ""}{m.contactName ? ` · ${m.contactName}` : ""}</p>
                       </div>
                       {m.meetingLink ? (
-                        <a href={m.meetingLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="shrink-0 inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#6800FF] hover:underline"><Video size={11} /> Join</a>
+                        <a href={m.meetingLink} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="shrink-0 inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#8B2E3A] hover:underline"><Video size={11} /> Join</a>
                       ) : <ChevronRight size={14} className="text-slate-300 shrink-0" />}
                     </button>
                   );
                 })}
               </div>
               <div className="mt-3 pt-3 border-t border-slate-100">
-                <button onClick={() => { setStatusFilter("scheduled"); setMonthFilter("all"); }} className="w-full flex items-center justify-center px-3 py-2 text-[12.5px] font-semibold text-[#6800FF] bg-violet-50 hover:bg-violet-100 rounded-lg">View all upcoming meetings</button>
+                <button onClick={() => { setStatusFilter("scheduled"); setMonthFilter("all"); }} className="w-full flex items-center justify-center px-3 py-2 text-[12.5px] font-semibold text-[#8B2E3A] bg-violet-50 hover:bg-violet-100 rounded-lg">View all upcoming meetings</button>
               </div>
             </>
           )}
@@ -2146,7 +2146,7 @@ function DashboardView({
             {!tableFlipped && (
               <div className="flex items-center gap-1.5">
                 {(([["all", "All"], ...statCards.filter((c) => c.key !== "all").map((c) => [c.key, c.label] as [typeof statusFilter, string])]) as Array<[typeof statusFilter, string]>).map(([k, lbl]) => (
-                  <button key={k} onClick={() => setStatusFilter(k)} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded-lg border transition-colors ${statusFilter === k ? "bg-[#6800FF] text-white border-[#6800FF]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"}`}>{lbl}</button>
+                  <button key={k} onClick={() => setStatusFilter(k)} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded-lg border transition-colors ${statusFilter === k ? "bg-[#8B2E3A] text-white border-[#8B2E3A]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"}`}>{lbl}</button>
                 ))}
               </div>
             )}
@@ -2158,7 +2158,7 @@ function DashboardView({
             <button
               type="button"
               onClick={() => setTableFlipped((v) => !v)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[11px] font-semibold text-slate-600 hover:text-[#6800FF] hover:border-[#6800FF]/40 shadow-sm transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-slate-200 text-[11px] font-semibold text-slate-600 hover:text-[#8B2E3A] hover:border-[#8B2E3A]/40 shadow-sm transition-colors"
               title={tableFlipped ? "Show all meetings" : "Show Not Interested / No Show drop-offs"}
             >
               <RefreshCw size={12} /> {tableFlipped ? "All meetings" : `Drop-offs (${dropoffFiltered.length})`}
@@ -2243,9 +2243,9 @@ function DashboardView({
                                       <button
                                         onClick={() => orgAssign.onOpenMember(assignee, name)}
                                         title={`Open ${name || assignee}'s companies`}
-                                        className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-[#6800FF]/8 hover:bg-[#6800FF]/15 border border-[#6800FF]/20 text-[#6800FF] text-[12px] font-semibold transition-colors max-w-[160px]"
+                                        className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-[#8B2E3A]/8 hover:bg-[#8B2E3A]/15 border border-[#8B2E3A]/20 text-[#8B2E3A] text-[12px] font-semibold transition-colors max-w-[160px]"
                                       >
-                                        <span className="w-5 h-5 rounded-full bg-[#6800FF] text-white flex items-center justify-center text-[9px] font-bold shrink-0">{(name || assignee).charAt(0).toUpperCase()}</span>
+                                        <span className="w-5 h-5 rounded-full bg-[#8B2E3A] text-white flex items-center justify-center text-[9px] font-bold shrink-0">{(name || assignee).charAt(0).toUpperCase()}</span>
                                         <span className="truncate">{name || assignee}</span>
                                         <ChevronRight size={12} className="shrink-0 opacity-60" />
                                       </button>
@@ -2255,7 +2255,7 @@ function DashboardView({
                                           <option value="">Unassign</option>
                                           {orgAssign.members.filter((x) => x.email !== assignee).map((x) => <option key={x.email} value={x.email}>Move to {x.name}</option>)}
                                         </select>
-                                        <span className="absolute inset-0 flex items-center justify-center rounded-md text-slate-400 hover:text-[#6800FF] hover:bg-slate-100 transition-colors pointer-events-none"><ChevronDown size={13} /></span>
+                                        <span className="absolute inset-0 flex items-center justify-center rounded-md text-slate-400 hover:text-[#8B2E3A] hover:bg-slate-100 transition-colors pointer-events-none"><ChevronDown size={13} /></span>
                                       </div>
                                     </div>
                                   ) : (
@@ -2283,7 +2283,7 @@ function DashboardView({
                                 return (
                                   <div className="flex items-center gap-2 min-w-0">
                                     <CompanyAvatar domain={acctDomain} company={m.companyName} size={20} />
-                                    <span className={`truncate ${hasDetail ? "text-[#6800FF] font-semibold" : "text-slate-800 font-medium"}`}>{m.companyName || "—"}</span>
+                                    <span className={`truncate ${hasDetail ? "text-[#8B2E3A] font-semibold" : "text-slate-800 font-medium"}`}>{m.companyName || "—"}</span>
                                   </div>
                                 );
                               })()}
@@ -2305,7 +2305,7 @@ function DashboardView({
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   onClick={(e) => e.stopPropagation()}
-                                  className="inline-flex items-center gap-1 text-[#6800FF] hover:underline"
+                                  className="inline-flex items-center gap-1 text-[#8B2E3A] hover:underline"
                                 >
                                   <Video size={11} /> Join
                                 </a>
@@ -2317,7 +2317,7 @@ function DashboardView({
                             <td className="border-b border-slate-100 px-3 py-2 text-slate-700 truncate max-w-[160px]">{m.contactTitle || "—"}</td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap">
                               {m.contactEmail ? (
-                                <a href={`mailto:${m.contactEmail}`} onClick={(e) => e.stopPropagation()} className="text-[#6800FF] hover:underline">{m.contactEmail}</a>
+                                <a href={`mailto:${m.contactEmail}`} onClick={(e) => e.stopPropagation()} className="text-[#8B2E3A] hover:underline">{m.contactEmail}</a>
                               ) : <span className="text-slate-400">—</span>}
                             </td>
                             <td className="border-b border-slate-100 px-3 py-2 whitespace-nowrap text-slate-700 tabular-nums">{m.contactNumber || "—"}</td>
@@ -2355,7 +2355,7 @@ function DashboardView({
 function TrendStatCard({ label, value, trend, accent, active, onClick }: { label: string; value: number; trend: number; accent: string; active: boolean; onClick: () => void }) {
   const up = trend >= 0;
   return (
-    <button onClick={onClick} className={`text-left bg-white border rounded-2xl shadow-sm px-4 py-3.5 flex flex-col justify-between h-full transition-all ${active ? "border-[#6800FF] ring-2 ring-[#6800FF]/15" : "border-slate-200 hover:border-slate-300"}`}>
+    <button onClick={onClick} className={`text-left bg-white border rounded-2xl shadow-sm px-4 py-3.5 flex flex-col justify-between h-full transition-all ${active ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15" : "border-slate-200 hover:border-slate-300"}`}>
       <p className="text-[11px] font-semibold text-slate-500 inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: accent }} /> {label}</p>
       <div className="mt-2">
         <p className="text-[26px] font-extrabold text-slate-900 leading-none tabular-nums">{value.toLocaleString()}</p>
@@ -2403,7 +2403,7 @@ function MeetingSummaryChart({ series, labels }: { series: Array<{ name: string;
         <svg viewBox={`0 0 ${w} ${h}`} className="w-full h-auto" onMouseLeave={() => setHovered(null)}>
           <defs>
             {series.map((s) => (
-              <linearGradient key={s.name} id={`ms-${s.name}`} x1="0" y1="0" x2="0" y2="1">
+              <linearGradient key={s.name} id={`ms-${s.name.replace(/[^a-zA-Z0-9]+/g, "-")}`} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={s.color} stopOpacity="0.18" />
                 <stop offset="100%" stopColor={s.color} stopOpacity="0" />
               </linearGradient>
@@ -2420,7 +2420,7 @@ function MeetingSummaryChart({ series, labels }: { series: Array<{ name: string;
             );
           })}
           {labels.map((lbl, i) => <text key={i} x={xFor(i)} y={padT + innerH + 14} fontSize="8.5" fill={hovered === i ? "#0f172a" : "#94a3b8"} fontWeight={hovered === i ? 700 : 400} textAnchor="middle">{lbl}</text>)}
-          {series.map((s) => <path key={`a-${s.name}`} d={areaPath(s.values)} fill={`url(#ms-${s.name})`} stroke="none" />)}
+          {series.map((s) => <path key={`a-${s.name}`} d={areaPath(s.values)} fill={`url(#ms-${s.name.replace(/[^a-zA-Z0-9]+/g, "-")})`} stroke="none" />)}
           {series.map((s) => <path key={s.name} d={path(s.values)} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" />)}
           {series.map((s) => s.values.map((v, i) => v > 0 ? <circle key={`${s.name}-${i}`} cx={xFor(i)} cy={yFor(v)} r={2.6} fill="#fff" stroke={s.color} strokeWidth={1.6} /> : null))}
           {hovered !== null && (
@@ -2487,9 +2487,9 @@ function PortalUpcomingCard({ meetings, onOpen }: { meetings: ClientDetail[]; on
                   onClick={() => onOpen(m)}
                   className="w-full text-left px-4 py-3 hover:bg-slate-50/70 transition-colors flex items-start gap-3"
                 >
-                  <div className="shrink-0 w-11 h-11 rounded-lg bg-[#f0e6ff] border border-[#6800FF]/15 flex flex-col items-center justify-center">
-                    <span className="text-[8.5px] font-bold uppercase tracking-wider text-[#6800FF] leading-none">{dayName}</span>
-                    <span className="text-[14px] font-bold tabular-nums text-[#6800FF] leading-tight mt-0.5">{dayNum}</span>
+                  <div className="shrink-0 w-11 h-11 rounded-lg bg-[#FAEFF1] border border-[#8B2E3A]/15 flex flex-col items-center justify-center">
+                    <span className="text-[8.5px] font-bold uppercase tracking-wider text-[#8B2E3A] leading-none">{dayName}</span>
+                    <span className="text-[14px] font-bold tabular-nums text-[#8B2E3A] leading-tight mt-0.5">{dayNum}</span>
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-[12.5px] font-semibold text-slate-900 truncate">{m.companyName || "Untitled meeting"}</p>
@@ -2592,7 +2592,7 @@ function RateCell({ num, den, color, lastCol }: { num: number; den: number; colo
   const pctLabel = den > 0 ? `${Math.round(pct * 10) / 10}%` : "0%";
   const numClass = num > 0 ? {
     emerald: "text-emerald-700",
-    violet: "text-[#6800FF]",
+    violet: "text-[#8B2E3A]",
     sky: "text-sky-700",
     amber: "text-amber-700",
     rose: "text-rose-700",
@@ -2616,7 +2616,7 @@ function ProgressRing({ pct, accent }: { pct: number; accent: string }) {
     accent === "paused" ? "#f59e0b" :
     accent === "completed" ? "#64748b" :
     accent === "stopped" ? "#f43f5e" :
-    "#6800FF";
+    "#8B2E3A";
   return (
     <div className="shrink-0 relative" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90">
@@ -2654,7 +2654,7 @@ function StatTile({ label, value, sub, accent, active, onClick }: { label: strin
     accent === "amber" ? "ring-amber-500" :
     accent === "indigo" ? "ring-indigo-500" :
     accent === "rose" ? "ring-rose-500" :
-    "ring-[#6800FF]";
+    "ring-[#8B2E3A]";
   const Tag = onClick ? "button" : "div";
   return (
     <Tag
@@ -2790,7 +2790,7 @@ function AccountsSection({ groups, columns, loading, error }: { groups: ClientAc
     <section className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden flex flex-col" style={{ height: "calc(100vh - 140px)" }}>
       <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-3 border-b border-slate-200 bg-slate-50/60">
         <div className="flex items-center gap-2.5">
-          <span className="w-7 h-7 rounded-md bg-[#f0e6ff] text-[#6800FF] flex items-center justify-center">
+          <span className="w-7 h-7 rounded-md bg-[#FAEFF1] text-[#8B2E3A] flex items-center justify-center">
             <Building2 size={14} />
           </span>
           <div>
@@ -2808,7 +2808,7 @@ function AccountsSection({ groups, columns, loading, error }: { groups: ClientAc
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search domain or company…"
-            className="w-64 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#6800FF] focus:ring-2 focus:ring-[#6800FF]/10"
+            className="w-64 pl-8 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10"
           />
         </div>
       </div>
@@ -2865,7 +2865,7 @@ function AccountsSection({ groups, columns, loading, error }: { groups: ClientAc
                       if (c.type === "url") {
                         const href = v.startsWith("http") ? v : `https://${v}`;
                         return (
-                          <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-[#6800FF] truncate max-w-65">
+                          <td key={c.key} className="h-8 px-3 border-b border-r border-slate-200 text-[#8B2E3A] truncate max-w-65">
                             <a href={href} target="_blank" rel="noopener noreferrer" className="hover:underline">{v}</a>
                           </td>
                         );

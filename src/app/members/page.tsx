@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, Trash2, UserMinus, Shield, AlertTriangle, Check, X, RefreshCcw, UserPlus, Clock, Send, Loader2, Copy, LogIn } from "lucide-react";
+import { Search, Trash2, UserMinus, Shield, AlertTriangle, Check, X, RefreshCcw, UserPlus, Clock, Send, Loader2, Copy, LogIn, Users, Building2, LayoutGrid } from "lucide-react";
+import CompanyMembersDrawer, { type DrawerTab } from "@/components/thyleads/company-members-drawer";
 import { useAuth, type User } from "@/lib/auth-context";
 import { usePods } from "@/lib/thyleads/pod-context";
 import { UserAvatar } from "@/components/user-avatar";
@@ -104,6 +105,17 @@ function AvatarPicker({ member, actor, canEdit, onSaved, onError }: {
   );
 }
 
+interface CompanyRow {
+  companyId: string;
+  name: string;
+  domain: string;
+  logoUrl: string;
+  seats: number;
+  members: number;
+  projects: number;
+  admin: { name: string; email: string } | null;
+}
+
 interface PendingRow {
   id: string;
   name: string;
@@ -135,6 +147,10 @@ function MembersPage() {
   const [inviteBusy, setInviteBusy] = useState(false);
   const [inviteResult, setInviteResult] = useState<{ kind: "ok" | "err"; text: string; url?: string } | null>(null);
   const [toast, setToast] = useState<{ msg: string; kind: "ok" | "err" } | null>(null);
+  const [view, setView] = useState<"all" | "team" | "clients" | "companies">("all");
+  const [companies, setCompanies] = useState<CompanyRow[]>([]);
+  const [companiesLoading, setCompaniesLoading] = useState(false);
+  const [openCompany, setOpenCompany] = useState<{ id: string; tab: DrawerTab } | null>(null);
 
   function showToast(msg: string, kind: "ok" | "err" = "ok") {
     setToast({ msg, kind });
@@ -181,6 +197,18 @@ function MembersPage() {
   }
 
   useEffect(() => { if (hydrated && isSuperadmin) fetchMembers(); }, [hydrated, isSuperadmin, user?.email]);
+
+  async function fetchCompanies() {
+    if (!user?.email || user.role !== "superadmin" || isEnterprise) return;
+    setCompaniesLoading(true);
+    try {
+      const r = await fetch(`/api/admin/companies?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) setCompanies(j.companies || []);
+    } catch { setCompanies([]); } finally { setCompaniesLoading(false); }
+  }
+
+  useEffect(() => { if (hydrated) void fetchCompanies(); }, [hydrated, user?.email, user?.role, isEnterprise]);
 
   async function sendInvite() {
     if (!user?.email) return;
@@ -441,93 +469,123 @@ function MembersPage() {
     );
   }
 
-  const podCount = members.filter((m) => m.podId).length;
+  const isTeamRow = (m: MemberRow) => !isEnterpriseRow(m) && m.role !== "client";
+  const teamCount = members.filter(isTeamRow).length;
+  const clientCount = members.filter((m) => !isEnterpriseRow(m) && m.role === "client").length;
+  const showCompanies = !isEnterprise && user?.role === "superadmin";
+  const rows = view === "team" ? visible.filter(isTeamRow) : view === "clients" ? visible.filter((m) => m.role === "client") : visible;
+  const needle = q.trim().toLowerCase();
+  const shownCompanies = needle ? companies.filter((c) => `${c.name} ${c.domain} ${c.admin?.name || ""} ${c.admin?.email || ""}`.toLowerCase().includes(needle)) : companies;
+  const cols = isEnterprise ? 6 : 5;
+  const ROLE_TONE: Record<string, string> = {
+    superadmin: "bg-[#FAEFF1] text-[#8B2E3A]",
+    admin: "bg-amber-50 text-amber-700",
+    client: "bg-sky-50 text-sky-700",
+  };
+  const pill = "text-[11px] font-semibold px-2.5 py-1 rounded-full";
+  const tabs: Array<{ key: typeof view; label: string; count: number }> = [
+    { key: "all", label: "All", count: members.length },
+    ...(isEnterprise ? [] : [
+      { key: "team" as const, label: "Team", count: teamCount },
+      { key: "clients" as const, label: "Clients", count: clientCount },
+    ]),
+    ...(showCompanies ? [{ key: "companies" as const, label: "Companies", count: companies.length }] : []),
+  ];
 
   return (
-    <div className="p-6 space-y-4 max-w-6xl">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+    <div className="p-6 space-y-5 max-w-6xl">
+      <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Members</h1>
-          <p className="text-xs text-slate-500 mt-0.5">{members.length} total · {podCount} assigned to pods</p>
+          <h1 className="text-[22px] font-bold text-slate-900 tracking-tight">Members</h1>
+          <p className="text-[13px] text-slate-500 mt-0.5">{isEnterprise ? "Everyone on your team and what they can do." : "Your team, client logins and enterprise companies in one place."}</p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="relative">
-            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text" value={q} onChange={(e) => setQ(e.target.value)}
-              placeholder="Search name, email, pod…"
-              className="pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/15 w-64"
-            />
-          </div>
-          <button onClick={() => { setShowInvite((v) => !v); setInviteResult(null); }} className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#8B2E3A] hover:bg-[#70232E] text-white text-xs font-semibold rounded-lg">
-            <UserPlus size={13} /> Invite member
+          <button onClick={fetchMembers} disabled={loading} title="Refresh" className="w-9 h-9 grid place-items-center bg-white border border-slate-200 hover:border-slate-300 text-slate-600 rounded-lg disabled:opacity-50">
+            <RefreshCcw size={14} className={loading ? "animate-spin" : ""} />
           </button>
-          <button onClick={fetchMembers} disabled={loading} className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-semibold rounded-lg disabled:opacity-50">
-            <RefreshCcw size={13} className={loading ? "animate-spin" : ""} /> Refresh
+          <button onClick={() => { setShowInvite((v) => !v); setInviteResult(null); }} className="inline-flex items-center gap-1.5 h-9 px-3.5 bg-[#8B2E3A] hover:bg-[#70232E] text-white text-[13px] font-semibold rounded-lg">
+            <UserPlus size={14} /> Invite member
           </button>
         </div>
       </div>
 
+      <div className={`grid gap-3 ${isEnterprise ? "grid-cols-2" : showCompanies ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
+        {[
+          { label: isEnterprise ? "Members" : "Team", value: isEnterprise ? members.length : teamCount, icon: Users, go: isEnterprise ? "all" : "team" },
+          ...(isEnterprise ? [] : [{ label: "Client logins", value: clientCount, icon: Building2, go: "clients" }]),
+          ...(showCompanies ? [{ label: "Companies", value: companies.length, icon: LayoutGrid, go: "companies" }] : []),
+          { label: "Pending requests", value: pending.length, icon: Clock, go: "" },
+        ].map((c) => (
+          <button key={c.label} type="button" disabled={!c.go} onClick={() => c.go && setView(c.go as typeof view)}
+            className={`text-left rounded-2xl border bg-white px-4 py-3.5 transition-colors ${c.go && view === c.go ? "border-[#8B2E3A]/40 ring-2 ring-[#8B2E3A]/10" : "border-slate-200"} ${c.go ? "hover:border-slate-300" : "cursor-default"} ${c.label === "Pending requests" && c.value > 0 ? "border-amber-300 bg-amber-50/60" : ""}`}>
+            <p className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5"><c.icon size={13} className="text-slate-400" /> {c.label}</p>
+            <p className="text-[24px] font-bold text-slate-900 tabular-nums mt-1 leading-none">{c.value}</p>
+          </button>
+        ))}
+      </div>
+
       {showInvite && (
-        <div className="bg-white rounded-2xl border border-[#8B2E3A]/30 ring-1 ring-[#8B2E3A]/10 p-4 space-y-3 max-w-2xl">
-          <p className="text-sm font-bold text-slate-900 inline-flex items-center gap-1.5">
-            <UserPlus size={14} className="text-[#8B2E3A]" /> {isEnterprise ? "Add someone to your team" : "Invite a Harvin employee"}
-          </p>
-          <p className="text-[11px] text-slate-500">
-            {isEnterprise
-              ? "Sends a one-time invitation email. They set a password from the link. An account executive only ever sees meetings in the region you give them here."
-              : "Sends a one-time invitation email. They can sign in with their Google Workspace account or set a password from the link."}
-          </p>
-          <div className={`grid grid-cols-1 gap-2 ${isEnterprise ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
-            <div className="sm:col-span-1">
-              <label className="text-[11px] font-medium text-slate-600">Name</label>
-              <input type="text" value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder={isEnterprise ? "Priya Sharma" : "Riya Sharma"} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#8B2E3A]" />
-            </div>
-            <div className="sm:col-span-1">
-              <label className="text-[11px] font-medium text-slate-600">{isEnterprise ? "Work email" : "Google Workspace email"}</label>
-              <input type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder={isEnterprise ? "priya@yourcompany.com" : "riya@thyleads.com"} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm font-mono focus:outline-none focus:border-[#8B2E3A]" />
-            </div>
-            <div className="sm:col-span-1">
-              <label className="text-[11px] font-medium text-slate-600">Role</label>
+        <div className="bg-white rounded-2xl border border-[#8B2E3A]/30 ring-1 ring-[#8B2E3A]/10 p-5 space-y-3">
+          <div>
+            <p className="text-[14px] font-bold text-slate-900 inline-flex items-center gap-1.5">
+              <UserPlus size={15} className="text-[#8B2E3A]" /> {isEnterprise ? "Add someone to your team" : "Invite a team member"}
+            </p>
+            <p className="text-[12px] text-slate-500 mt-0.5">
+              {isEnterprise
+                ? "Sends a one-time invitation email. They set a password from the link. An account executive only ever sees meetings in the region you give them here."
+                : "Sends a one-time invitation email. They can sign in with their Google Workspace account or set a password from the link."}
+            </p>
+          </div>
+          <div className={`grid grid-cols-1 gap-3 ${isEnterprise ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+            <label className="block">
+              <span className="text-[11.5px] font-semibold text-slate-600">Name</span>
+              <input type="text" value={inviteName} onChange={(e) => setInviteName(e.target.value)} placeholder={isEnterprise ? "Priya Sharma" : "Riya Sharma"} className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-lg text-[13px] focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10" />
+            </label>
+            <label className="block">
+              <span className="text-[11.5px] font-semibold text-slate-600">{isEnterprise ? "Work email" : "Google Workspace email"}</span>
+              <input type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder={isEnterprise ? "priya@yourcompany.com" : "riya@thyleads.com"} className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-lg text-[13px] font-mono focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10" />
+            </label>
+            <label className="block">
+              <span className="text-[11.5px] font-semibold text-slate-600">Role</span>
               {isEnterprise ? (
-                <select value={inviteEntRole} onChange={(e) => setInviteEntRole(e.target.value as "sdr" | "ae")} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#8B2E3A]">
+                <select value={inviteEntRole} onChange={(e) => setInviteEntRole(e.target.value as "sdr" | "ae")} className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-lg text-[13px] bg-white focus:outline-none focus:border-[#8B2E3A]">
                   <option value="ae">Account Executive</option>
                   {isEntAdmin && <option value="sdr">SDR</option>}
                 </select>
               ) : (
-                <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as "admin" | "pod" | "client")} className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#8B2E3A]">
+                <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as "admin" | "pod" | "client")} className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-lg text-[13px] bg-white focus:outline-none focus:border-[#8B2E3A]">
                   <option value="pod">Member</option>
                   <option value="admin">Admin</option>
                   <option value="client">Client</option>
                 </select>
               )}
-            </div>
+            </label>
             {isEnterprise && (
-              <div className="sm:col-span-1">
-                <label className="text-[11px] font-medium text-slate-600">Region{inviteEntRole === "ae" ? "" : " (optional)"}</label>
-                <input type="text" value={inviteRegion} onChange={(e) => setInviteRegion(e.target.value)} placeholder="APAC" className="w-full mt-1 px-2.5 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:border-[#8B2E3A]" />
-              </div>
+              <label className="block">
+                <span className="text-[11.5px] font-semibold text-slate-600">Region{inviteEntRole === "ae" ? "" : " (optional)"}</span>
+                <input type="text" value={inviteRegion} onChange={(e) => setInviteRegion(e.target.value)} placeholder="APAC" className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-lg text-[13px] focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10" />
+              </label>
             )}
           </div>
           {inviteResult && (
-            <div className={`text-[11px] rounded-lg px-3 py-2 inline-flex items-start gap-1.5 ${inviteResult.kind === "ok" ? "bg-emerald-50 border border-emerald-200 text-emerald-800" : "bg-red-50 border border-red-200 text-red-700"}`}>
-              {inviteResult.kind === "ok" ? <Check size={12} className="mt-0.5 shrink-0" /> : <AlertTriangle size={12} className="mt-0.5 shrink-0" />}
+            <div className={`text-[12px] rounded-lg px-3 py-2 flex items-start gap-1.5 ${inviteResult.kind === "ok" ? "bg-emerald-50 border border-emerald-200 text-emerald-800" : "bg-red-50 border border-red-200 text-red-700"}`}>
+              {inviteResult.kind === "ok" ? <Check size={13} className="mt-0.5 shrink-0" /> : <AlertTriangle size={13} className="mt-0.5 shrink-0" />}
               <div>
                 <p>{inviteResult.text}</p>
                 {inviteResult.url && (
-                  <p className="mt-1 inline-flex items-center gap-1.5 font-mono text-[10px] break-all">
+                  <p className="mt-1 inline-flex items-center gap-1.5 font-mono text-[10.5px] break-all">
                     <a href={inviteResult.url} target="_blank" rel="noreferrer" className="underline">{inviteResult.url}</a>
-                    <button onClick={() => navigator.clipboard.writeText(inviteResult.url || "")} className="text-slate-500 hover:text-slate-800" title="Copy link"><Copy size={10} /></button>
+                    <button onClick={() => navigator.clipboard.writeText(inviteResult.url || "")} className="text-slate-500 hover:text-slate-800" title="Copy link"><Copy size={11} /></button>
                   </p>
                 )}
               </div>
             </div>
           )}
           <div className="flex items-center gap-2">
-            <button onClick={sendInvite} disabled={inviteBusy || !inviteName.trim() || !inviteEmail.trim()} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-50 text-white text-xs font-semibold rounded-md">
-              {inviteBusy ? <><Loader2 size={12} className="animate-spin" /> Sending…</> : <><Send size={12} /> Send invite</>}
+            <button onClick={sendInvite} disabled={inviteBusy || !inviteName.trim() || !inviteEmail.trim()} className="inline-flex items-center gap-1.5 h-9 px-3.5 bg-[#8B2E3A] hover:bg-[#70232E] disabled:opacity-50 text-white text-[13px] font-semibold rounded-lg">
+              {inviteBusy ? <><Loader2 size={13} className="animate-spin" /> Sending…</> : <><Send size={13} /> Send invite</>}
             </button>
-            <button onClick={() => { setShowInvite(false); setInviteResult(null); }} className="text-xs font-medium text-slate-500 hover:text-slate-800">Cancel</button>
+            <button onClick={() => { setShowInvite(false); setInviteResult(null); }} className="h-9 px-3 text-[13px] font-semibold text-slate-500 hover:text-slate-800">Cancel</button>
           </div>
         </div>
       )}
@@ -538,246 +596,236 @@ function MembersPage() {
         </div>
       )}
 
-      <div className={`rounded-2xl border overflow-hidden ${pending.length > 0 ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-white"}`}>
-        <div className={`px-4 py-2.5 flex items-center justify-between gap-2 ${pending.length > 0 ? "bg-amber-100/50 border-b border-amber-200" : "bg-slate-50 border-b border-slate-200"}`}>
-          <div className="inline-flex items-center gap-2">
-            <UserPlus size={14} className={pending.length > 0 ? "text-amber-700" : "text-slate-400"} />
-            <p className={`text-sm font-bold ${pending.length > 0 ? "text-amber-900" : "text-slate-700"}`}>
-              Pending login requests
-              <span className={`ml-2 text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${pending.length > 0 ? "bg-amber-600 text-white" : "bg-slate-200 text-slate-600"}`}>{pending.length}</span>
+      {pending.length > 0 && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 overflow-hidden">
+          <div className="px-4 py-3 flex items-center justify-between gap-2 border-b border-amber-200">
+            <p className="text-[13.5px] font-bold text-amber-900 inline-flex items-center gap-2">
+              <UserPlus size={15} className="text-amber-700" /> {pending.length} waiting for approval
             </p>
+            <span className="text-[11.5px] text-amber-800">Approve people you know · reject anyone you don&apos;t recognise</span>
           </div>
-          {pending.length > 0 && <span className="text-[11px] text-amber-800">Approve verified Harvin employees · reject anyone you don&apos;t recognize</span>}
+          <ul className="divide-y divide-amber-200/70">
+            {pending.map((p) => (
+              <li key={p.id} className="px-4 py-2.5 flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] font-semibold text-slate-900 truncate">{p.name}</p>
+                  <p className="text-[11.5px] text-slate-600 truncate"><span className="font-mono">{p.email}</span> · asked {new Date(p.createdAt).toLocaleString()}</p>
+                </div>
+                <button onClick={() => decidePending(p, "approve")} disabled={busyId === p.id} className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[12px] font-semibold rounded-lg">
+                  <Check size={12} /> Approve
+                </button>
+                <button onClick={() => decidePending(p, "reject")} disabled={busyId === p.id} className="inline-flex items-center gap-1 px-3 py-1.5 bg-white border border-red-300 hover:bg-red-50 disabled:opacity-50 text-red-700 text-[12px] font-semibold rounded-lg">
+                  <X size={12} /> Reject
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
-        {pending.length === 0 ? (
-          <p className="px-4 py-6 text-xs text-slate-500 text-center">No pending requests. New signups will appear here for you to approve.</p>
-        ) : (
-          <table className="w-full text-sm [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
-            <thead className="bg-amber-50 text-[10px] font-bold text-amber-700 uppercase tracking-wider">
-              <tr>
-                <th className="text-left px-4 py-2">Name</th>
-                <th className="text-left px-4 py-2">Email</th>
-                <th className="text-left px-4 py-2">Requested at</th>
-                <th className="text-right px-4 py-2">Decision</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-amber-200/60">
-              {pending.map((p) => (
-                <tr key={p.id} className="hover:bg-amber-100/30">
-                  <td className="px-4 py-2.5 font-medium text-slate-900">{p.name}</td>
-                  <td className="px-4 py-2.5 text-slate-700 font-mono text-xs">{p.email}</td>
-                  <td className="px-4 py-2.5 text-slate-600 text-xs inline-flex items-center gap-1">
-                    <Clock size={11} className="text-slate-400" />
-                    {new Date(p.createdAt).toLocaleString()}
-                  </td>
-                  <td className="px-4 py-2.5 text-right">
-                    <div className="inline-flex items-center gap-1.5">
-                      <button
-                        onClick={() => decidePending(p, "approve")}
-                        disabled={busyId === p.id}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[11px] font-semibold rounded"
-                      >
-                        <Check size={11} /> Approve
-                      </button>
-                      <button
-                        onClick={() => decidePending(p, "reject")}
-                        disabled={busyId === p.id}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-red-300 hover:bg-red-50 disabled:opacity-50 text-red-700 text-[11px] font-semibold rounded"
-                      >
-                        <X size={11} /> Reject
-                      </button>
-                    </div>
-                  </td>
-                </tr>
+      )}
+
+      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-3 flex-wrap">
+          <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+            {tabs.map((t) => (
+              <button key={t.key} onClick={() => setView(t.key)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12.5px] font-semibold transition-colors ${view === t.key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>
+                {t.label}<span className="text-[10.5px] font-bold text-slate-400 tabular-nums">{t.count}</span>
+              </button>
+            ))}
+          </div>
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text" value={q} onChange={(e) => setQ(e.target.value)}
+              placeholder={view === "companies" ? "Search companies…" : "Search name or email…"}
+              className="pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-lg text-[13px] focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10 w-64"
+            />
+          </div>
+        </div>
+
+        {view === "companies" ? (
+          shownCompanies.length === 0 ? (
+            <p className="px-4 py-12 text-center text-[13px] text-slate-500">{companiesLoading ? "Loading companies…" : "No companies found."}</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {shownCompanies.map((c) => (
+                <li key={c.companyId} className="px-4 py-3 flex items-center gap-3 hover:bg-slate-50/60">
+                  <span className="w-9 h-9 rounded-xl bg-[#FAEFF1] text-[#8B2E3A] grid place-items-center text-[13px] font-bold shrink-0 overflow-hidden">
+                    {c.logoUrl ? <img src={c.logoUrl} alt="" className="w-full h-full object-cover" /> : (c.name || "?").charAt(0).toUpperCase()}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13.5px] font-semibold text-slate-900 truncate">{c.name}</p>
+                    <p className="text-[11.5px] text-slate-500 truncate">{c.domain || "—"}{c.admin ? ` · ${c.admin.name || c.admin.email}` : ""}</p>
+                  </div>
+                  <span className="hidden sm:inline text-[12px] text-slate-500 tabular-nums shrink-0">{c.members}{c.seats ? ` / ${c.seats}` : ""} members</span>
+                  <button onClick={() => setOpenCompany({ id: c.companyId, tab: "members" })} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg shrink-0">
+                    <Users size={12} /> Members
+                  </button>
+                  <button onClick={() => setOpenCompany({ id: c.companyId, tab: "modules" })} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-[#8B2E3A] bg-[#FAEFF1] hover:bg-[#F2D6DA] rounded-lg shrink-0">
+                    <LayoutGrid size={12} /> Modules
+                  </button>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+          )
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-[13px]">
+              <thead className="text-[11px] font-semibold text-slate-500 bg-slate-50/70">
+                <tr>
+                  <th className="text-left px-4 py-2.5">Member</th>
+                  <th className="text-left px-4 py-2.5">Role</th>
+                  {isEnterprise && <th className="text-left px-4 py-2.5">Reports to</th>}
+                  <th className="text-left px-4 py-2.5">Status</th>
+                  <th className="text-right px-4 py-2.5">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {loading && members.length === 0 ? (
+                  [0, 1, 2, 3, 4].map((i) => <tr key={i}><td colSpan={cols} className="px-4 py-3"><div className="skln h-9 rounded-lg" /></td></tr>)
+                ) : rows.length === 0 ? (
+                  <tr><td colSpan={cols} className="text-center text-[13px] text-slate-500 py-12">No members found.</td></tr>
+                ) : rows.map((m) => {
+                  const isMe = m.email.toLowerCase() === (user?.email || "").toLowerCase();
+                  const confirming = confirmDeleteId === m.id;
+                  return (
+                    <tr key={m.id} className={`group ${confirming ? "bg-red-50" : "hover:bg-slate-50/60"}`}>
+                      <td className="px-4 py-2.5">
+                        <span className="flex items-center gap-3 min-w-0">
+                          <AvatarPicker
+                            member={m}
+                            actor={user?.email || ""}
+                            canEdit={isSuperadmin}
+                            onSaved={(url) => setMembers((prev) => prev.map((x) => x.id === m.id ? { ...x, avatarUrl: url } : x))}
+                            onError={(msg) => { setErr(msg); showToast(msg, "err"); }}
+                          />
+                          <span className="min-w-0">
+                            <span className="flex items-center gap-1.5 font-semibold text-slate-900">
+                              <span className="truncate">{m.name}</span>
+                              {isMe && <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#8B2E3A] bg-[#FAEFF1] px-1.5 py-px rounded">you</span>}
+                            </span>
+                            <span className="block text-[11.5px] text-slate-500 truncate">
+                              {m.email || <span className="italic text-slate-400">no login yet{m.region ? ` · ${m.region}` : ""}</span>}
+                            </span>
+                          </span>
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5">
+                        {isEntAdmin && isEnterpriseRow(m) && !m.rosterOnly && !isMe ? (
+                          <select
+                            value={m.entRole || "sdr"}
+                            onChange={(e) => changeEntRole(m, e.target.value)}
+                            disabled={busyId === m.id}
+                            className={`${pill} border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 disabled:opacity-50 ${
+                              m.entRole === "ent_admin" ? "bg-violet-50 text-violet-700" :
+                              m.entRole === "ae" ? "bg-sky-50 text-sky-700" : "bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            <option value="ent_admin">Head of SDR</option>
+                            <option value="sdr">SDR</option>
+                            <option value="ae">Account Executive</option>
+                          </select>
+                        ) : isMe || isEnterpriseRow(m) || m.rosterOnly ? (
+                          <span className={`${pill} ${isEnterpriseRow(m) ? "bg-violet-50 text-violet-700" : ROLE_TONE[m.role] || "bg-slate-100 text-slate-600"}`}>{roleLabelFor(m)}</span>
+                        ) : (
+                          <select
+                            value={m.role}
+                            onChange={(e) => changeRole(m, e.target.value)}
+                            disabled={busyId === m.id}
+                            className={`${pill} border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 disabled:opacity-50 ${ROLE_TONE[m.role] || "bg-slate-100 text-slate-600"}`}
+                          >
+                            <option value="superadmin">Super Admin</option>
+                            <option value="admin">Admin</option>
+                            <option value="pod">Member</option>
+                            <option value="client">Client</option>
+                          </select>
+                        )}
+                      </td>
+                      {isEnterprise && (
+                        <td className="px-4 py-2.5">
+                          {isEnterpriseRow(m) && m.entRole === "ae" && !m.rosterOnly ? (
+                            isEntAdmin ? (
+                              <select
+                                value={m.reportsTo || ""}
+                                onChange={(e) => changeReportsTo(m, e.target.value)}
+                                disabled={busyId === m.id}
+                                className="text-[12px] px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 disabled:opacity-50 max-w-[200px]"
+                              >
+                                <option value="">Unassigned{m.region ? ` · ${m.region} only` : ""}</option>
+                                {sdrOptions.map((o) => (
+                                  <option key={o.email} value={o.email}>{o.name || o.email}</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <span className="text-[12px] text-slate-600">
+                                {sdrOptions.find((o) => o.email === m.reportsTo)?.name || m.reportsTo || <span className="text-slate-400 italic">unassigned</span>}
+                              </span>
+                            )
+                          ) : (
+                            <span className="text-slate-300">—</span>
+                          )}
+                        </td>
+                      )}
+                      <td className="px-4 py-2.5">
+                        <span className={`inline-flex items-center gap-1.5 text-[12px] font-medium capitalize ${m.status === "approved" ? "text-emerald-700" : m.status === "pending" ? "text-amber-700" : "text-red-700"}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${m.status === "approved" ? "bg-emerald-500" : m.status === "pending" ? "bg-amber-500" : "bg-red-500"}`} />
+                          {m.status === "approved" ? "Active" : m.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        {confirming ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <span className="text-[12px] font-semibold text-red-700">Delete permanently?</span>
+                            <button onClick={() => deletePermanently(m)} disabled={busyId === m.id} className="inline-flex items-center gap-1 px-2.5 py-1 bg-red-600 hover:bg-red-700 text-white text-[12px] font-semibold rounded-lg disabled:opacity-50">
+                              <Check size={12} /> Yes
+                            </button>
+                            <button onClick={() => setConfirmDeleteId("")} className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-[12px] font-semibold rounded-lg">
+                              <X size={12} /> No
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="inline-flex items-center gap-1">
+                            {isPrimarySuperadmin && m.role === "client" && (
+                              <button onClick={() => setImpersonateTarget(m)} className="inline-flex items-center gap-1 px-2.5 py-1 text-[#8B2E3A] bg-[#FAEFF1] hover:bg-[#F2D6DA] text-[12px] font-semibold rounded-lg" title={`Sign in to ${m.email}'s client portal`}>
+                                <LogIn size={12} /> Login as
+                              </button>
+                            )}
+                            {m.podId && (
+                              <button onClick={() => removeFromPod(m)} disabled={busyId === m.id || isMe} className="p-1.5 rounded-lg text-slate-400 hover:text-amber-700 hover:bg-amber-50 disabled:opacity-40" title={isMe ? "You can't remove yourself" : "Remove from pod"}>
+                                <UserMinus size={14} />
+                              </button>
+                            )}
+                            {!m.rosterOnly && canRemoveMembers && (
+                              <button onClick={() => setConfirmDeleteId(m.id)} disabled={busyId === m.id || isMe} className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-40" title={isMe ? "You can't delete yourself" : "Delete this login permanently"}>
+                                <Trash2 size={14} />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        <table className="w-full text-sm [&_th]:border-r [&_td]:border-r [&_th]:border-slate-200 [&_td]:border-slate-200 [&_th:last-child]:border-r-0 [&_td:last-child]:border-r-0">
-          <thead className="bg-slate-50 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-            <tr>
-              <th className="text-left px-3 py-2.5">Name</th>
-              <th className="text-left px-3 py-2.5">Email</th>
-              <th className="text-left px-3 py-2.5">Role</th>
-              {isEnterprise && <th className="text-left px-3 py-2.5">Reports to</th>}
-              <th className="text-left px-3 py-2.5">Status</th>
-              <th className="text-right px-3 py-2.5">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {loading && members.length === 0 ? (
-              <tr><td colSpan={isEnterprise ? 6 : 5} className="text-center text-xs text-slate-500 py-8">Loading…</td></tr>
-            ) : visible.length === 0 ? (
-              <tr><td colSpan={isEnterprise ? 6 : 5} className="text-center text-xs text-slate-500 py-8">No members found.</td></tr>
-            ) : visible.map((m) => {
-              const pod = m.podId ? podMap[m.podId] : null;
-              const isMe = m.email.toLowerCase() === (user?.email || "").toLowerCase();
-              const confirming = confirmDeleteId === m.id;
-              return (
-                <tr key={m.id} className={`hover:bg-slate-50 ${confirming ? "bg-red-50" : ""}`}>
-                  <td className="px-3 py-2 font-medium text-slate-900">
-                    <span className="flex items-center gap-2.5">
-                      <AvatarPicker
-                        member={m}
-                        actor={user?.email || ""}
-                        canEdit={isSuperadmin}
-                        onSaved={(url) => setMembers((prev) => prev.map((x) => x.id === m.id ? { ...x, avatarUrl: url } : x))}
-                        onError={(msg) => { setErr(msg); showToast(msg, "err"); }}
-                      />
-                      <span>
-                        {m.name}
-                        {isMe && <span className="ml-1.5 text-[10px] font-bold uppercase tracking-wider text-[#8B2E3A]">you</span>}
-                      </span>
-                    </span>
-                  </td>
-                  <td className="px-3 py-2 text-slate-600 font-mono text-xs">
-                    {m.email || <span className="font-sans italic text-slate-400">no login yet{m.region ? ` · ${m.region}` : ""}</span>}
-                  </td>
-                  <td className="px-3 py-2">
-                    {isEntAdmin && isEnterpriseRow(m) && !m.rosterOnly && !isMe ? (
-                      <select
-                        value={m.entRole || "sdr"}
-                        onChange={(e) => changeEntRole(m, e.target.value)}
-                        disabled={busyId === m.id}
-                        className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 disabled:opacity-50 ${
-                          m.entRole === "ent_admin" ? "bg-violet-50 text-violet-700" :
-                          m.entRole === "ae" ? "bg-sky-50 text-sky-700" : "bg-slate-100 text-slate-600"
-                        }`}
-                      >
-                        <option value="ent_admin">Head of SDR</option>
-                        <option value="sdr">SDR</option>
-                        <option value="ae">Account Executive</option>
-                      </select>
-                    ) : isMe || isEnterpriseRow(m) || m.rosterOnly ? (
-                      <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
-                        isEnterpriseRow(m) ? "bg-violet-50 text-violet-700" :
-                        m.role === "superadmin" ? "bg-[#FAEFF1] text-[#8B2E3A]" :
-                        m.role === "admin" ? "bg-amber-50 text-amber-700" :
-                        m.role === "client" ? "bg-sky-50 text-sky-700" :
-                        "bg-slate-100 text-slate-600"
-                      }`}>{roleLabelFor(m)}</span>
-                    ) : (
-                      <select
-                        value={m.role}
-                        onChange={(e) => changeRole(m, e.target.value)}
-                        disabled={busyId === m.id}
-                        className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 disabled:opacity-50 ${
-                          m.role === "superadmin" ? "bg-[#FAEFF1] text-[#8B2E3A]" :
-                          m.role === "admin" ? "bg-amber-50 text-amber-700" :
-                          m.role === "client" ? "bg-sky-50 text-sky-700" :
-                          "bg-slate-100 text-slate-600"
-                        }`}
-                      >
-                        <option value="superadmin">Super Admin</option>
-                        <option value="admin">Admin</option>
-                        <option value="pod">Member</option>
-                        <option value="client">Client</option>
-                      </select>
-                    )}
-                  </td>
-                  {isEnterprise && (
-                    <td className="px-3 py-2">
-                      {isEnterpriseRow(m) && m.entRole === "ae" && !m.rosterOnly ? (
-                        isEntAdmin ? (
-                          <select
-                            value={m.reportsTo || ""}
-                            onChange={(e) => changeReportsTo(m, e.target.value)}
-                            disabled={busyId === m.id}
-                            className="text-[11px] px-1.5 py-1 rounded border border-slate-200 bg-white text-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 disabled:opacity-50 max-w-[190px]"
-                          >
-                            <option value="">Unassigned{m.region ? ` — ${m.region} only` : ""}</option>
-                            {sdrOptions.map((o) => (
-                              <option key={o.email} value={o.email}>{o.name || o.email}</option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span className="text-[12px] text-slate-600">
-                            {sdrOptions.find((o) => o.email === m.reportsTo)?.name || m.reportsTo || (
-                              <span className="text-slate-400 italic">unassigned</span>
-                            )}
-                          </span>
-                        )
-                      ) : (
-                        <span className="text-slate-300">—</span>
-                      )}
-                    </td>
-                  )}
-                  <td className="px-3 py-2">
-                    <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
-                      m.status === "approved" ? "bg-emerald-50 text-emerald-700" :
-                      m.status === "pending" ? "bg-amber-50 text-amber-700" :
-                      "bg-red-50 text-red-700"
-                    }`}>{m.status}</span>
-                  </td>
-                  <td className="px-3 py-2 text-right">
-                    {confirming ? (
-                      <div className="inline-flex items-center gap-1.5">
-                        <span className="text-[11px] font-semibold text-red-700">Delete permanently?</span>
-                        <button
-                          onClick={() => deletePermanently(m)}
-                          disabled={busyId === m.id}
-                          className="inline-flex items-center gap-1 px-2 py-1 bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold rounded disabled:opacity-50"
-                        >
-                          <Check size={11} /> Yes
-                        </button>
-                        <button
-                          onClick={() => setConfirmDeleteId("")}
-                          className="inline-flex items-center gap-1 px-2 py-1 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-[11px] font-semibold rounded"
-                        >
-                          <X size={11} /> No
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="inline-flex items-center gap-1.5">
-                        {isPrimarySuperadmin && m.role === "client" && (
-                          <button
-                            onClick={() => setImpersonateTarget(m)}
-                            className="inline-flex items-center gap-1 px-2 py-1 bg-[#FAEFF1] border border-[#8B2E3A]/30 text-[#8B2E3A] hover:bg-[#e7d8ff] text-[11px] font-semibold rounded"
-                            title={`Sign in to ${m.email}'s client portal`}
-                          >
-                            <LogIn size={11} /> Login as
-                          </button>
-                        )}
-                        {m.podId && (
-                          <button
-                            onClick={() => removeFromPod(m)}
-                            disabled={busyId === m.id || isMe}
-                            className="inline-flex items-center gap-1 px-2 py-1 bg-white border border-amber-300 text-amber-700 hover:bg-amber-50 text-[11px] font-semibold rounded disabled:opacity-40"
-                            title={isMe ? "You can't remove yourself" : "Remove from pod"}
-                          >
-                            <UserMinus size={11} /> Remove from pod
-                          </button>
-                        )}
-                        {!m.rosterOnly && canRemoveMembers && (
-                          <button
-                            onClick={() => setConfirmDeleteId(m.id)}
-                            disabled={busyId === m.id || isMe}
-                            className="inline-flex items-center gap-1 px-2 py-1 bg-white border border-red-300 text-red-700 hover:bg-red-50 text-[11px] font-semibold rounded disabled:opacity-40"
-                            title={isMe ? "You can't delete yourself" : "Delete user permanently"}
-                          >
-                            <Trash2 size={11} /> Delete
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <p className="text-[11.5px] text-slate-400 max-w-2xl">
+        Delete removes a login permanently and frees the email to register again. Use the bin icon on a row; you&apos;ll be asked to confirm.
+      </p>
 
-      <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-[11px] text-amber-800 inline-flex items-start gap-1.5 max-w-2xl">
-        <AlertTriangle size={12} className="mt-0.5 shrink-0" />
-        <span>
-          <strong>Remove from pod</strong> clears the user&apos;s pod assignment and strips their name from the pod&apos;s member list — they can still log in.
-          <strong> Delete</strong> permanently removes the account from the database; the email becomes free to re-register.
-        </span>
-      </div>
+      {openCompany && user?.email && (
+        <CompanyMembersDrawer
+          actorEmail={user.email}
+          companyId={openCompany.id}
+          initialTab={openCompany.tab}
+          canManage={user.role === "superadmin"}
+          onClose={() => setOpenCompany(null)}
+          onChanged={() => void fetchCompanies()}
+        />
+      )}
 
       {impersonateTarget && (
         <ImpersonateModal

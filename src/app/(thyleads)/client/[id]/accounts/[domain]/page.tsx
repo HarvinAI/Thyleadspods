@@ -519,7 +519,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                       <table className="w-full text-[12.5px]">
                         <thead><tr className="text-[10.5px] font-bold uppercase tracking-wide text-slate-400 text-left"><th className="font-bold pb-2 pr-3">Campaign</th><th className="font-bold pb-2 pr-3">Status</th><th className="font-bold pb-2 text-right">Reply Rate</th></tr></thead>
                         <tbody>
-                          {data.campaigns.map((c) => (
+                          {data.campaigns.slice(0, 5).map((c) => (
                             <tr key={c.id} className="border-t border-slate-100">
                               <td className="py-2.5 pr-3 font-medium text-slate-800">{c.name}</td>
                               <td className="py-2.5 pr-3"><span className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${c.status === "active" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{c.status}</span></td>
@@ -530,7 +530,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
                       </table>
                       <p className="text-[10.5px] text-slate-400 mt-2">Outreach metrics (sent, replies, meetings) aren&apos;t tracked for this account yet.</p>
                     </div>
-                  ) : <EmptyState title="No campaigns for this client yet" />}
+                  ) : <EmptyState title="No campaigns for this account yet" hint="This account's leads haven't been added to any campaign." />}
                 </Card>
 
                 <Card title="Learning from this Account" icon={<FileText size={14} className="text-[#8B2E3A]" />}>

@@ -280,10 +280,6 @@ export async function GET(req: NextRequest) {
     accountLeads = campaignLeads;
   }
 
-  if (accountCampaigns.length === 0) {
-    accountCampaigns = (clientCampaigns || []).map((c) => ({ id: c.id, name: c.name, status: (c.status || "").toLowerCase(), leadCount: 0 }));
-  }
-
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
   const companyNorm = norm(account.company || "");
   const meetingDocs = companyNorm.length >= 3

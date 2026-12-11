@@ -65,7 +65,7 @@ function Sidebar() {
   }, [toggle]);
 
   return (
-    <aside className={cx("shrink-0 h-full bg-[#14161B] text-slate-300 flex flex-col transition-[width] duration-200", collapsed ? "w-[76px]" : "w-[240px]")}>
+    <aside className={cx("theme-static shrink-0 h-full bg-[#14161B] text-slate-300 flex flex-col transition-[width] duration-200", collapsed ? "w-[76px]" : "w-[240px]")}>
       <div className={cx("flex items-center h-[68px] shrink-0", collapsed ? "flex-col justify-center gap-1 px-2" : "justify-between pl-6 pr-3")}>
         <Link href="/ae" className="flex items-center gap-2.5 min-w-0" title="Harvin">
           <img src={HARVIN_LOGO} alt="" width={collapsed ? 28 : 30} height={collapsed ? 28 : 30} />
@@ -91,8 +91,8 @@ function Sidebar() {
             <Link key={item.key} href={item.href} title={collapsed ? item.label : undefined}
               className={cx("relative flex items-center h-12 rounded-xl text-[15.5px] transition-colors",
                 collapsed ? "justify-center px-0" : "gap-3.5 px-4",
-                on ? "bg-[#7A4A3A]/70 text-white" : "text-slate-200 hover:bg-white/5 hover:text-white")}>
-              {on && <span className="absolute -left-3 top-2 bottom-2 w-1 rounded-r bg-[#B65463]" />}
+                on ? "bg-[#8B2E3A]/55 text-white" : "text-slate-200 hover:bg-white/5 hover:text-white")}>
+              {on && <span className="absolute -left-3 top-2 bottom-2 w-1 rounded-r bg-[#D98A95]" />}
               <Icon size={21} strokeWidth={1.6} className="shrink-0" />
               {!collapsed && <span className="truncate">{item.label}</span>}
             </Link>

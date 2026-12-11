@@ -1421,7 +1421,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             const renderRows = (rows: ClientDetail[], emptyText: string) => (
               <tbody className="divide-y divide-slate-100">
                 {rows.map((r) => (
-                  <tr key={r.id} id={`meeting-row-${r.id}`} className={`hover:bg-slate-50/80 transition-colors group ${highlightMeetingId === r.id ? "ring-2 ring-inset ring-[#8B2E3A] bg-[#f6f0ff]" : selectedMeetings.has(r.id) ? "bg-[#f6f0ff]" : ""}`}>
+                  <tr key={r.id} id={`meeting-row-${r.id}`} className={`hover:bg-slate-50/80 transition-colors group ${highlightMeetingId === r.id ? "ring-2 ring-inset ring-[#8B2E3A] bg-[#FAEFF1]/60" : selectedMeetings.has(r.id) ? "bg-[#FAEFF1]/60" : ""}`}>
                     {isSuperadmin && (
                       <td className="px-2 py-3 text-center">
                         <input

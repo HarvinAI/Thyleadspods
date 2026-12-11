@@ -259,6 +259,7 @@ export default function CompaniesPage() {
           canManage={user.role === "superadmin"}
           onClose={() => setOpenCompany("")}
           onChanged={() => void load()}
+          onModulesSaved={(m) => setModules((prev) => ({ ...prev, [openCompany]: m }))}
         />
       )}
     </div>
