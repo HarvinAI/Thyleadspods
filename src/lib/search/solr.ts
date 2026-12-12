@@ -141,8 +141,9 @@ export async function solrFactsByDomain(domains: string[]): Promise<Map<string, 
   const list = Array.from(new Set(domains.map((d) => String(d || "").trim().toLowerCase()).filter(Boolean)));
   for (let i = 0; i < list.length; i += 400) {
     const part = list.slice(i, i + 400);
-    const p = new URLSearchParams({ q: "*:*", fl: "domain_s,rev_s,staff_ss,hq_country_s,hq_city_s", rows: String(part.length * 3), sort: "emp_i desc", wt: "json" });
+    const p = new URLSearchParams({ q: "*:*", fl: "domain_s,rev_s,staff_ss,hq_country_s,hq_city_s", rows: String(part.length), wt: "json" });
     p.append("fq", terms("domain_s", part));
+    p.append("fq", "{!collapse field=domain_s nullPolicy=ignore sort='rev_min_l desc, emp_i desc'}");
     const j = await solrFetch(`/select`, { method: "POST", body: p.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" }, timeoutMs: 15_000 });
     for (const d of ((j.response as { docs?: Array<{ domain_s?: string; rev_s?: string; staff_ss?: string[]; hq_country_s?: string; hq_city_s?: string }> } | undefined)?.docs || [])) {
       const dom = String(d.domain_s || "").toLowerCase();
