@@ -22,6 +22,7 @@ export const ADMIN_TABS: AdminTab[] = [
   { key: "signatures", label: "Signatures", href: "/signatures", roles: ["superadmin", "pod"] },
   { key: "harvin-signature", label: "Harvin Signature", href: "/harvin-signature", roles: ["superadmin", "admin", "pod"] },
   { key: "members", label: "Members", href: "/members", roles: ["superadmin"] },
+  { key: "hr-letters", label: "HR Letters", href: "/hr-letters", roles: ["superadmin"] },
 ];
 
 export const ADMIN_TAB_KEYS = ADMIN_TABS.map((t) => t.key);

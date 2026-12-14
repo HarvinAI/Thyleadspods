@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import Image from "next/image";
-import { LayoutDashboard, CalendarCheck, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone, PhoneCall, BadgeCheck, Star, Target, Sparkles, Search, Headphones, CreditCard, Database, PenLine, SearchCode, Flag } from "lucide-react";
+import { LayoutDashboard, CalendarCheck, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone, PhoneCall, BadgeCheck, Star, Target, Sparkles, Search, Headphones, CreditCard, Database, PenLine, SearchCode, Flag, ScrollText } from "lucide-react";
 import { UserAvatar } from "@/components/user-avatar";
 import { usePods } from "@/lib/thyleads/pod-context";
 import { useData } from "@/lib/data-context";
@@ -104,6 +104,7 @@ export default function Sidebar() {
     { key: "organizations", href: "/organizations", icon: Users, label: "Organizations", exact: false, roles: ["superadmin", "admin"] },
     { key: "companies", href: "/companies", icon: Building2, label: "Companies", exact: false, roles: ["superadmin", "admin"] },
     { key: "members", href: "/members", icon: Shield, label: "Members", exact: false, roles: ["superadmin"] },
+    { key: "hr-letters", href: "/hr-letters", icon: ScrollText, label: "HR Letters", exact: false, roles: ["superadmin"] },
     { key: "access", href: "/access", icon: KeyRound, label: "Access Control", exact: false, roles: ["superadmin"] },
     { key: "billing", href: "/billing-admin", icon: CreditCard, label: "Billing", exact: false, roles: ["superadmin"] },
     { key: "data-harvest", href: "/data-harvest", icon: Database, label: "Data Harvest", exact: false, roles: ["superadmin"] },
@@ -137,6 +138,7 @@ export default function Sidebar() {
   )).filter((it) => {
     if (it.key === "support") return isPlatformSide && support.agent;
     if (it.key === "access") return isSuperadmin;
+    if (it.key === "hr-letters") return isPlatformSide && (isSuperadmin || (Array.isArray(accessTabs) && accessTabs.includes(it.key)));
     if (it.key === "billing") return isSuperadmin && isPlatformSide;
     if (it.key === "companies") return isPlatformSide && it.roles.includes(role);
     if (it.key === "settings") return true;
