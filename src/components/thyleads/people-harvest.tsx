@@ -67,7 +67,7 @@ export default function PeopleHarvest() {
   const [target, setTarget] = useState("100000");
   const [dailyCap, setDailyCap] = useState("10000");
   const [minEmployees, setMinEmployees] = useState("1");
-  const [skip, setSkip] = useState<string[]>([]); // priorities left out of the next start
+  const [skip, setSkip] = useState<string[]>([]);
   const file = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -141,7 +141,6 @@ export default function PeopleHarvest() {
         </div>
       )}
 
-      {/* 1. Titles */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex-1 min-w-[240px]">
@@ -176,7 +175,6 @@ export default function PeopleHarvest() {
         )}
       </section>
 
-      {/* 2. Harvest */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
         <div className="flex flex-wrap items-start gap-3">
           <div className="flex-1 min-w-[240px]">

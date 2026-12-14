@@ -1,8 +1,6 @@
 import { Schema, type InferSchemaType, type Model } from "mongoose";
 import { connectHarvestDB } from "@/lib/harvest-db";
 
-// People Harvest (super admin): job titles uploaded from a CSV, the job that searches Blitz for people with those
-// titles at the master_companies headquartered in a country, and the people it finds. All in the harvest DB.
 
 const FinanceTitleSchema = new Schema({
   title: { type: String, required: true },
@@ -11,7 +9,6 @@ const FinanceTitleSchema = new Schema({
   uploadedBy: { type: String, default: "" },
 }, { timestamps: true, collection: "finance_title" });
 
-// Walks master_companies headquartered in `country`, biggest first, 50 companies per Blitz query.
 const PeopleHarvestJobSchema = new Schema({
   key: { type: String, required: true, unique: true },
   country: { type: String, default: "IN" },

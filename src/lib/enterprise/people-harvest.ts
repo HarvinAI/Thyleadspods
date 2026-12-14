@@ -5,11 +5,6 @@ import { masterCompanies } from "@/lib/models/master-company";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { canonicalLinkedin } from "@/lib/enterprise/blitz-harvest";
 
-// People Harvest: finds people with the uploaded titles at the companies in master_companies headquartered in one
-// country. Companies are taken biggest first (employees on LinkedIn), 50 at a time, and each batch is one Blitz
-// People Search (POST /v2/search/people) with those 50 company LinkedIn URLs and up to 50 titles. More than 50
-// titles of one priority means one search per title group for every batch. Priorities run one after another. Each person returned uses one Blitz record; a batch
-// where nobody matches uses none. Companies without an employee count on LinkedIn are skipped.
 
 const SEARCH_URL = "https://api.blitz-api.ai/v2/search/people";
 const PAGE = 50;
@@ -19,7 +14,6 @@ export const PEOPLE_JOB_KEY = "people_harvest";
 const MAX_CONSECUTIVE_ERRORS = 5;
 const LEASE_MS = 60_000;
 const IDLE_MS = 15_000;
-// Titles that are never wanted, whatever was uploaded.
 const NOISE = ["intern", "internship", "trainee", "student", "apprentice"];
 
 const rps = () => Math.max(0.2, Math.min(25, Number(process.env.PEOPLE_HARVEST_RPS) || 3));
@@ -40,8 +34,6 @@ type SearchResponse = {
   message?: string; errors?: Array<{ field?: string; message?: string }>;
 };
 
-// Titles run in priority order: every company is searched for the P1 titles, then again for P2, and so on.
-// The priority comes from the title file's collection_priority (or priority) column; titles without one go last.
 export function priorityOf(meta?: Record<string, unknown> | null): string {
   return String(meta?.collection_priority ?? meta?.priority ?? "").trim().toUpperCase().slice(0, 20);
 }
@@ -71,15 +63,12 @@ export function titleGroups(titles: string[]): string[][] {
   return out;
 }
 
-// The companies the job walks: headquartered in the country, with at least `min` employees on LinkedIn.
 export const companyFilter = (country: string, min: number) => ({ "hq.countryCode": country, employeesOnLinkedin: { $gte: Math.max(0, min) } });
 
 export function peopleFilters(batch: BatchCompany[], titles: string[]): Record<string, unknown> {
   return { company: { linkedin_url: batch.map((c) => c.url) }, people: { job_title: { include: titles, exclude: NOISE } } };
 }
 
-// Next 50 companies after `after`, biggest first; ties in employee count go by _id. Uses the
-// { hq.countryCode, employeesOnLinkedin: -1, _id } index.
 export async function nextBatch(country: string, min: number, after: After): Promise<BatchCompany[]> {
   const MC = await masterCompanies();
   const base = companyFilter(country, min);
@@ -117,7 +106,6 @@ const personUrl = (u: string) => {
   return /^www\.linkedin\.com\/in\/[^/]+$/.test(s) ? `https://${s}` : "";
 };
 
-// Saves the people and returns how many were new, and which batch companies had someone.
 export async function storePeople(rows: SearchResponse["results"], titles: string[], country: string, batch: BatchCompany[], priority = ""): Promise<{ inserted: number; companies: Set<string> }> {
   const now = new Date();
   const ops: Array<Record<string, unknown>> = [];
@@ -130,7 +118,6 @@ export async function storePeople(rows: SearchResponse["results"], titles: strin
     const linkedinUrl = personUrl(p.linkedin_url || "");
     if (!linkedinUrl) continue;
     const exps = p.experiences || [];
-    // The matched position is one of the batch companies; prefer the current one.
     const ofBatch = (e: (typeof exps)[number]) => byUrl.get(canonicalLinkedin(e.company_linkedin_url || "")) || (typeof e.company_linkedin_id === "number" ? byLid.get(e.company_linkedin_id) : undefined);
     const job = exps.find((e) => e.job_is_current && ofBatch(e)) || exps.find((e) => ofBatch(e)) || exps.find((e) => e.job_is_current) || exps[0] || {};
     const master = ofBatch(job);
@@ -215,7 +202,6 @@ export async function peopleStep(job: JobDoc): Promise<number> {
   if (!batch.length) {
     batch = await nextBatch(job.country, job.minEmployees, job.after);
     if (!batch.length) {
-      // Every company searched for this priority: start the next one from the biggest company again.
       const last = ph + 1 >= phases.length;
       await coll.updateOne({ key: job.key }, { $set: {
         [`phases.${ph}.done`]: true,
@@ -244,7 +230,6 @@ export async function peopleStep(job: JobDoc): Promise<number> {
   if (next && rows.length > 0) set.cursor = next;
   else if (group + 1 < groups.length) Object.assign(set, { group: group + 1, cursor: null });
   else {
-    // Batch finished: move past its last company.
     const last = batch[batch.length - 1];
     Object.assign(set, {
       after: { emp: last.emp, id: last.id }, batch: [], group: 0, cursor: null, batchHits: [],

@@ -1,7 +1,3 @@
-// Reads a People Harvest title file: CSV or tab-separated (as copied from a spreadsheet). The title comes from a
-// column named search_title / title / job_title / designation; every other column is kept as metadata for that
-// title (persona_family, collection_priority, seniority_band, …). Without a recognised header, every row's first
-// column is a title.
 
 export type TitleRow = { title: string; meta: Record<string, string> };
 
