@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import Image from "next/image";
-import { LayoutDashboard, CalendarCheck, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone, PhoneCall, BadgeCheck, Star, Target, Sparkles, Search, Headphones, CreditCard, Database, PenLine, SearchCode, Flag, ScrollText } from "lucide-react";
+import { LayoutDashboard, CalendarCheck, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone, PhoneCall, BadgeCheck, Star, Target, Sparkles, Search, Headphones, CreditCard, Database, PenLine, SearchCode, Flag, ScrollText, UserSearch } from "lucide-react";
 import { UserAvatar } from "@/components/user-avatar";
 import { usePods } from "@/lib/thyleads/pod-context";
 import { useData } from "@/lib/data-context";
@@ -108,6 +108,7 @@ export default function Sidebar() {
     { key: "access", href: "/access", icon: KeyRound, label: "Access Control", exact: false, roles: ["superadmin"] },
     { key: "billing", href: "/billing-admin", icon: CreditCard, label: "Billing", exact: false, roles: ["superadmin"] },
     { key: "data-harvest", href: "/data-harvest", icon: Database, label: "Data Harvest", exact: false, roles: ["superadmin"] },
+    { key: "people-harvest", href: "/people-harvest", icon: UserSearch, label: "People Harvest", exact: false, roles: ["superadmin"] },
     { key: "harvest-search", href: "/harvest-search", icon: SearchCode, label: "Harvest Search", exact: false, roles: ["superadmin"] },
     { key: "harvin-search", href: "/harvin-search", icon: SearchCode, label: "Harvin Search", exact: false, roles: ["superadmin"] },
     { key: "contact-flags", href: "/contact-flags", icon: Flag, label: "Flagged Contacts", exact: false, roles: ["superadmin"] },

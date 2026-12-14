@@ -29,6 +29,10 @@ export async function register() {
     const { startHarvestWorker } = await import("@/lib/enterprise/blitz-harvest");
     startHarvestWorker();
   }
+  if ((process.env.PEOPLE_HARVEST || "on").toLowerCase() !== "off") {
+    const { startPeopleHarvestWorker } = await import("@/lib/enterprise/people-harvest");
+    startPeopleHarvestWorker();
+  }
   if ((process.env.TECH_FINDER || "on").toLowerCase() !== "off") {
     const { startTechFinderWorker } = await import("@/lib/enterprise/tech-finder");
     startTechFinderWorker();
