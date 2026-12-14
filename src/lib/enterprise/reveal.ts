@@ -274,12 +274,17 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
     return charge(sh.value, "signalhire");
   }
 
+  const noneFound = async () => {
+    if (prior?.status === "invalid") return;
+    await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId), status: "not_found", value: "", credits: 0, fromAllowance: 0, fromTopup: 0, parts: null, freeReveal: false, source: "none", token: "", providerId: "" } }, { upsert: true });
+  };
   const missing = async () => {
+    await noneFound();
     await upsertContact({ ...input, source: "pipecorn" });
     await ContactDirectory.updateOne({ key }, { $set: kind === "email" ? { emailNotFoundAt: new Date(), emailCheckedAt: new Date() } : { phoneNotFoundAt: new Date(), phoneCheckedAt: new Date() } });
     return out("not_found", "", 0, kind === "email" ? "No email found for this person. No credits used." : "No phone number found for this person. No credits used.", (await walletOf(companyId, actor)).balance);
   };
-  const busy = async () => out("not_found", "", 0, kind === "email" ? "No email available for this person right now. No credits used." : "No phone number available for this person right now. No credits used.", (await walletOf(companyId, actor)).balance);
+  const busy = async () => noneFound().then(async () => out("not_found", "", 0, kind === "email" ? "No email available for this person right now. No credits used." : "No phone number available for this person right now. No credits used.", (await walletOf(companyId, actor)).balance));
   const lastLayer = async () => {
     console.error(`[reveal] ${kind} ${key}: no result; ${kind === "email" ? `blitz ${blitz.error || "no match"}` : `signalhire ${sh.error || "no match"}`}`);
     if (!signalhireReady() && !pipecornReady()) return out("error", "", 0, "Contact lookups aren't set up on this server yet. No credits used.", (await walletOf(companyId, actor)).balance);
