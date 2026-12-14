@@ -8,11 +8,15 @@ import { parseTitleFile } from "@/lib/enterprise/title-file";
 
 type Job = {
   country: string; minEmployees: number; status: "idle" | "running" | "paused" | "done" | "error" | "quota"; target: number; dailyCap: number; usedToday: number;
-  companiesTotal: number | null; companiesDone: number; companiesWithPeople: number; current: string;
+  companiesTotal: number | null; companiesDone: number; companiesWithPeople: number; current: string; phase: number; phases: JobPhase[];
   fetched: number; inserted: number; pages: number; error: string; sleepUntil: string | null;
   startedAt: string | null; lastPageAt: string | null; finishedAt: string | null; titleCount: number; titlesChanged: boolean;
 };
-type Data = { keyConfigured: boolean; workerEnabled: boolean; titles: string[]; queries: number; companiesPerQuery: number; people: number; job: Job | null };
+type JobPhase = { priority: string; titleCount: number; queries: number; companiesDone: number; companiesWithPeople: number; fetched: number; inserted: number; done: boolean };
+type Title = { title: string; priority: string };
+type Priority = { priority: string; count: number; queries: number };
+type Data = { keyConfigured: boolean; workerEnabled: boolean; titles: Title[]; priorities: Priority[]; companiesPerQuery: number; people: number; job: Job | null };
+const pLabel = (p: string) => p || "No priority";
 
 const API = "/api/admin/people-harvest";
 const n = (v: number | null | undefined) => (typeof v === "number" ? v.toLocaleString("en-IN") : "—");
@@ -63,6 +67,7 @@ export default function PeopleHarvest() {
   const [target, setTarget] = useState("100000");
   const [dailyCap, setDailyCap] = useState("10000");
   const [minEmployees, setMinEmployees] = useState("1");
+  const [skip, setSkip] = useState<string[]>([]); // priorities left out of the next start
   const file = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -111,7 +116,10 @@ export default function PeopleHarvest() {
   if (loadError && !data) return <div className="p-8"><p className="text-[13.5px] text-rose-700">{loadError}</p></div>;
   if (!data) return <PageLoader />;
   const job = data.job;
-  const shown = filter.trim() ? data.titles.filter((t) => t.toLowerCase().includes(filter.trim().toLowerCase())) : data.titles;
+  const q = filter.trim().toLowerCase();
+  const shown = q ? data.titles.filter((t) => t.title.toLowerCase().includes(q) || t.priority.toLowerCase() === q) : data.titles;
+  const picked = data.priorities.filter((p) => !skip.includes(p.priority));
+  const pickedTitles = picked.reduce((a, p) => a + p.count, 0);
   const st = job ? STATUS[job.status] : null;
 
   return (
@@ -149,16 +157,17 @@ export default function PeopleHarvest() {
         </div>
 
         <div className="mt-4 flex items-center gap-3">
-          <p className="text-[13px] text-slate-700"><b className="tabular-nums">{n(data.titles.length)}</b> title{data.titles.length === 1 ? "" : "s"} saved{data.titles.length > 0 && <> · {n(data.queries)} search group{data.queries === 1 ? "" : "s"} (Blitz takes 50 titles per search)</>}</p>
+          <p className="text-[13px] text-slate-700"><b className="tabular-nums">{n(data.titles.length)}</b> title{data.titles.length === 1 ? "" : "s"} saved{data.priorities.length > 0 && <> · {data.priorities.map((p) => `${pLabel(p.priority)}: ${n(p.count)}`).join(" · ")}</>}</p>
           <div className="flex-1" />
           {data.titles.length > 8 && <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter titles" className={`${input} max-w-[220px] h-8`} />}
           {data.titles.length > 0 && <Btn tone="danger" busy={busy === "clearTitles"} onClick={() => { if (confirm(`Delete all ${data.titles.length} titles?`)) void post("clearTitles", {}, () => "All titles deleted."); }}><Trash2 size={13} /> Clear</Btn>}
         </div>
         {data.titles.length > 0 && (
           <div className="mt-3 max-h-[260px] overflow-y-auto rounded-lg border border-slate-100 p-2 flex flex-wrap gap-1.5">
-            {shown.map((t) => (
-              <span key={t} className="inline-flex items-center gap-1 h-6 pl-2 pr-1 rounded-md bg-[#8B2E3A]/10 text-[#70232E] text-[12.5px] font-medium">
-                {t}
+            {shown.map(({ title: t, priority }) => (
+              <span key={t} className="inline-flex items-center gap-1 h-6 pl-1 pr-1 rounded-md bg-[#8B2E3A]/10 text-[#70232E] text-[12.5px] font-medium">
+                {priority && <span className="px-1 rounded bg-white/70 text-[10.5px] font-bold text-[#8B2E3A]">{priority}</span>}
+                <span className={priority ? "" : "pl-1"}>{t}</span>
                 <button type="button" aria-label={`Remove ${t}`} onClick={() => void post("deleteTitle", { title: t })} className="p-0.5 rounded text-[#8B2E3A]/70 hover:text-[#70232E] hover:bg-[#8B2E3A]/15"><X size={12} /></button>
               </span>
             ))}
@@ -176,8 +185,8 @@ export default function PeopleHarvest() {
               {st && <span className={`px-2 py-0.5 rounded-full text-[11.5px] font-semibold ${st.cls}`}>{st.label}</span>}
             </div>
             <p className="text-[12.5px] text-slate-500 mt-0.5">
-              Goes through the companies in <code className="text-[12px]">master_companies</code> headquartered in India, biggest first, {data.companiesPerQuery} companies per Blitz search
-              {data.queries > 1 && <> ({data.queries} searches per batch, one per 50 titles)</>}. Each person found uses <b>1 Blitz record</b>; a batch where nobody matches uses none.
+              Runs priority by priority: every company in <code className="text-[12px]">master_companies</code> headquartered in India is searched for the P1 titles first, then again for P2, and so on
+              (titles without a priority go last). Companies go biggest first, {data.companiesPerQuery} per Blitz search, up to 50 titles per search. Each person found uses <b>1 Blitz record</b>; a batch where nobody matches uses none.
               Companies without an employee count on LinkedIn are skipped. People are saved in <code className="text-[12px]">finance_people</code>, linked to their company.
             </p>
           </div>
@@ -185,18 +194,50 @@ export default function PeopleHarvest() {
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <Stat label="People in finance_people" value={n(data.people)} />
-          <Stat label="Companies searched" value={n(job?.companiesDone)} sub={job ? `of ${n(job.companiesTotal)}${job.companiesTotal ? ` (${Math.floor((job.companiesDone / job.companiesTotal) * 100)}%)` : ""} · ${n(job.companiesWithPeople)} with people` : undefined} />
+          <Stat label={job?.phases?.length ? `Companies searched (${pLabel(job.phases[job.phase]?.priority || "")})` : "Companies searched"} value={n(job?.companiesDone)} sub={job ? `of ${n(job.companiesTotal)}${job.companiesTotal ? ` (${Math.floor((job.companiesDone / job.companiesTotal) * 100)}%)` : ""} · ${n(job.companiesWithPeople)} with people` : undefined} />
           <Stat label="Records used" value={n(job?.fetched)} sub={job ? `of ${n(job.target)} target · ${n(job.usedToday)} today` : undefined} />
           <Stat label="New people saved" value={n(job?.inserted)} sub={job?.lastPageAt ? `last page ${ago(job.lastPageAt)}` : undefined} />
         </div>
 
         {job && (
           <div className="text-[12.5px] text-slate-600 space-y-1">
+            {job.phases?.length > 0 && (
+              <div className="rounded-lg border border-slate-100 divide-y divide-slate-100 mb-2">
+                {job.phases.map((p, i) => {
+                  const now = i === job.phase && !p.done && job.status !== "done";
+                  return (
+                    <div key={p.priority || "none"} className={`flex flex-wrap items-center gap-x-4 gap-y-0.5 px-3 py-2 ${now ? "bg-blue-50/50" : ""}`}>
+                      <span className="w-[92px] font-semibold text-slate-800">{pLabel(p.priority)}</span>
+                      <span className="w-[120px] text-slate-500">{n(p.titleCount)} title{p.titleCount === 1 ? "" : "s"}{p.queries > 1 ? ` · ${p.queries} searches` : ""}</span>
+                      <span className={`w-[84px] font-medium ${p.done ? "text-emerald-700" : now ? "text-blue-700" : "text-slate-400"}`}>{p.done ? "Done" : now ? (job.status === "running" ? "Running" : "Current") : i < job.phase ? "Stopped" : "Waiting"}</span>
+                      <span className="text-slate-600">{n(p.companiesDone)} companies · {n(p.companiesWithPeople)} with people · {n(p.fetched)} records · {n(p.inserted)} new people</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             <p>Companies with at least {n(job.minEmployees)} employee{job.minEmployees === 1 ? "" : "s"} on LinkedIn · {n(job.pages)} Blitz searches so far</p>
             {job.current && job.status === "running" && <p>Now: {job.current}</p>}
             {job.sleepUntil && new Date(job.sleepUntil).getTime() > Date.now() && <p className="text-amber-700">Daily limit reached; continues {new Date(job.sleepUntil).toLocaleString("en-IN")}.</p>}
-            {job.titlesChanged && <p className="text-amber-700">The title list changed since this harvest started ({n(job.titleCount)} titles then). Start again to use the new list.</p>}
+            {job.titlesChanged && <p className="text-amber-700">The titles changed since this harvest started ({n(job.titleCount)} titles then). Start again to use the new list.</p>}
             {job.error && <p className="text-rose-700">{job.error}</p>}
+          </div>
+        )}
+
+        {data.priorities.length > 1 && (
+          <div>
+            <p className="text-[12px] font-medium text-slate-600 mb-1.5">Priorities to run, in this order (used when you start)</p>
+            <div className="flex flex-wrap gap-2">
+              {data.priorities.map((p) => {
+                const on = !skip.includes(p.priority);
+                return (
+                  <label key={p.priority || "none"} className={`inline-flex items-center gap-2 h-8 px-3 rounded-lg border text-[12.5px] cursor-pointer select-none ${on ? "border-[#8B2E3A]/40 bg-[#FAEFF1] text-[#70232E] font-semibold" : "border-slate-200 text-slate-500"}`}>
+                    <input type="checkbox" checked={on} onChange={() => setSkip((s) => (on ? [...s, p.priority] : s.filter((x) => x !== p.priority)))} className="w-3.5 h-3.5 accent-[#8B2E3A]" />
+                    {pLabel(p.priority)} <span className="font-normal text-slate-500">{n(p.count)}</span>
+                  </label>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -219,13 +260,13 @@ export default function PeopleHarvest() {
           <div className="flex-1" />
           {job?.status === "running" && <Btn busy={busy === "pause"} onClick={() => void post("pause")}><Pause size={13} /> Pause</Btn>}
           {job && ["paused", "error", "quota"].includes(job.status) && <Btn tone="primary" busy={busy === "resume"} onClick={() => void post("resume")}><Play size={13} /> Resume</Btn>}
-          <Btn tone={job ? "light" : "primary"} busy={busy === "start"} disabled={!data.titles.length || !data.keyConfigured}
+          <Btn tone={job ? "light" : "primary"} busy={busy === "start"} disabled={!picked.length || !data.keyConfigured}
             title={!data.titles.length ? "Upload titles first" : undefined}
             onClick={() => {
               const msg = job
-                ? `Start again from the biggest company with the ${data.titles.length} saved titles? Progress so far is reset (people already saved stay). Up to ${n(Number(target))} Blitz records may be used.`
-                : `Start finding people with ${data.titles.length} titles at the Indian companies in master_companies (${n(Number(minEmployees) || 1)}+ employees)? Up to ${n(Number(target))} Blitz records may be used, at most ${n(Number(dailyCap))} a day.`;
-              if (confirm(msg)) void post("start", { country: "IN", minEmployees: Number(minEmployees) || 1, target: Number(target), dailyCap: Number(dailyCap) }, () => "Harvest started.");
+                ? `Start again from the biggest company with ${n(pickedTitles)} titles (${picked.map((p) => pLabel(p.priority)).join(" → ")})? Progress so far is reset (people already saved stay). Up to ${n(Number(target))} Blitz records may be used.`
+                : `Start finding people with ${n(pickedTitles)} titles (${picked.map((p) => pLabel(p.priority)).join(" → ")}) at the Indian companies in master_companies (${n(Number(minEmployees) || 1)}+ employees)? Up to ${n(Number(target))} Blitz records may be used, at most ${n(Number(dailyCap))} a day.`;
+              if (confirm(msg)) void post("start", { country: "IN", priorities: picked.map((p) => p.priority), minEmployees: Number(minEmployees) || 1, target: Number(target), dailyCap: Number(dailyCap) }, () => "Harvest started.");
             }}>
             {job ? <><RotateCcw size={13} /> Start again</> : <><Play size={13} /> Start harvest</>}
           </Btn>

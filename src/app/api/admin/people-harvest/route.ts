@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { actorRole } from "@/lib/execution/access";
 import { harvestDbConfigured } from "@/lib/harvest-db";
 import { financePeople, financeTitles, peopleHarvestJobs } from "@/lib/models/people-harvest";
-import { COMPANIES_PER_QUERY, PEOPLE_JOB_KEY, titleGroups } from "@/lib/enterprise/people-harvest";
+import { COMPANIES_PER_QUERY, PEOPLE_JOB_KEY, comparePriority, phasesFor, priorityOf, titleGroups, type Phase } from "@/lib/enterprise/people-harvest";
 
 export const dynamic = "force-dynamic";
 
@@ -23,9 +23,12 @@ const cleanMeta = (v: unknown): Record<string, string> => {
   return out;
 };
 
-async function titlesNow(): Promise<string[]> {
+// Saved titles in priority order (P1 first, no priority last), upload order within a priority.
+async function titlesNow(): Promise<Array<{ title: string; priority: string }>> {
   const T = await financeTitles();
-  return (await T.find({}).sort({ createdAt: 1, _id: 1 }).select("title").lean<Array<{ title: string }>>()).map((t) => t.title);
+  const rows = (await T.find({}).sort({ createdAt: 1, _id: 1 }).select("title meta").lean<Array<{ title: string; meta?: Record<string, unknown> }>>())
+    .map((t) => ({ title: t.title, priority: priorityOf(t.meta) }));
+  return rows.map((r, i) => ({ r, i })).sort((a, b) => comparePriority(a.r.priority, b.r.priority) || a.i - b.i).map((x) => x.r);
 }
 
 export async function GET(req: NextRequest) {
@@ -33,20 +36,24 @@ export async function GET(req: NextRequest) {
   if (!harvestDbConfigured()) return bad(NO_DB, 503);
   const titles = await titlesNow();
   const Job = await peopleHarvestJobs();
-  const raw = await Job.findOne({ key: PEOPLE_JOB_KEY }).select("-_id -__v -leaseUntil").lean<Record<string, unknown> & { batch?: Array<{ name?: string; emp?: number }>; batchHits?: string[]; titles?: string[]; day?: string; usedToday?: number }>();
+  const raw = await Job.findOne({ key: PEOPLE_JOB_KEY }).select("-_id -__v -leaseUntil").lean<Record<string, unknown> & { batch?: Array<{ name?: string; emp?: number }>; batchHits?: string[]; titles?: string[]; phases?: Phase[]; day?: string; usedToday?: number }>();
+  const current = phasesFor(titles);
   const today = new Date().toISOString().slice(0, 10);
   const job = raw ? (() => {
-    const { batch, batchHits: _hits, titles: jobTitles, ...rest } = raw;
+    const { batch, batchHits: _hits, titles: jobTitles, phases, ...rest } = raw;
     void _hits;
-    const changed = (jobTitles || []).join("\n") !== titles.join("\n");
+    // Changed: a priority this job runs now has a different title list than the saved one.
+    const changed = (phases || []).some((p) => (current.find((c) => c.priority === p.priority)?.titles || []).join("\n") !== p.titles.join("\n"));
+    const phaseList = (phases || []).map(({ titles: t, ...p }) => ({ ...p, titleCount: t.length, queries: titleGroups(t).length }));
     const now = batch?.length ? `${batch[0].name || "?"} (${(batch[0].emp ?? 0).toLocaleString("en-IN")} employees) and ${batch.length - 1} more` : "";
-    return { ...rest, titleCount: (jobTitles || []).length, titlesChanged: changed, usedToday: rest.day === today ? rest.usedToday || 0 : 0, current: now };
+    return { ...rest, phases: phaseList, titleCount: (jobTitles || []).length, titlesChanged: changed, usedToday: rest.day === today ? rest.usedToday || 0 : 0, current: now };
   })() : null;
   const people = await (await financePeople()).estimatedDocumentCount();
   return NextResponse.json({
     keyConfigured: !!(process.env.BLITZ_API_KEY || "").trim(),
     workerEnabled: (process.env.PEOPLE_HARVEST || "on").toLowerCase() !== "off",
-    titles, queries: titleGroups(titles).length, companiesPerQuery: COMPANIES_PER_QUERY, people, job,
+    titles, priorities: current.map((p) => ({ priority: p.priority, count: p.titles.length, queries: titleGroups(p.titles).length })),
+    companiesPerQuery: COMPANIES_PER_QUERY, people, job,
   });
 }
 
@@ -95,8 +102,12 @@ export async function POST(req: NextRequest) {
   // Start from the beginning with the titles saved now. Records already used are not refunded; people found
   // before stay in finance_people.
   if (action === "start") {
-    const titles = await titlesNow();
-    if (!titles.length) return bad("Upload titles first.");
+    const all = await titlesNow();
+    if (!all.length) return bad("Upload titles first.");
+    const only = Array.isArray(body.priorities) ? body.priorities.map((p) => String(p ?? "").trim().toUpperCase()) : null;
+    const phases = phasesFor(all, only);
+    if (!phases.length) return bad("Pick at least one priority.");
+    const titles = phases.flatMap((p) => p.titles);
     const country = String(body.country || "IN").trim().toUpperCase();
     if (!/^[A-Z]{2}$/.test(country)) return bad("Enter a 2-letter country code, e.g. IN.");
     const target = clamp(body.target, 50, MAX_TARGET, 100_000);
@@ -105,7 +116,7 @@ export async function POST(req: NextRequest) {
     const now = new Date();
     await Job.updateOne({ key: PEOPLE_JOB_KEY }, {
       $set: {
-        key: PEOPLE_JOB_KEY, country, minEmployees, titles, status: "running", target, dailyCap,
+        key: PEOPLE_JOB_KEY, country, minEmployees, titles, phases, phase: 0, status: "running", target, dailyCap,
         companiesTotal: null, companiesDone: 0, companiesWithPeople: 0, after: null, batch: [], batchHits: [], group: 0, cursor: null, fetched: 0, inserted: 0, pages: 0, consecutiveErrors: 0, error: "", day: "", usedToday: 0, sleepUntil: null,
         startedAt: now, lastPageAt: null, finishedAt: null, leaseUntil: null, updatedBy: actor,
       },

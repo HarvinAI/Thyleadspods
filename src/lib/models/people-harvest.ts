@@ -29,7 +29,9 @@ const PeopleHarvestJobSchema = new Schema({
   after: { type: Schema.Types.Mixed, default: null }, // { emp, id } of the last company in the last finished batch
   batch: { type: [Schema.Types.Mixed], default: [] }, // the companies being searched now: { id, url, lid, domain, name, emp }
   batchHits: { type: [String], default: [] }, // batch companies where someone was found so far
-  group: { type: Number, default: 0 }, // which group of 50 titles is being searched for this batch
+  group: { type: Number, default: 0 },
+  phases: { type: [Schema.Types.Mixed], default: [] }, // one per priority, in order: { priority, titles, companiesDone, companiesWithPeople, fetched, inserted, done }
+  phase: { type: Number, default: 0 }, // the priority being searched now; companiesDone / after / batch are for this one // which group of 50 titles is being searched for this batch
   cursor: { type: String, default: null },
   fetched: { type: Number, default: 0 },
   inserted: { type: Number, default: 0 },
@@ -51,6 +53,7 @@ const FinancePersonSchema = new Schema({
   headline: { type: String, default: "" },
   title: { type: String, default: "" },
   matchedTitles: { type: [String], default: [] },
+  priorities: { type: [String], default: [] }, // collection_priority of the titles this person was found for (NONE = no priority)
   location: { city: String, state: String, countryCode: String },
   connections: { type: Number, default: null },
   photo: { type: String, default: "" },
@@ -68,6 +71,7 @@ const FinancePersonSchema = new Schema({
 FinancePersonSchema.index({ "company.domain": 1 });
 FinancePersonSchema.index({ "company.linkedinUrl": 1 });
 FinancePersonSchema.index({ matchedTitles: 1 });
+FinancePersonSchema.index({ priorities: 1 });
 FinancePersonSchema.index({ masterCompanyId: 1 });
 
 type Bound<T> = Model<InferSchemaType<T extends Schema ? T : never>>;

@@ -8,7 +8,7 @@ import { canonicalLinkedin } from "@/lib/enterprise/blitz-harvest";
 // People Harvest: finds people with the uploaded titles at the companies in master_companies headquartered in one
 // country. Companies are taken biggest first (employees on LinkedIn), 50 at a time, and each batch is one Blitz
 // People Search (POST /v2/search/people) with those 50 company LinkedIn URLs and up to 50 titles. More than 50
-// titles means one search per title group for every batch. Each person returned uses one Blitz record; a batch
+// titles of one priority means one search per title group for every batch. Priorities run one after another. Each person returned uses one Blitz record; a batch
 // where nobody matches uses none. Companies without an employee count on LinkedIn are skipped.
 
 const SEARCH_URL = "https://api.blitz-api.ai/v2/search/people";
@@ -39,6 +39,31 @@ type SearchResponse = {
   fair_usage?: { records_used?: number; records_remaining?: number; next_reset_at?: string };
   message?: string; errors?: Array<{ field?: string; message?: string }>;
 };
+
+// Titles run in priority order: every company is searched for the P1 titles, then again for P2, and so on.
+// The priority comes from the title file's collection_priority (or priority) column; titles without one go last.
+export function priorityOf(meta?: Record<string, unknown> | null): string {
+  return String(meta?.collection_priority ?? meta?.priority ?? "").trim().toUpperCase().slice(0, 20);
+}
+export function comparePriority(a: string, b: string): number {
+  if (a === b) return 0;
+  if (!a) return 1;
+  if (!b) return -1;
+  const na = Number((a.match(/\d+/) || [])[0]), nb = Number((b.match(/\d+/) || [])[0]);
+  if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;
+  return a.localeCompare(b);
+}
+export const priorityLabel = (p: string) => p || "No priority";
+
+export type Phase = { priority: string; titles: string[]; companiesDone: number; companiesWithPeople: number; fetched: number; inserted: number; done: boolean };
+export function phasesFor(rows: Array<{ title: string; priority: string }>, only?: string[] | null): Phase[] {
+  const by = new Map<string, string[]>();
+  for (const r of rows) {
+    if (only && !only.includes(r.priority)) continue;
+    by.set(r.priority, [...(by.get(r.priority) || []), r.title]);
+  }
+  return Array.from(by.keys()).sort(comparePriority).map((priority) => ({ priority, titles: by.get(priority)!, companiesDone: 0, companiesWithPeople: 0, fetched: 0, inserted: 0, done: false }));
+}
 
 export function titleGroups(titles: string[]): string[][] {
   const out: string[][] = [];
@@ -93,7 +118,7 @@ const personUrl = (u: string) => {
 };
 
 // Saves the people and returns how many were new, and which batch companies had someone.
-export async function storePeople(rows: SearchResponse["results"], titles: string[], country: string, batch: BatchCompany[]): Promise<{ inserted: number; companies: Set<string> }> {
+export async function storePeople(rows: SearchResponse["results"], titles: string[], country: string, batch: BatchCompany[], priority = ""): Promise<{ inserted: number; companies: Set<string> }> {
   const now = new Date();
   const ops: Array<Record<string, unknown>> = [];
   const companies = new Set<string>();
@@ -127,7 +152,7 @@ export async function storePeople(rows: SearchResponse["results"], titles: strin
             masterCompanyId: master ? new Types.ObjectId(master.id) : null,
             jobStart: txt(job.job_start_date, 20), jobLocation: txt(job.job_location, 200), hqCountry: country, lastSeenAt: now,
           },
-          ...(matched.length ? { $addToSet: { matchedTitles: { $each: matched } } } : {}),
+          $addToSet: { ...(matched.length ? { matchedTitles: { $each: matched } } : {}), priorities: priority || "NONE" },
           $setOnInsert: { firstSeenAt: now, source: "blitz_people_search" },
         },
         upsert: true,
@@ -142,7 +167,7 @@ export async function storePeople(rows: SearchResponse["results"], titles: strin
 
 type JobDoc = {
   key: string; country: string; minEmployees: number; titles: string[]; status: string; target: number; dailyCap: number; day?: string; usedToday?: number;
-  companiesTotal?: number | null; companiesDone: number; companiesWithPeople: number; after: After; batch: BatchCompany[]; batchHits?: string[]; group: number; cursor: string | null;
+  companiesTotal?: number | null; companiesDone: number; companiesWithPeople: number; after: After; batch: BatchCompany[]; batchHits?: string[]; group: number; cursor: string | null; phases?: Phase[]; phase?: number;
   fetched: number; inserted: number; pages: number; consecutiveErrors: number;
 };
 
@@ -183,13 +208,21 @@ export async function peopleStep(job: JobDoc): Promise<number> {
     const total = await (await masterCompanies()).countDocuments(companyFilter(job.country, job.minEmployees)).maxTimeMS(120_000).catch(() => null);
     if (typeof total === "number") await coll.updateOne({ key: job.key }, { $set: { companiesTotal: total } });
   }
-  const groups = titleGroups(job.titles);
+  const phases = job.phases?.length ? job.phases : [{ priority: "", titles: job.titles, companiesDone: 0, companiesWithPeople: 0, fetched: 0, inserted: 0, done: false }];
+  const ph = Math.min(job.phase || 0, phases.length - 1);
+  const groups = titleGroups(phases[ph].titles);
   let batch = job.batch || [];
   if (!batch.length) {
     batch = await nextBatch(job.country, job.minEmployees, job.after);
     if (!batch.length) {
-      await coll.updateOne({ key: job.key }, { $set: { status: "done", finishedAt: new Date(), sleepUntil: null } });
-      return 0;
+      // Every company searched for this priority: start the next one from the biggest company again.
+      const last = ph + 1 >= phases.length;
+      await coll.updateOne({ key: job.key }, { $set: {
+        [`phases.${ph}.done`]: true,
+        ...(last ? { status: "done", finishedAt: new Date(), sleepUntil: null }
+          : { phase: ph + 1, after: null, batch: [], batchHits: [], group: 0, cursor: null, companiesDone: 0, companiesWithPeople: 0 }),
+      } });
+      return last ? 0 : wait;
     }
     await coll.updateOne({ key: job.key }, { $set: { batch, batchHits: [], group: 0, cursor: null } });
   }
@@ -200,11 +233,12 @@ export async function peopleStep(job: JobDoc): Promise<number> {
   if (status !== 200 || !json) return failure(job, status, json);
 
   const rows = json.results || [];
-  const { inserted, companies } = await storePeople(rows, titles, job.country, batch);
+  const { inserted, companies } = await storePeople(rows, titles, job.country, batch, phases[ph].priority);
   const seen = new Set<string>([...(job.batchHits || []), ...companies]);
   const set: Record<string, unknown> = {
     fetched: job.fetched + rows.length, pages: job.pages + 1, inserted: job.inserted + inserted, consecutiveErrors: 0, error: "", lastPageAt: new Date(),
     day, usedToday: usedToday + rows.length, sleepUntil: null, batchHits: Array.from(seen),
+    ...(job.phases?.length ? { [`phases.${ph}.fetched`]: (phases[ph].fetched || 0) + rows.length, [`phases.${ph}.inserted`]: (phases[ph].inserted || 0) + inserted } : {}),
   };
   const next = json.cursor || null;
   if (next && rows.length > 0) set.cursor = next;
@@ -215,6 +249,7 @@ export async function peopleStep(job: JobDoc): Promise<number> {
     Object.assign(set, {
       after: { emp: last.emp, id: last.id }, batch: [], group: 0, cursor: null, batchHits: [],
       companiesDone: job.companiesDone + batch.length, companiesWithPeople: job.companiesWithPeople + seen.size,
+      ...(job.phases?.length ? { [`phases.${ph}.companiesDone`]: job.companiesDone + batch.length, [`phases.${ph}.companiesWithPeople`]: job.companiesWithPeople + seen.size } : {}),
     });
   }
   await coll.updateOne({ key: job.key }, { $set: set });
