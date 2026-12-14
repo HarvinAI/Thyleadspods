@@ -2,9 +2,9 @@
 
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
-import { LayoutDashboard, CalendarCheck, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone, PhoneCall, BadgeCheck, Star, Target, Sparkles, Search, Headphones, CreditCard, Database, PenLine, SearchCode, Flag, ScrollText, UserSearch } from "lucide-react";
+import { LayoutDashboard, CalendarCheck, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone, PhoneCall, BadgeCheck, Star, Target, Sparkles, Search, Headphones, CreditCard, Database, PenLine, SearchCode, Flag, ScrollText, UserSearch, Wallet, Briefcase, Receipt, Calculator, Award } from "lucide-react";
 import { UserAvatar } from "@/components/user-avatar";
 import { usePods } from "@/lib/thyleads/pod-context";
 import { useData } from "@/lib/data-context";
@@ -15,6 +15,8 @@ import { SDR_SECTIONS, sdrWorkspaceId } from "@/lib/enterprise/sdr-workspace";
 import { HARVIN_LOGO } from "@/lib/base-path";
 import { useDefaultTheme } from "@/lib/theme";
 import ThemeSwitch from "@/components/theme-switch";
+import WorkspaceSwitch, { inSubtrack, useRememberThyleadsPath } from "@/components/subtrack/workspace-switch";
+import { canUseSubtrack } from "@/components/subtrack/access";
 
 export default function Sidebar() {
   const pathname = usePathname();
@@ -166,6 +168,23 @@ export default function Sidebar() {
     }
   }
 
+  const subsAccess = canUseSubtrack(user);
+  const onlySubs = subsAccess && navItems.every((it) => it.key === "settings");
+  const subsMode = subsAccess && (onlySubs || inSubtrack(pathname));
+  const SUBS_NAV = [
+    { key: "subs", href: "/subscriptions", icon: Wallet, label: "Subscriptions", exact: true, roles: [] as string[] },
+    { key: "subs-clients", href: "/subscriptions/clients", icon: Briefcase, label: "Clients", exact: false, roles: [] as string[] },
+    { key: "subs-invoices", href: "/subscriptions/invoices", icon: Receipt, label: "Invoices", exact: false, roles: [] as string[] },
+    { key: "subs-salary", href: "/subscriptions/salary", icon: Calculator, label: "Salary", exact: false, roles: [] as string[] },
+    { key: "subs-incentives", href: "/subscriptions/incentives", icon: Award, label: "Incentive Tracker", exact: false, roles: [] as string[] },
+  ];
+  const shown = subsMode ? SUBS_NAV : items;
+  const router = useRouter();
+  useRememberThyleadsPath();
+  useEffect(() => {
+    if (onlySubs && pathname && !inSubtrack(pathname)) router.replace("/subscriptions");
+  }, [onlySubs, pathname, router]);
+
   const isItemActive = (item: { key: string; href: string; exact: boolean }) => {
     if (isEntSdr && sdrHome && item.href.startsWith("/client/")) {
       return pathname === `/client/${sdrHome}` && activeTabParam === item.key;
@@ -181,9 +200,10 @@ export default function Sidebar() {
         <button onClick={toggle} className="w-10 h-10 rounded-xl flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/5 transition-colors mb-2" title="Expand sidebar">
           <PanelLeftOpen size={18} />
         </button>
+        {subsAccess && !onlySubs && <div className="mb-2"><WorkspaceSwitch collapsed /></div>}
 
         <div className="space-y-1">
-          {items.map((item) => {
+          {shown.map((item) => {
             const isActive = isItemActive(item);
             const Icon = item.icon;
             return (
@@ -224,10 +244,11 @@ export default function Sidebar() {
           <PanelLeftClose size={16} />
         </button>
       </div>
+      {subsAccess && !onlySubs && <div className="px-3 pt-3 shrink-0"><WorkspaceSwitch /></div>}
 
       <div className="flex-1 overflow-y-auto">
         <nav className="p-3 space-y-0.5">
-          {items.map((item) => {
+          {shown.map((item) => {
             const isActive = isItemActive(item);
             const Icon = item.icon;
             return (
@@ -251,7 +272,7 @@ export default function Sidebar() {
           })}
         </nav>
 
-        {isAdmin && !isEnterprise && (
+        {isAdmin && !isEnterprise && !subsMode && (
           <div className="p-3 pt-1">
             <button onClick={() => setPodsOpen(!podsOpen)} className="flex items-center justify-between w-full px-3 py-2 group cursor-pointer">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider group-hover:text-slate-300 transition-colors">Members ({allMembers.length})</span>
@@ -278,7 +299,7 @@ export default function Sidebar() {
           </div>
         )}
 
-        {!isAdmin && user?.podId && (
+        {!isAdmin && user?.podId && !subsMode && (
           <div className="p-3 pt-1">
             <p className="px-3 py-1 text-xs font-semibold text-slate-500 uppercase tracking-wider">Your Team</p>
             {pods.filter((p) => p.id === user.podId).map((pod) => (

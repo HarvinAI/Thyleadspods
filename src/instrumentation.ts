@@ -29,6 +29,10 @@ export async function register() {
     const { startHarvestWorker } = await import("@/lib/enterprise/blitz-harvest");
     startHarvestWorker();
   }
+  {
+    const { startSubtrackReminders } = await import("@/lib/subtrack/reminders");
+    startSubtrackReminders();
+  }
   if ((process.env.PEOPLE_HARVEST || "on").toLowerCase() !== "off") {
     const { startPeopleHarvestWorker } = await import("@/lib/enterprise/people-harvest");
     startPeopleHarvestWorker();
