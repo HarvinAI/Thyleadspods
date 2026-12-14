@@ -20,7 +20,9 @@ export async function gemini(input: { system: string; user: string; maxTokens?: 
     });
     if (!res.ok) return { text: "", error: `gemini ${res.status}: ${(await res.text()).slice(0, 200)}`, model, inputTokens: 0, outputTokens: 0 };
     const data = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number } };
-    const text = (data.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || "").join("");
+    const joined = (data.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || "").join("");
+    const listKey = input.json ? /\{\s*"(\w+)"\s*:\s*\[/.exec(input.user)?.[1] : "";
+    const text = listKey && joined.trim().startsWith("[") ? `{"${listKey}":${joined.trim()}}` : joined;
     const u = data.usageMetadata || {};
     return { text, model, inputTokens: u.promptTokenCount || 0, outputTokens: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0) };
   } catch (err) {

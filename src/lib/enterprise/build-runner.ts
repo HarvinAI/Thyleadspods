@@ -927,8 +927,9 @@ async function classifyBuyers(list: AcctDoc[]): Promise<Map<string, BuyerModel>>
     if ((res.error || !res.text.includes("{")) && isLlmLive()) res = await llm({ model: "haiku", maxTokens: 3000, jsonOnly: true, mockOutput: "{\"results\":[]}", system, user });
     if (res.error) return;
     try {
-      const text = res.text.slice(res.text.indexOf("{"), res.text.lastIndexOf("}") + 1);
-      for (const r of (JSON.parse(text || "{}") as { results?: Array<{ domain?: string; buyer?: string }> }).results || []) {
+      const raw = res.text.trim();
+      const parsed = JSON.parse(raw.startsWith("[") ? raw : raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1) || "{}") as Array<{ domain?: string; buyer?: string }> | { results?: Array<{ domain?: string; buyer?: string }> };
+      for (const r of Array.isArray(parsed) ? parsed : parsed.results || []) {
         const d = normalizeDomain(String(r.domain || ""));
         if (d) out.set(d, buyerModelOf(r.buyer));
       }

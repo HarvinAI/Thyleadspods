@@ -10,7 +10,8 @@ export interface LlmInput {
   mockOutput: string;
   mcpServers?: McpServer[];
   cacheSystem?: boolean;
-  model?: "sonnet" | "haiku" | "opus";
+  model?: "sonnet" | "haiku" | "haiku5" | "opus";
+  effort?: "low" | "medium" | "high";
   webSearch?: number;
   timeoutMs?: number;
 }
@@ -35,6 +36,7 @@ interface McpServer {
 const MODEL_IDS: Record<NonNullable<LlmInput["model"]>, string> = {
   sonnet: "claude-sonnet-4-6",
   haiku: "claude-haiku-4-5-20251001",
+  haiku5: "claude-haiku-5-5",
   opus: "claude-opus-4-7",
 };
 const DEFAULT_MODEL: NonNullable<LlmInput["model"]> = "sonnet";
@@ -42,6 +44,7 @@ const GEMINI_MODELS: Record<NonNullable<LlmInput["model"]>, string> = {
   sonnet: "gemini-3.8-flash",
   opus: "gemini-3.8-flash",
   haiku: "gemini-3.5-flash",
+  haiku5: "gemini-3.5-flash-lite",
 };
 
 function envKey(name: string): string {
@@ -60,7 +63,7 @@ export function isLlmLive(): boolean {
 }
 
 export async function llm(input: LlmInput): Promise<LlmOutput> {
-  const provider = detectProvider();
+  const provider: Provider = input.model === "haiku5" && envKey("ANTHROPIC_API_KEY") ? "anthropic" : detectProvider();
   const maxTokens = input.maxTokens ?? 1500;
   const userPrompt = input.jsonOnly
     ? `${input.user}\n\nReturn ONLY valid JSON. No prose, no markdown fences.`
@@ -114,6 +117,7 @@ async function callAnthropic(input: LlmInput, userPrompt: string, maxTokens: num
     system: systemBlock,
     messages: [{ role: "user", content: userPrompt }],
   };
+  if (input.effort) body.output_config = { effort: input.effort };
   if (input.mcpServers && input.mcpServers.length > 0) {
     body.mcp_servers = input.mcpServers;
   }
