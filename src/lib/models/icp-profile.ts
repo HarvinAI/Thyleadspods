@@ -21,6 +21,8 @@ const IcpProfileSchema = new Schema({
   industries: { type: [String], default: [] },
   locations: { type: [String], default: [] },
   staffLocations: { type: [String], default: [] },
+  staffMinPct: { type: Number, default: null },
+  locationMode: { type: String, enum: ["include", "exclude"], default: "include" },
   sizeMin: { type: Number, default: null },
   sizeMax: { type: Number, default: null },
   revenueMin: { type: Number, default: null },

@@ -20,6 +20,7 @@ export type IcpRule = {
 };
 
 export type IcpBasics = {
+  locationMode?: LocationMode;
   name: string;
   description: string;
   industries: string[];
@@ -32,9 +33,25 @@ export type IcpBasics = {
   businessModel: string;
 };
 
+// Company Location: "include" keeps companies headquartered in the chosen places, "exclude" keeps everyone else.
+export type LocationMode = "include" | "exclude";
+export const locationMode = (v: unknown): LocationMode => (v === "exclude" ? "exclude" : "include");
+
+// Workforce location: minimum share of staff in the chosen countries. 10% is the floor (our index keeps countries
+// with 10%+ of staff); the user can raise it, e.g. 50% = "mostly an Indian team".
+export const STAFF_PCT_FLOOR = 10;
+export const STAFF_PCT_MAX = 90;
+export const staffMinPct = (v: unknown): number => {
+  const n = typeof v === "number" ? v : Number(v);
+  if (!Number.isFinite(n) || n <= STAFF_PCT_FLOOR) return STAFF_PCT_FLOOR;
+  return Math.min(STAFF_PCT_MAX, Math.round(n / 5) * 5);
+};
+
 export type IcpProfileDto = IcpBasics & {
   id: string;
   staffLocations?: string[];
+  staffMinPct?: number;
+  locationMode?: LocationMode;
   titles: string[];
   customerProfile: string;
   fundingStages: string[];
@@ -176,7 +193,11 @@ export function rulesFromBasics(b: IcpBasics): IcpRule[] {
   const out: IcpRule[] = [];
   const industries = withoutAny(b.industries), locations = withoutAny(b.locations);
   if (industries.length) out.push({ ...newRule("industry"), values: industries });
-  if (locations.length) out.push({ ...newRule("location"), values: locations });
+  if (locations.length) {
+    out.push(locationMode(b.locationMode) === "exclude"
+      ? { ...newRule("location"), condition: "not_in", missing: "ignore", values: locations }
+      : { ...newRule("location"), values: locations });
+  }
   if (b.sizeMin != null || b.sizeMax != null) {
     const cond: RuleCondition = b.sizeMin != null && b.sizeMax != null ? "between" : b.sizeMin != null ? "gt" : "lt";
     out.push({ ...newRule("company_size"), condition: cond, min: b.sizeMin, max: b.sizeMax });

@@ -46,7 +46,8 @@ export async function mongoFilter(c: HarvestCriteria): Promise<Record<string, un
   if (c.places?.length) and.push({ $or: [...(c.countries.length ? [{ "hq.countryCode": { $in: c.countries } }] : []), ...c.places.map((p) => ({ "hq.countryCode": p.cc, "hq.city": { $in: p.cities } }))] });
   else if (c.countries.length) and.push({ "hq.countryCode": { $in: c.countries } });
   if (c.excludeCountries?.length) and.push({ "hq.countryCode": { $nin: c.excludeCountries } });
-  if (c.staffIn?.length) and.push({ $or: [{ "workforce.distribution": { $elemMatch: { country: { $in: c.staffIn }, pct: { $gte: 10 } } } }, { "workforce.distribution.0": { $exists: false }, "hq.countryCode": { $in: c.staffIn } }] });
+  if (c.excludePlaces?.length) and.push({ $nor: c.excludePlaces.map((p) => ({ "hq.countryCode": p.cc, "hq.city": { $in: p.cities } })) });
+  if (c.staffIn?.length) and.push({ $or: [{ "workforce.distribution": { $elemMatch: { country: { $in: c.staffIn }, pct: { $gte: c.staffMinPct ?? 10 } } } }, c.staffOrHq ? { "hq.countryCode": { $in: c.staffIn } } : { "workforce.distribution.0": { $exists: false }, "hq.countryCode": { $in: c.staffIn } }] });
   if (c.empMin !== null || c.empMax !== null) {
     const r: Record<string, number> = {};
     if (c.empMin !== null) r.$gte = c.empMin;

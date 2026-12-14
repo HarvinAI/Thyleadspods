@@ -104,7 +104,7 @@ export function summary(run: Run) {
   const st = STATUS[run.status] || STATUS.queued;
   const icp = run.icp || {};
   const titles = arr(icp.titles);
-  const criteria = [arr(icp.industries).join(", "), arr(icp.locations).join(", "), sizeText(num(icp.sizeMin), num(icp.sizeMax)), revenueText(num(icp.revenueMin), num(icp.revenueMax))].filter(Boolean).join(" · ");
+  const criteria = [arr(icp.industries).join(", "), arr(icp.locations).length ? `${icp.locationMode === "exclude" ? "Excluding " : ""}${arr(icp.locations).join(", ")}` : "", sizeText(num(icp.sizeMin), num(icp.sizeMax)), revenueText(num(icp.revenueMin), num(icp.revenueMax))].filter(Boolean).join(" · ");
   const done = run.stages.filter((x) => x.status === "done" || x.status === "skipped" || x.status === "paused").length;
   return {
     st, titles, criteria: criteria || "Any company",

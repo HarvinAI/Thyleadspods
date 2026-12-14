@@ -11,7 +11,7 @@ import { startFlow, jobStatus, jobResults, type LeadgenCompany, type LeadgenCont
 import { blitzFindLeads, blitzLeadsReady } from "@/lib/enterprise/blitz-leads";
 import { mergeAccounts, mergeLeads, leadKeyOf } from "@/lib/enterprise/build-import";
 import { ACCOUNT_FIELDS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
-import { businessModels, buyerModelOf, fmtCompact, priorityFor, sellsToList, sellsToMismatch, sellsToSentence, withoutAny, type BuyerModel } from "@/lib/enterprise/data-building-rules";
+import { businessModels, buyerModelOf, fmtCompact, priorityFor, sellsToList, sellsToMismatch, sellsToSentence, STAFF_PCT_FLOOR, locationMode, staffMinPct, withoutAny, type BuyerModel } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { contactKeyOf, refundCredits, reveal, revealedFor, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
 import { scopeFor } from "@/lib/enterprise/credit-allocation";
@@ -85,7 +85,7 @@ export function leadsPerAccount(icp: { leadsPerAccount?: number } | undefined, c
 }
 
 type Icp = {
-  name?: string; description?: string; customerProfile?: string; industries?: string[]; locations?: string[]; staffLocations?: string[];
+  name?: string; description?: string; customerProfile?: string; industries?: string[]; locations?: string[]; staffLocations?: string[]; staffMinPct?: number; locationMode?: string;
   sizeMin?: number | null; sizeMax?: number | null; revenueMin?: number | null; revenueMax?: number | null;
   technologies?: string[]; businessModel?: string; fundingStages?: string[]; titles?: string[]; mauMin?: number | null; mauMax?: number | null;
   storesMin?: number | null; storesMax?: number | null; categories?: string[]; leadLocations?: string[]; leadsPerAccount?: number; fallbacks?: Record<string, string[]>;
@@ -301,7 +301,7 @@ function icpBody(run: Run, companyName: string) {
   if (icp.fundingStages?.length) body.funding_stage = icp.fundingStages;
   const avoid = [sellsToSentence(ctx.sellsTo) ? `Avoid companies that are not ${sellsToList(ctx.sellsTo).join(" or ")}` : "", ctx.lost ? `Avoid companies like the deals we lost: ${ctx.lost}` : "", ctx.leadAvoid ? `People who never convert: ${ctx.leadAvoid}` : ""].filter(Boolean).join(". ");
   if (avoid) body.pain_points = avoid;
-  if (withoutAny(icp.locations).length) body.region = withoutAny(icp.locations).join(", ");
+  if (includedLocations(icp).length) body.region = includedLocations(icp).join(", ");
   if (icp.leadLocations?.length) body.region = icp.leadLocations.join(", ");
   return body;
 }
@@ -790,7 +790,7 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
       body: {
         ...icp, limit, min_score: MIN_SCORE, exclude_domains: known,
         ...(run.scoring ? {} : { score_top: Math.max(0, HIDDEN_RANK_COMPANIES - (run.counts.ranked || 0)) }),
-        ...(withoutAny(run.icp.locations).length ? { company_countries: backendCountries(withoutAny(run.icp.locations)) } : {}),
+        ...(includedLocations(run.icp).length ? { company_countries: backendCountries(includedLocations(run.icp)) } : {}),
         ...(run.discoverState ? { state: unpackState(run.discoverState) } : {}),
       },
     };
@@ -860,7 +860,7 @@ async function lookalikeBatch(run: Run, t: Task, companyName: string) {
   t.attempts += 1;
   let found: Awaited<ReturnType<typeof findLookalikes>>;
   try {
-    found = await findLookalikes(seed, { offset, limit, companyId: run.companyId, ...geographyOf(withoutAny(run.icp.locations)), staffIn: countryCodesOf(withoutAny(run.icp.staffLocations)), sizeMin: run.icp.sizeMin ?? null, sizeMax: run.icp.sizeMax ?? null });
+    found = await findLookalikes(seed, { offset, limit, companyId: run.companyId, ...lookalikeGeo(run.icp), staffIn: countryCodesOf(withoutAny(run.icp.staffLocations)), staffMinPct: staffMinPct(run.icp.staffMinPct), staffOrHq: includedLocations(run.icp).length === 0, sizeMin: run.icp.sizeMin ?? null, sizeMax: run.icp.sizeMax ?? null });
   } catch (e) {
     t.error = e instanceof Error ? e.message : String(e);
     if (t.attempts >= 3) { t.status = "error"; t.endedAt = new Date(); run.errors.push(`fresh: ${t.error}`); }
@@ -1010,9 +1010,18 @@ function backendCountries(locations: string[]): string[] {
   return Array.from(new Set(locations.map((l) => { const p = geographyOf([l]).places[0]; return p ? countryName(p.cc) : l; }).filter(Boolean)));
 }
 
+// Company Location set to Exclude: the chosen places as HQ filters for search, instead of required places.
+const excluding = (icp?: Icp) => locationMode(icp?.locationMode) === "exclude";
+const includedLocations = (icp?: Icp) => (excluding(icp) ? [] : withoutAny(icp?.locations));
+function lookalikeGeo(icp: Icp) {
+  const g = geographyOf(withoutAny(icp.locations));
+  return excluding(icp) ? { excludeCountries: g.countries, excludePlaces: g.places } : g;
+}
+
 function gatePlaces(run: Run, accts: AcctDoc[], facts: Map<string, DomainFacts>): string[] {
   const names = withoutAny(run.icp?.locations);
   const { countries, places } = geographyOf(names);
+  if (run.journey === "generate" && excluding(run.icp) && (countries.length || places.length)) return gateExcludedPlaces(accts, facts, names, countries, places);
   if (run.journey !== "generate" || places.length === 0) return [];
   const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const out: string[] = [];
@@ -1034,17 +1043,46 @@ function gatePlaces(run: Run, accts: AcctDoc[], facts: Map<string, DomainFacts>)
   return out;
 }
 
+// Exclude mode: drop companies headquartered in a chosen country or city. Unknown HQ passes.
+function gateExcludedPlaces(accts: AcctDoc[], facts: Map<string, DomainFacts>, names: string[], countries: string[], places: ReturnType<typeof geographyOf>["places"]): string[] {
+  const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const out: string[] = [];
+  for (const a of accts) {
+    if (a.excluded) continue;
+    const f = facts.get(a.domain);
+    let inside = false;
+    if (f?.hq) inside = countries.includes(f.hq) || cityMatches(places, f.hq, f.city);
+    else {
+      const text = ` ${norm(String(a.input.location || a.enriched.location || ""))} `;
+      const cc = countryCode(String(a.input.country || a.enriched.country || "").trim());
+      inside = (!!cc && countries.includes(cc)) || places.some((p) => p.cities.some((c) => norm(c) && text.includes(` ${norm(c)} `)));
+    }
+    if (!inside) continue;
+    a.excluded = `Headquartered in ${names.join(" or ")}, which this list excludes`;
+    a.passed = false;
+    out.push(a.domain);
+  }
+  return out;
+}
+
 function gateWorkforce(run: Run, accts: AcctDoc[], facts: Map<string, DomainFacts>): string[] {
   const names = withoutAny(run.icp?.staffLocations);
   const codes = countryCodesOf(names);
   if (run.journey !== "generate" || codes.length === 0) return [];
+  const min = staffMinPct(run.icp?.staffMinPct);
+  // No Company Location chosen: a company headquartered in one of these countries passes too.
+  const orHq = includedLocations(run.icp).length === 0;
   const out: string[] = [];
   for (const a of accts) {
     if (a.excluded) continue;
     const f = facts.get(a.domain);
     const own = countryCode(String(a.input.country || a.enriched.country || a.input.location || a.enriched.location || "").split(",").pop()?.trim() || "");
-    if (staffMatches(codes, f || (own ? { staff: [], hq: own } : undefined))) continue;
-    a.excluded = `Workforce is not in ${names.join(" or ")}`;
+    if (staffMatches(codes, f || (own ? { staff: [], hq: own } : undefined), min, orHq)) continue;
+    if (orHq && own && codes.includes(own)) continue;
+    const where = names.join(" or ");
+    a.excluded = orHq
+      ? `Not headquartered in ${where}, and ${min > STAFF_PCT_FLOOR ? `less than ${min}% of the workforce is` : "the workforce is not"} there`
+      : min > STAFF_PCT_FLOOR ? `Less than ${min}% of the workforce is in ${where}` : `Workforce is not in ${where}`;
     a.passed = false;
     out.push(a.domain);
   }
@@ -1532,7 +1570,7 @@ export async function advance(runId: string): Promise<void> {
     if (stage.key === "company") { setStage(run, "company", "done", run.context.overview ? "Understood what you sell and who you've won" : "Using your Target Profile as the main signal"); await save(run); return; }
     if (stage.key === "criteria") {
       run.tasks.push({ id: uid(), kind: "fresh", domains: [], jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
-      setStage(run, "criteria", "done", `${(run.icp.industries || []).join(", ") || "Any industry"} · ${(run.icp.locations || []).join(", ") || "Worldwide"} · ${(run.icp.titles || []).length} lead titles`);
+      setStage(run, "criteria", "done", `${(run.icp.industries || []).join(", ") || "Any industry"} · ${(run.icp.locations || []).length ? `${excluding(run.icp) ? "Excluding " : ""}${(run.icp.locations || []).join(", ")}` : "Worldwide"} · ${(run.icp.titles || []).length} lead titles`);
       await save(run); return;
     }
 
