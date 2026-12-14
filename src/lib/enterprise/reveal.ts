@@ -168,23 +168,6 @@ async function blitzPost(path: string, key: string, profile: string): Promise<{ 
   return { r: null, error };
 }
 
-async function blitzPhone(linkedin: string): Promise<{ phone: string; error: string }> {
-  const key = (process.env.BLITZ_API_KEY || "").trim();
-  const url = String(linkedin || "").trim();
-  if (!key || !/linkedin\.com\/in\//i.test(url)) return { phone: "", error: "skip" };
-  const profile = /^https?:\/\//i.test(url) ? url : `https://${url.replace(/^\/+/, "")}`;
-  try {
-    const { r, error } = await blitzPost("/v2/enrichment/phone", key, profile);
-    if (!r) return { phone: "", error };
-    const j = await r.json().catch(() => ({})) as { found?: boolean; phone?: string | null; phones?: Array<string | { number?: string; phone?: string }> };
-    const list = [j.phone, ...(j.phones || []).map((x) => (typeof x === "string" ? x : x?.number || x?.phone))].map((x) => String(x || "").trim());
-    const phone = list.find((x) => /\d{6,}/.test(x.replace(/\D/g, ""))) || "";
-    return { phone: j.found !== false ? phone : "", error: "" };
-  } catch {
-    return { phone: "", error: "blitz unreachable" };
-  }
-}
-
 async function blitzEmail(linkedin: string): Promise<{ email: string; error: string }> {
   const key = (process.env.BLITZ_API_KEY || "").trim();
   const url = String(linkedin || "").trim();
@@ -230,12 +213,12 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
 
   const viaPipecorn = opts.via === "pipecorn";
   const stored = await RevealRecord.findOne({ companyId, contactKey: key, kind }).lean<{ status: string; value: string; createdAt: Date; source?: string } | null>();
-  const prior = viaPipecorn && stored?.status === "revealed" && stored.source !== "pipecorn" ? null : stored;
+  const prior = stored;
   if (prior?.status === "revealed") return out("revealed", prior.value, 0, "Already revealed.", wallet.balance, "history");
   if (prior?.status === "pending" && Date.now() - new Date(prior.createdAt).getTime() < PHONE_PENDING_TTL) return out("pending", "", 0, "Still looking for this phone number.", wallet.balance);
 
   const dir = await findInDirectory(input);
-  const hit = viaPipecorn ? undefined : dir.find((d) => (kind === "email" ? usableEmail(d.email, d.emailStatus) : !!d.phone));
+  const hit = dir.find((d) => (kind === "email" ? usableEmail(d.email, d.emailStatus) : !!d.phone));
   const employees = input.employeeCount || hit?.employeeCount || dir.find((d) => d.employeeCount)?.employeeCount || "";
 
   const charge = async (value: string, source: string) => {
@@ -279,16 +262,15 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
       input.title = input.title || mapped.title;
     }
   }
-  const blitz = viaPipecorn ? { email: "", phone: "", error: "" } : kind === "email" ? await blitzEmail(input.linkedin || "") : await blitzPhone(input.linkedin || "");
-  const blitzValue = kind === "email" ? ("email" in blitz ? blitz.email : "") : ("phone" in blitz ? blitz.phone : "");
-  if (blitzValue) {
-    await upsertContact({ ...input, employeeCount: employees ? String(employees) : "", ...(kind === "email" ? { email: blitzValue, emailStatus: "verified" } : { phone: blitzValue }), source: "blitz" });
-    return charge(blitzValue, "blitz");
+  const blitz = kind === "email" ? await blitzEmail(input.linkedin || "") : { email: "", error: "skip" };
+  if (blitz.email) {
+    await upsertContact({ ...input, employeeCount: employees ? String(employees) : "", email: blitz.email, emailStatus: "verified", source: "blitz" });
+    return charge(blitz.email, "blitz");
   }
 
-  const sh = signalhireReady() ? await signalhireFind(kind, input.linkedin || "") : { value: "", error: "skip" };
+  const sh = kind === "phone" && signalhireReady() ? await signalhireFind("phone", input.linkedin || "") : { value: "", error: "skip" };
   if (sh.value) {
-    await upsertContact({ ...input, employeeCount: employees ? String(employees) : "", ...(kind === "email" ? { email: sh.value, emailStatus: "unknown" } : { phone: sh.value }), source: "signalhire" });
+    await upsertContact({ ...input, employeeCount: employees ? String(employees) : "", phone: sh.value, source: "signalhire" });
     return charge(sh.value, "signalhire");
   }
 

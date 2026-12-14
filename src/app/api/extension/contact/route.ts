@@ -34,7 +34,6 @@ function summarise(rows: Awaited<ReturnType<typeof revealedFor>>, allowed?: Reco
   const out: Revealed = { email: null, phone: null };
   for (const r of rows) {
     if (allowed && !allowed[r.kind]) continue;
-    if (r.status === "revealed" && r.source !== "pipecorn") continue;
     out[r.kind] = { status: r.status, value: r.status === "revealed" ? r.value : "", flag: r.flag };
   }
   return out;
