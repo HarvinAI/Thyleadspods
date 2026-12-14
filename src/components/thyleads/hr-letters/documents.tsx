@@ -344,6 +344,29 @@ function RelievingLetter({ f, a }: { f: Fields; a: Assets }) {
   );
 }
 
+function ExperienceCertificate({ f, a }: { f: Fields; a: Assets }) {
+  const p = PRONOUNS[f.pronoun];
+  const name = f.name.trim();
+  const duties = f.duties.trim().replace(/\.$/, "");
+  return (
+    <LetterPage>
+      <p className="text-right"><b>Date:</b> {d(f.date, "Date")}</p>
+      <Title>Experience Certificate</Title>
+      <p className="text-center text-[9pt] font-semibold tracking-[0.18em] text-[#5b5866]">TO WHOM IT MAY CONCERN</p>
+      <div className="mt-[7mm] text-justify text-[10.5pt] leading-[1.75] [&_p+p]:mt-[4mm]">
+        <p>
+          This is to certify that <b>{name ? `${f.honorific ? `${f.honorific} ` : ""}${name}` : v("", "Full name")}</b>
+          {f.empId.trim() ? ` (Emp. ID ${f.empId.trim()})` : ""} was employed with Thyleads Private Limited as <b>{v(f.designation, "Designation")}</b> from <b>{d(f.joinedOn, "Date of joining")}</b> to <b>{d(f.lastDay, "Last working day")}</b>.
+        </p>
+        {duties && <p>During {p.poss} time with us, {p.poss} responsibilities included {duties}.</p>}
+        <p>During this period we found {p.obj} to be {v(f.expRemark, "Remark")}. {p.subj} {f.pronoun === "they" ? "have" : "has"} been relieved of {p.poss} duties.</p>
+        <p>We wish {p.obj} every success in {p.poss} future endeavours.</p>
+      </div>
+      <SignBlock f={f} a={a} />
+    </LetterPage>
+  );
+}
+
 function InternshipCertificate({ f, a }: { f: Fields; a: Assets }) {
   const p = PRONOUNS[f.pronoun];
   const program = f.program.trim();
@@ -425,6 +448,7 @@ export function DocumentPages({ kind, f, a }: { kind: DocKind; f: Fields; a: Ass
     case "promotion": return <PromotionLetter f={f} a={a} />;
     case "revision": return <RevisionLetter f={f} a={a} />;
     case "relieving": return <RelievingLetter f={f} a={a} />;
+    case "experience": return <ExperienceCertificate f={f} a={a} />;
     case "internship": return <InternshipCertificate f={f} a={a} />;
     default: return null;
   }

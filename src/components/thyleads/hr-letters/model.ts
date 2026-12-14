@@ -1,6 +1,6 @@
 import { todayIso } from "@/lib/hr-letters/format";
 
-export type DocKind = "offer" | "email" | "promotion" | "revision" | "relieving" | "internship";
+export type DocKind = "offer" | "email" | "promotion" | "revision" | "relieving" | "experience" | "internship";
 
 export const DOC_KINDS: Array<{ key: DocKind; label: string; file: string }> = [
   { key: "offer", label: "Offer letter", file: "Offer Letter" },
@@ -8,6 +8,7 @@ export const DOC_KINDS: Array<{ key: DocKind; label: string; file: string }> = [
   { key: "promotion", label: "Promotion letter", file: "Promotion Letter" },
   { key: "revision", label: "Salary revision", file: "Salary Revision" },
   { key: "relieving", label: "Relieving letter", file: "Relieving Letter" },
+  { key: "experience", label: "Experience certificate", file: "Experience Certificate" },
   { key: "internship", label: "Internship certificate", file: "Internship Certificate" },
 ];
 
@@ -31,6 +32,8 @@ export type Fields = {
   joinedOn: string;
   lastDay: string;
   remark: string;
+  expRemark: string;
+  duties: string;
   honorific: string;
   pronoun: Pronoun;
   program: string;
@@ -73,6 +76,8 @@ export function blankFields(): Fields {
     joinedOn: "",
     lastDay: "",
     remark: "sincere and hardworking",
+    expRemark: "sincere, hardworking and dependable",
+    duties: "",
     honorific: "Ms.",
     pronoun: "she",
     program: "",

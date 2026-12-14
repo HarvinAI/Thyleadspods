@@ -71,6 +71,18 @@ const FORMS: Record<DocKind, Def[]> = {
     { key: "remark", label: "We found them to be…", type: "text", placeholder: "sincere and hardworking" },
     ...SIGNER,
   ],
+  experience: [
+    DATE,
+    { key: "honorific", label: "Title", type: "select", options: [["Ms.", "Ms."], ["Mr.", "Mr."], ["Mx.", "Mx."], ["", "None"]] },
+    { key: "pronoun", label: "Pronoun in the text", type: "select", options: [["she", "She / her"], ["he", "He / him"], ["they", "They / them"]] },
+    NAME, EMP_ID,
+    { key: "designation", label: "Designation", type: "text", placeholder: "Business Development Executive" },
+    { key: "joinedOn", label: "Date of joining", type: "date" },
+    { key: "lastDay", label: "Last working day", type: "date" },
+    { key: "duties", label: "Responsibilities (optional)", type: "textarea", placeholder: "researching target accounts, running outbound campaigns and booking qualified meetings for clients" },
+    { key: "expRemark", label: "We found them to be…", type: "text", placeholder: "sincere, hardworking and dependable" },
+    ...SIGNER,
+  ],
   internship: [
     { key: "honorific", label: "Title", type: "select", options: [["Ms.", "Ms."], ["Mr.", "Mr."], ["Mx.", "Mx."], ["", "None"]] },
     { key: "pronoun", label: "Pronoun in the text", type: "select", options: [["she", "She / her"], ["he", "He / him"], ["they", "They / them"]] },
