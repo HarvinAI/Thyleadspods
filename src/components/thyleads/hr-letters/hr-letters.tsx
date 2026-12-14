@@ -219,6 +219,7 @@ export default function HrLetters() {
 
   return (
     <div className="px-4 sm:px-8 py-8">
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Poppins:wght@300;400;500;600;700&display=swap" />
       <style>{PRINT_CSS(landscape)}</style>
 
       <div className="flex flex-wrap items-start justify-between gap-4 mb-5">

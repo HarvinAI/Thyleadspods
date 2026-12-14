@@ -1,10 +1,7 @@
 import type { ReactNode } from "react";
-import { Poppins, Cormorant_Garamond } from "next/font/google";
 import { inr, inWords, longDate, plainDate, firstName } from "@/lib/hr-letters/format";
 import { PRONOUNS, type DocKind, type Fields } from "./model";
 
-const poppins = Poppins({ subsets: ["latin"], weight: ["300", "400", "500", "600", "700"], variable: "--font-hr-sans" });
-const cormorant = Cormorant_Garamond({ subsets: ["latin"], weight: ["500", "600", "700"], style: ["normal", "italic"], variable: "--font-hr-serif" });
 
 export type Assets = { signature?: string; stamp?: string };
 
@@ -31,7 +28,7 @@ function Mark({ className = "" }: { className?: string }) {
 function Sheet({ children, landscape = false }: { children: ReactNode; landscape?: boolean }) {
   return (
     <div
-      className={`hr-sheet theme-static relative overflow-hidden bg-[#ffffff] text-[#1d1b24] ${poppins.variable} ${cormorant.variable} font-[family-name:var(--font-hr-sans)] ${landscape ? "w-[297mm] h-[210mm]" : "w-[210mm] h-[297mm]"}`}
+      className={`hr-sheet theme-static relative overflow-hidden bg-[#ffffff] text-[#1d1b24] font-[family-name:Poppins,sans-serif] ${landscape ? "w-[297mm] h-[210mm]" : "w-[210mm] h-[297mm]"}`}
     >
       {children}
     </div>
@@ -368,7 +365,7 @@ function InternshipCertificate({ f, a }: { f: Fields; a: Assets }) {
         </div>
 
         <p className="mt-[9mm] text-[9pt] font-medium tracking-[0.42em] text-[#6800FF]">CERTIFICATE OF</p>
-        <h1 className="mt-[1mm] font-[family-name:var(--font-hr-serif)] text-[38pt] font-semibold leading-none tracking-[0.02em] text-[#2B1A55]">Internship</h1>
+        <h1 className="mt-[1mm] font-[family-name:Cormorant_Garamond,serif] text-[38pt] font-semibold leading-none tracking-[0.02em] text-[#2B1A55]">Internship</h1>
 
         <div className="mt-[6mm] flex items-center gap-[3mm] text-[#6800FF]">
           <span className="h-px w-[18mm] bg-current opacity-60" />
@@ -377,7 +374,7 @@ function InternshipCertificate({ f, a }: { f: Fields; a: Assets }) {
         </div>
 
         <p className="mt-[6mm] text-[10.5pt] text-[#5b5866]">This is to certify that</p>
-        <p className="mt-[3mm] font-[family-name:var(--font-hr-serif)] text-[30pt] font-semibold italic leading-[1.1] text-[#1d1b24]">
+        <p className="mt-[3mm] font-[family-name:Cormorant_Garamond,serif] text-[30pt] font-semibold italic leading-[1.1] text-[#1d1b24]">
           {f.name.trim() ? fullName : <span className="hr-blank not-italic">[Intern name]</span>}
         </p>
         <span className="mt-[2mm] h-[0.3mm] w-[120mm] bg-[#2B1A55]/30" />
