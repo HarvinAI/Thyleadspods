@@ -85,7 +85,7 @@ export function leadsPerAccount(icp: { leadsPerAccount?: number } | undefined, c
 }
 
 type Icp = {
-  name?: string; description?: string; customerProfile?: string; industries?: string[]; locations?: string[]; staffLocations?: string[]; staffMinPct?: number; excludeLocations?: string[]; locationMode?: string;
+  name?: string; description?: string; customerProfile?: string; industries?: string[]; locations?: string[]; staffLocations?: string[]; excludeStaffLocations?: string[]; staffMinPct?: number; excludeLocations?: string[]; locationMode?: string;
   sizeMin?: number | null; sizeMax?: number | null; revenueMin?: number | null; revenueMax?: number | null;
   technologies?: string[]; businessModel?: string; fundingStages?: string[]; titles?: string[]; mauMin?: number | null; mauMax?: number | null;
   storesMin?: number | null; storesMax?: number | null; categories?: string[]; leadLocations?: string[]; leadsPerAccount?: number; fallbacks?: Record<string, string[]>;
@@ -860,7 +860,7 @@ async function lookalikeBatch(run: Run, t: Task, companyName: string) {
   t.attempts += 1;
   let found: Awaited<ReturnType<typeof findLookalikes>>;
   try {
-    found = await findLookalikes(seed, { offset, limit, companyId: run.companyId, ...lookalikeGeo(run.icp), staffIn: countryCodesOf(withoutAny(run.icp.staffLocations)), staffMinPct: staffMinPct(run.icp.staffMinPct), staffOrHq: includedLocations(run.icp).length === 0, sizeMin: run.icp.sizeMin ?? null, sizeMax: run.icp.sizeMax ?? null });
+    found = await findLookalikes(seed, { offset, limit, companyId: run.companyId, ...lookalikeGeo(run.icp), staffIn: countryCodesOf(withoutAny(run.icp.staffLocations)), staffMinPct: staffMinPct(run.icp.staffMinPct), staffOrHq: includedLocations(run.icp).length === 0, avoidStaffIn: countryCodesOf(withoutAny(run.icp.excludeStaffLocations)), sizeMin: run.icp.sizeMin ?? null, sizeMax: run.icp.sizeMax ?? null });
   } catch (e) {
     t.error = e instanceof Error ? e.message : String(e);
     if (t.attempts >= 3) { t.status = "error"; t.endedAt = new Date(); run.errors.push(`fresh: ${t.error}`); }
@@ -1011,7 +1011,6 @@ function backendCountries(locations: string[]): string[] {
   return Array.from(new Set(locations.map((l) => { const p = geographyOf([l]).places[0]; return p ? countryName(p.cc) : l; }).filter(Boolean)));
 }
 
-// Company Location: each place is included (HQ must be there) or excluded (HQ must not be there).
 const includedLocations = (icp?: Icp) => withoutAny(splitLocations(icp || {}).locations);
 const excludedLocations = (icp?: Icp) => splitLocations(icp || {}).excludeLocations;
 function lookalikeGeo(icp: Icp) {
@@ -1078,7 +1077,9 @@ function gateExcludedPlaces(accts: AcctDoc[], facts: Map<string, DomainFacts>, n
 function gateWorkforce(run: Run, accts: AcctDoc[], facts: Map<string, DomainFacts>): string[] {
   const names = withoutAny(run.icp?.staffLocations);
   const codes = countryCodesOf(names);
-  if (run.journey !== "generate" || codes.length === 0) return [];
+  const outNames = withoutAny(run.icp?.excludeStaffLocations);
+  const outCodes = countryCodesOf(outNames);
+  if (run.journey !== "generate" || (codes.length === 0 && outCodes.length === 0)) return [];
   const min = staffMinPct(run.icp?.staffMinPct);
   // No Company Location chosen: a company headquartered in one of these countries passes too.
   const orHq = includedLocations(run.icp).length === 0;
@@ -1087,7 +1088,14 @@ function gateWorkforce(run: Run, accts: AcctDoc[], facts: Map<string, DomainFact
     if (a.excluded) continue;
     const f = facts.get(a.domain);
     const own = countryCode(String(a.input.country || a.enriched.country || a.input.location || a.enriched.location || "").split(",").pop()?.trim() || "");
-    if (staffMatches(codes, f || (own ? { staff: [], hq: own } : undefined), min, orHq)) continue;
+    const known: DomainFacts | { staff: string[]; hq: string } | undefined = f || (own ? { staff: [], hq: own } : undefined);
+    if (outCodes.length && known && (known.staff.length ? outCodes.some((x) => known.staff.includes(x)) : outCodes.includes(known.hq))) {
+      a.excluded = `At least 10% of the workforce is in ${outNames.join(" or ")}, which this list excludes`;
+      a.passed = false;
+      out.push(a.domain);
+      continue;
+    }
+    if (!codes.length || staffMatches(codes, known, min, orHq)) continue;
     if (orHq && own && codes.includes(own)) continue;
     const where = names.join(" or ");
     a.excluded = orHq

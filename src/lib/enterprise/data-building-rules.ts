@@ -33,9 +33,6 @@ export type IcpBasics = {
   businessModel: string;
 };
 
-// Company Location: every chosen place is either included (HQ must be there) or excluded (HQ must not be there).
-// `locations` holds the included places, `excludeLocations` the excluded ones. Profiles saved with the older
-// single switch (locationMode: "exclude") had all their places excluded.
 export function splitLocations(p: { locations?: unknown; excludeLocations?: unknown; locationMode?: unknown }): { locations: string[]; excludeLocations: string[] } {
   const list = (v: unknown) => Array.from(new Set((Array.isArray(v) ? v : []).map((x) => String(x ?? "").trim()).filter(Boolean)));
   let inc = list(p.locations), exc = list(p.excludeLocations);
@@ -58,6 +55,7 @@ export const staffMinPct = (v: unknown): number => {
 export type IcpProfileDto = IcpBasics & {
   id: string;
   staffLocations?: string[];
+  excludeStaffLocations?: string[];
   staffMinPct?: number;
   titles: string[];
   customerProfile: string;

@@ -276,8 +276,6 @@ export function Checkbox({ checked, onChange, label, indeterminate }: { checked:
 export function TagInput({ value, onChange, options = [], placeholder = "Add", invalid, addLabel, counts, resolve, excluded, onModes, canExclude }: {
   value: string[]; onChange: (v: string[]) => void; options?: string[]; placeholder?: string; invalid?: boolean; addLabel?: string; counts?: Record<string, number>;
   resolve?: (text: string) => string;
-  // Include / Exclude per item: `value` holds the included items, `excluded` the excluded ones, and every change
-  // comes through onModes with both lists. Each option row then shows Include | Exclude instead of a checkbox.
   excluded?: string[]; onModes?: (included: string[], excluded: string[]) => void; canExclude?: (item: string) => boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -301,7 +299,6 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
   const isExc = (o: string) => exc.some((v) => same(v, o));
   const setAll = (inc: string[], ex: string[]) => (onModes ? onModes(inc, ex) : onChange(inc));
   const without = (l: string[], t: string) => l.filter((v) => !same(v, t));
-  // Picking the mode an item already has removes it; picking the other mode switches it.
   const setMode = (o: string, mode: "include" | "exclude") => {
     const t = (resolve ? resolve(o) : o).trim();
     if (!t) return;
@@ -381,22 +378,22 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
               const label = at >= 0 ? <>{o.slice(0, at)}<mark className="bg-transparent text-[#8B2E3A] font-semibold">{o.slice(at, at + needle.length)}</mark>{o.slice(at + needle.length)}</> : o;
               if (modal) {
                 const ex = isExc(o), inc = on && !ex, excludable = !canExclude || canExclude(o);
-                const radio = (mode: "include" | "exclude", checked: boolean) => (
-                  <label onClick={(e) => { e.stopPropagation(); e.preventDefault(); setMode(o, mode); }}
-                    className={cx("inline-flex items-center gap-1.5 cursor-pointer text-[12px] select-none", checked ? (mode === "include" ? "text-[#70232E] font-semibold" : "text-slate-800 font-semibold") : "text-slate-500 hover:text-slate-800")}>
-                    <input type="radio" tabIndex={-1} name={`mode-${o}`} checked={checked} onChange={() => {}} aria-label={`${mode === "include" ? "Include" : "Exclude"} ${o}`}
-                      className={cx("w-3.5 h-3.5 cursor-pointer", mode === "include" ? "accent-[#8B2E3A]" : "accent-slate-700")} />
+                const pick = (mode: "include" | "exclude", checked: boolean) => (
+                  <button type="button" tabIndex={-1} aria-pressed={checked} aria-label={`${mode === "include" ? "Include" : "Exclude"} ${o}`}
+                    onClick={(e) => { e.stopPropagation(); e.preventDefault(); setMode(o, mode); }}
+                    className={cx("rounded px-1.5 py-0.5 text-[12px] font-semibold transition-colors",
+                      checked ? (mode === "include" ? "bg-[#8B2E3A]/10 text-[#8B2E3A]" : "bg-slate-200 text-slate-900") : "text-slate-500 hover:text-slate-900")}>
                     {mode === "include" ? "Include" : "Exclude"}
-                  </label>
+                  </button>
                 );
                 return (
                   <div key={o} role="option" aria-selected={on} data-i={i} onMouseEnter={() => setActive(i)} onClick={() => toggle(o)}
-                    className={cx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] cursor-pointer transition-colors", i === active ? "bg-slate-100 text-slate-900" : "text-slate-700")}>
-                    <span className={cx("min-w-0 flex-1 truncate", on && "font-medium text-slate-900", ex && "line-through decoration-slate-400")} title={o}>{label}</span>
+                    className={cx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] cursor-pointer transition-colors", i === active ? "bg-slate-100 text-slate-900" : "text-slate-700")}>
+                    <span className={cx("min-w-0 flex-1 truncate", inc && "font-medium text-slate-900", ex && "text-slate-500")} title={o}>{label}</span>
                     {counts?.[o] != null && <span className="shrink-0 text-[12px] tabular-nums text-slate-400">{counts[o].toLocaleString()}</span>}
-                    <span role="radiogroup" aria-label={`Include or exclude ${o}`} className="flex shrink-0 items-center gap-3">
-                      {radio("include", inc)}
-                      {excludable && radio("exclude", ex)}
+                    <span role="group" aria-label={`Include or exclude ${o}`} className="flex shrink-0 items-center">
+                      {pick("include", inc)}
+                      {excludable && <><span aria-hidden className="mx-1 h-3.5 w-px bg-slate-300" />{pick("exclude", ex)}</>}
                     </span>
                   </div>
                 );

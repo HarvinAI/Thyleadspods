@@ -449,7 +449,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
                   <dl>
                     <Row k="Industries" v={final.industries.join(", ")} />
                     {(final.locations.length > 0 || final.excludeLocations.length > 0) && <Row k="Company Location" v={[final.locations.join(", "), final.excludeLocations.length ? `Excluding ${final.excludeLocations.join(", ")}` : ""].filter(Boolean).join(" · ")} />}
-                    {final.staffLocations.length > 0 && <Row k="Workforce location" v={`${final.staffLocations.join(", ")}${(final.staffMinPct ?? 10) > 10 ? ` (at least ${final.staffMinPct}% of staff)` : ""}`} />}
+                    {(final.staffLocations.length > 0 || (final.excludeStaffLocations || []).length > 0) && <Row k="Workforce location" v={[final.staffLocations.length ? `${final.staffLocations.join(", ")}${(final.staffMinPct ?? 10) > 10 ? ` (at least ${final.staffMinPct}% of staff)` : ""}` : "", (final.excludeStaffLocations || []).length ? `Excluding ${final.excludeStaffLocations.join(", ")}` : ""].filter(Boolean).join(" · ")} />}
                     {range(final.sizeMin, final.sizeMax) && <Row k="Company size" v={range(final.sizeMin, final.sizeMax, false, " employees")} />}
                     {range(final.revenueMin, final.revenueMax) && <Row k="Annual revenue" v={range(final.revenueMin, final.revenueMax, true)} />}
                     {range(final.mauMin, final.mauMax) && <Row k="MAU" v={range(final.mauMin, final.mauMax)} />}

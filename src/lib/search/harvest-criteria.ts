@@ -4,7 +4,7 @@ import { isAny, splitLocations, staffMinPct } from "@/lib/enterprise/data-buildi
 
 
 export type IcpLike = {
-  name?: string; industries?: string[]; locations?: string[]; staffLocations?: string[]; staffMinPct?: number | null; excludeLocations?: string[]; locationMode?: string;
+  name?: string; industries?: string[]; locations?: string[]; staffLocations?: string[]; excludeStaffLocations?: string[]; staffMinPct?: number | null; excludeLocations?: string[]; locationMode?: string;
   sizeMin?: number | null; sizeMax?: number | null; revenueMin?: number | null; revenueMax?: number | null;
   mauMin?: number | null; mauMax?: number | null; storesMin?: number | null; storesMax?: number | null;
   technologies?: string[]; businessModel?: string; fundingStages?: string[]; categories?: string[]; criteria?: string[];
@@ -73,12 +73,12 @@ export function geographyOf(locations: string[] | undefined, unknown: string[] =
 export function criteriaFrom(icp: IcpLike): HarvestCriteria {
   const on = (k: string) => !icp.criteria || icp.criteria.includes(k);
   const unknownLocations: string[] = [];
-  // Each Company Location is either included (HQ must be there) or excluded (HQ must not be there).
   const split = splitLocations(icp);
   const geo = geographyOf(on("geography") ? split.locations : [], unknownLocations);
   const picked = geographyOf(on("geography") ? split.excludeLocations : [], unknownLocations);
   const countries = new Set(geo.countries);
   const staffIn = countryCodesOf(on("workforce") ? icp.staffLocations : [], unknownLocations);
+  const staffOut = countryCodesOf(on("workforce") ? icp.excludeStaffLocations : [], unknownLocations);
   const ignored: string[] = [];
   if (on("mau") && (num(icp.mauMin) !== null || num(icp.mauMax) !== null)) ignored.push("Monthly active users");
   if (on("stores") && (num(icp.storesMin) !== null || num(icp.storesMax) !== null)) ignored.push("Store count");
@@ -97,6 +97,7 @@ export function criteriaFrom(icp: IcpLike): HarvestCriteria {
     unknownLocations,
     // No Company Location chosen: the workforce countries also count as HQ countries (HQ there OR staff there).
     ...(staffIn.length ? { staffIn, staffMinPct: staffMinPct(icp.staffMinPct), ...(!countries.size && !geo.places.length ? { staffOrHq: true } : {}) } : {}),
+    ...(staffOut.length ? { avoidStaffIn: staffOut } : {}),
     ...(geo.places.length ? { places: geo.places } : {}),
     ...(picked.countries.length ? { excludeCountries: picked.countries } : {}),
     ...(picked.places.length ? { excludePlaces: picked.places } : {}),
