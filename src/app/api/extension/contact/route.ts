@@ -67,7 +67,7 @@ async function guest(req: NextRequest, headers: Record<string, string>, body: { 
     await ensureTrialWallet();
     const result = await reveal({ companyId: TRIAL_COMPANY, actor: `device:${device}`, kind, input, retry: body.retry === true, via: "pipecorn" });
     if (taken === "ok" && !counted(result.status)) await giveBackTrial(req, device, bucket, key);
-    return NextResponse.json({ ...result, credits: 0, balance: 0, key, guest: true, trial: trialSummary(await trialUsage(device)) }, { status: result.status === "error" ? 400 : 200, headers });
+    return NextResponse.json({ ...result, credits: 0, balance: 0, key, guest: true, trial: trialSummary(await trialUsage(device)), ...(result.status === "error" ? { error: result.message } : {}) }, { status: result.status === "error" ? 400 : 200, headers });
   }
 
   const taken = await takeTrial(req, device, "searches", key);
@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
         count: 1, credits: result.credits || 0,
       });
     }
-    return NextResponse.json({ ...result, key }, { status: result.status === "error" ? 400 : 200, headers });
+    return NextResponse.json({ ...result, key, ...(result.status === "error" ? { error: result.message } : {}) }, { status: result.status === "error" ? 400 : 200, headers });
   }
 
   const [wallet, rows] = await Promise.all([walletOf(me.companyId, me.email), revealedFor(me.companyId, [key])]);

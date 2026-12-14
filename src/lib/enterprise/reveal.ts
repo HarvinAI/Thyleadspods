@@ -279,8 +279,9 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
     await ContactDirectory.updateOne({ key }, { $set: kind === "email" ? { emailNotFoundAt: new Date(), emailCheckedAt: new Date() } : { phoneNotFoundAt: new Date(), phoneCheckedAt: new Date() } });
     return out("not_found", "", 0, kind === "email" ? "No email found for this person. No credits used." : "No phone number found for this person. No credits used.", (await walletOf(companyId, actor)).balance);
   };
-  const busy = async () => out("error", "", 0, "The lookup service is busy right now. Try again in a minute; no credits used.", (await walletOf(companyId, actor)).balance);
+  const busy = async () => out("not_found", "", 0, kind === "email" ? "No email available for this person right now. No credits used." : "No phone number available for this person right now. No credits used.", (await walletOf(companyId, actor)).balance);
   const lastLayer = async () => {
+    console.error(`[reveal] ${kind} ${key}: no result; ${kind === "email" ? `blitz ${blitz.error || "no match"}` : `signalhire ${sh.error || "no match"}`}`);
     if (!signalhireReady() && !pipecornReady()) return out("error", "", 0, "Contact lookups aren't set up on this server yet. No credits used.", (await walletOf(companyId, actor)).balance);
     return isTransient(blitz.error) || isTransient(sh.error) ? busy() : missing();
   };
@@ -291,8 +292,9 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
   const { first, last } = splitName(input);
   const job = await pipecornStart(kind, { first, last, domain: normDomain(input.domain || ""), company: input.company || "", linkedin: input.linkedin || "" });
   if (!job.id) {
+    console.error(`[reveal] ${kind} ${key}: pipecorn start failed (${job.error}); ${kind === "email" ? `blitz ${blitz.error || "no match"}` : `signalhire ${sh.error || "no match"}`}`);
     await giveBack(companyId, { freeReveal: heldFree, parts: held.parts, fromAllowance: held.fromAllowance, fromTopup: held.fromTopup }, actor);
-    return job.error === "not enough to search" ? lastLayer() : out("error", "", 0, "The lookup service didn't respond. Try again in a minute; no credits used.", (await walletOf(companyId, actor)).balance);
+    return job.error === "not enough to search" ? lastLayer() : busy();
   }
   const token = crypto.randomBytes(18).toString("hex");
   await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId), status: "pending", value: "", credits: heldFree ? 0 : estimate, fromAllowance: held.fromAllowance, fromTopup: held.fromTopup, parts: held.parts, freeReveal: heldFree, source: "pipecorn", token, providerId: job.id } }, { upsert: true });

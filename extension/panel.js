@@ -32,6 +32,7 @@ let windowId = null;
 let myTabId = null;
 let current = { kind: '', key: '', profile: null, state: null };
 let pollTimer = null;
+let revealBusy = {};
 let seq = 0;
 
 (async () => {
@@ -216,7 +217,7 @@ function rowHtml(kind, st, cost, busy) {
       <div class="r-actions"><span class="mini-spin" style="color:var(--brand)"></span></div>`;
   }
   if (status === 'not_found') {
-    return `<div class="r-icon">${icon}</div><div class="r-body"><div class="r-label">${label}</div><div class="r-value dim">No ${kind === 'email' ? 'email' : 'phone number'} found. You weren't charged.</div></div>
+    return `<div class="r-icon">${icon}</div><div class="r-body"><div class="r-label">${label}</div><div class="r-value dim">No data available. You weren't charged.</div></div>
       <div class="r-actions"><button class="btn ghost sm" data-reveal="${kind}" data-retry="1">Try again</button></div>`;
   }
   const sample = kind === 'email' ? 'name@company.com' : '+1 555 010 0000';
@@ -232,7 +233,7 @@ function rowHtml(kind, st, cost, busy) {
   return `${blurred}<div class="r-actions"><button class="btn primary sm" data-reveal="${kind}">Reveal${cost ? ` · ${creditsText(cost)}` : ''}</button></div>`;
 }
 
-function renderReveals(busy = {}) {
+function renderReveals(busy = revealBusy) {
   const s = current.state || { revealed: {}, costs: {} };
   const rev = s.revealed || {};
   $('row-email').innerHTML = rowHtml('email', rev.email, s.costs && s.costs.email, busy.email);
@@ -260,11 +261,13 @@ async function refreshState(key) {
 
 async function doReveal(kinds, retry) {
   const key = current.key;
-  const busy = {};
-  for (const k of kinds) busy[k] = true;
-  renderReveals(busy);
+  const busy = revealBusy;
+  const todo = kinds.filter((k) => !busy[k]);
+  if (!todo.length) return;
+  for (const k of todo) busy[k] = true;
+  renderReveals();
   $('contact-note').textContent = '';
-  for (const kind of kinds) {
+  await Promise.all(todo.map(async (kind) => {
     try {
       const r = await call('/api/extension/contact', { action: 'reveal', kind, retry: !!retry, profile: current.profile }, 90000);
       if (key !== current.key) return;
@@ -274,13 +277,13 @@ async function doReveal(kinds, retry) {
       if (r.status === 'no_credits') $('contact-note').textContent = r.message || 'Your workspace is out of credits. Top up in Harvin AI to reveal more.';
     } catch (e) {
       if (e instanceof SignedOut) return signOut(true);
-      if (e instanceof NeedLogin) { delete busy[kind]; renderReveals(busy); return askSignin(e.message); }
+      if (e instanceof NeedLogin) { delete busy[kind]; renderReveals(); return askSignin(e.message); }
       if (key === current.key) $('contact-note').textContent = splitMsg(e).message;
     }
     delete busy[kind];
-    if (key === current.key) renderReveals(busy);
-  }
-  if (key === current.key) void refreshState(key);
+    if (key === current.key) renderReveals();
+  }));
+  if (key === current.key && !busy.email && !busy.phone) void refreshState(key);
 }
 
 $('contact').addEventListener('click', (e) => {
@@ -420,6 +423,7 @@ async function showContact(tab) {
     if (my !== seq) return;
     const profile = { linkedin: p.url, name: p.name, title: p.title || p.headline, company: p.company, location: p.location };
     current = { kind: 'contact', slug, key: `${slug}`, profile, person: p, state: { revealed: {}, costs: {} } };
+    revealBusy = {};
     $('wl-person-done').replaceChildren();
     wlSaved('people', false);
     renderPerson(p);
