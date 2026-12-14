@@ -7,7 +7,7 @@ import { normalizeDomain } from "@/lib/accounts-domain";
 import { cachedBook, loadAccountBook, type SdrAccountRow } from "@/lib/enterprise/sdr-book";
 import type { SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import {
-  normalizeBusinessModel, parseAmount, priorityFor, scoreAccount, locationMode, staffMinPct,
+  normalizeBusinessModel, parseAmount, priorityFor, scoreAccount, splitLocations, staffMinPct,
   type AccountFacts, type FitResult, type IcpProfileDto, type IcpRule, type TalState,
 } from "@/lib/enterprise/data-building-rules";
 
@@ -26,7 +26,7 @@ export type UniverseEntry = {
 };
 
 export type ProfileDoc = {
-  id: string; companyId: string; name: string; description?: string; industries?: string[]; locations?: string[]; staffLocations?: string[]; staffMinPct?: number | null; locationMode?: string;
+  id: string; companyId: string; name: string; description?: string; industries?: string[]; locations?: string[]; staffLocations?: string[]; staffMinPct?: number | null; excludeLocations?: string[]; locationMode?: string;
   sizeMin?: number | null; sizeMax?: number | null; revenueMin?: number | null; revenueMax?: number | null;
   technologies?: string[]; businessModel?: string; rules?: IcpRule[]; status?: "active" | "paused";
   titles?: string[]; customerProfile?: string; fundingStages?: string[]; mauMin?: number | null; mauMax?: number | null; storesMin?: number | null; storesMax?: number | null; categories?: string[];
@@ -189,10 +189,9 @@ export function toProfileDto(d: ProfileDoc, active = 0): IcpProfileDto {
     name: d.name,
     description: d.description || "",
     industries: d.industries || [],
-    locations: d.locations || [],
+    ...splitLocations(d),
     staffLocations: d.staffLocations || [],
     staffMinPct: staffMinPct(d.staffMinPct),
-    locationMode: locationMode(d.locationMode),
     sizeMin: d.sizeMin ?? null,
     sizeMax: d.sizeMax ?? null,
     revenueMin: d.revenueMin ?? null,

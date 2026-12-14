@@ -448,7 +448,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
                 <Section title="Target companies">
                   <dl>
                     <Row k="Industries" v={final.industries.join(", ")} />
-                    {final.locations.length > 0 && <Row k="Company Location" v={`${final.locationMode === "exclude" ? "Excluding " : ""}${final.locations.join(", ")}`} />}
+                    {(final.locations.length > 0 || final.excludeLocations.length > 0) && <Row k="Company Location" v={[final.locations.join(", "), final.excludeLocations.length ? `Excluding ${final.excludeLocations.join(", ")}` : ""].filter(Boolean).join(" · ")} />}
                     {final.staffLocations.length > 0 && <Row k="Workforce location" v={`${final.staffLocations.join(", ")}${(final.staffMinPct ?? 10) > 10 ? ` (at least ${final.staffMinPct}% of staff)` : ""}`} />}
                     {range(final.sizeMin, final.sizeMax) && <Row k="Company size" v={range(final.sizeMin, final.sizeMax, false, " employees")} />}
                     {range(final.revenueMin, final.revenueMax) && <Row k="Annual revenue" v={range(final.revenueMin, final.revenueMax, true)} />}

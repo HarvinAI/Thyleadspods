@@ -36,7 +36,7 @@ import { describeRule, entryKey, loadExclusions, nameKey } from "@/lib/enterpris
 import { domainsForNames } from "@/lib/enterprise/name-domain";
 import { seniorityOf } from "@/lib/enterprise/inbound/fields";
 import {
-  ATTRIBUTE_ORDER, businessModels, CONDITIONS_FOR, TAL_LIMIT, priorityFor, rulesFromBasics, scoreAccount, locationMode, staffMinPct,
+  ATTRIBUTE_ORDER, businessModels, CONDITIONS_FOR, TAL_LIMIT, priorityFor, rulesFromBasics, scoreAccount, splitLocations, staffMinPct,
   type IcpBasics, type IcpRule, type TalPriority, type TalState,
 } from "@/lib/enterprise/data-building-rules";
 
@@ -1474,14 +1474,14 @@ async function handlePost(req: NextRequest) {
     const name = String(p.name || "").trim().slice(0, 120);
     if (!name) return bad("Give the profile a name.");
     const industries = strList(p.industries);
-    const locations = strList(p.locations);
+    const { locations, excludeLocations } = splitLocations({ locations: strList(p.locations), excludeLocations: strList(p.excludeLocations), locationMode: p.locationMode });
     if (industries.length === 0) return bad("Pick at least one industry.");
-    if (locations.length === 0) return bad("Pick at least one location.");
+    if (locations.length === 0 && excludeLocations.length === 0) return bad("Pick at least one location.");
     const bm = String(p.businessModel || "");
     const doc = {
       name,
       description: String(p.description || "").slice(0, 2000),
-      industries, locations, staffLocations: strList(p.staffLocations), staffMinPct: staffMinPct(p.staffMinPct), locationMode: locationMode(p.locationMode),
+      industries, locations, excludeLocations, locationMode: "include", staffLocations: strList(p.staffLocations), staffMinPct: staffMinPct(p.staffMinPct),
       sizeMin: numOrNull(p.sizeMin), sizeMax: numOrNull(p.sizeMax),
       revenueMin: numOrNull(p.revenueMin), revenueMax: numOrNull(p.revenueMax),
       technologies: strList(p.technologies),

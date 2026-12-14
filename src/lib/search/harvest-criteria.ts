@@ -1,10 +1,10 @@
 import { countryCode } from "@/lib/enterprise/countries";
 import { resolvePlace, type Place } from "@/lib/enterprise/place-resolve";
-import { isAny, locationMode, staffMinPct } from "@/lib/enterprise/data-building-rules";
+import { isAny, splitLocations, staffMinPct } from "@/lib/enterprise/data-building-rules";
 
 
 export type IcpLike = {
-  name?: string; industries?: string[]; locations?: string[]; staffLocations?: string[]; staffMinPct?: number | null; locationMode?: string;
+  name?: string; industries?: string[]; locations?: string[]; staffLocations?: string[]; staffMinPct?: number | null; excludeLocations?: string[]; locationMode?: string;
   sizeMin?: number | null; sizeMax?: number | null; revenueMin?: number | null; revenueMax?: number | null;
   mauMin?: number | null; mauMax?: number | null; storesMin?: number | null; storesMax?: number | null;
   technologies?: string[]; businessModel?: string; fundingStages?: string[]; categories?: string[]; criteria?: string[];
@@ -73,10 +73,10 @@ export function geographyOf(locations: string[] | undefined, unknown: string[] =
 export function criteriaFrom(icp: IcpLike): HarvestCriteria {
   const on = (k: string) => !icp.criteria || icp.criteria.includes(k);
   const unknownLocations: string[] = [];
-  const picked = geographyOf(on("geography") ? icp.locations : [], unknownLocations);
-  // Exclude mode: the chosen places are left out instead of required.
-  const excluding = locationMode(icp.locationMode) === "exclude";
-  const geo = excluding ? { countries: [] as string[], places: [] as Place[] } : picked;
+  // Each Company Location is either included (HQ must be there) or excluded (HQ must not be there).
+  const split = splitLocations(icp);
+  const geo = geographyOf(on("geography") ? split.locations : [], unknownLocations);
+  const picked = geographyOf(on("geography") ? split.excludeLocations : [], unknownLocations);
   const countries = new Set(geo.countries);
   const staffIn = countryCodesOf(on("workforce") ? icp.staffLocations : [], unknownLocations);
   const ignored: string[] = [];
@@ -98,8 +98,8 @@ export function criteriaFrom(icp: IcpLike): HarvestCriteria {
     // No Company Location chosen: the workforce countries also count as HQ countries (HQ there OR staff there).
     ...(staffIn.length ? { staffIn, staffMinPct: staffMinPct(icp.staffMinPct), ...(!countries.size && !geo.places.length ? { staffOrHq: true } : {}) } : {}),
     ...(geo.places.length ? { places: geo.places } : {}),
-    ...(excluding && picked.countries.length ? { excludeCountries: picked.countries } : {}),
-    ...(excluding && picked.places.length ? { excludePlaces: picked.places } : {}),
+    ...(picked.countries.length ? { excludeCountries: picked.countries } : {}),
+    ...(picked.places.length ? { excludePlaces: picked.places } : {}),
   };
 }
 

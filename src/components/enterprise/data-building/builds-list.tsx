@@ -8,7 +8,7 @@ import { Btn, EmptyState } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { FilterSelect, ViewTabs } from "@/components/enterprise/data-building/candidates";
 import type { Run } from "@/components/enterprise/data-building/build-view";
-import { fmtCompact } from "@/lib/enterprise/data-building-rules";
+import { fmtCompact, splitLocations } from "@/lib/enterprise/data-building-rules";
 import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 
 const STATUS: Record<string, { label: string }> = {
@@ -104,7 +104,8 @@ export function summary(run: Run) {
   const st = STATUS[run.status] || STATUS.queued;
   const icp = run.icp || {};
   const titles = arr(icp.titles);
-  const criteria = [arr(icp.industries).join(", "), arr(icp.locations).length ? `${icp.locationMode === "exclude" ? "Excluding " : ""}${arr(icp.locations).join(", ")}` : "", sizeText(num(icp.sizeMin), num(icp.sizeMax)), revenueText(num(icp.revenueMin), num(icp.revenueMax))].filter(Boolean).join(" · ");
+  const loc = splitLocations(icp);
+  const criteria = [arr(icp.industries).join(", "), loc.locations.join(", "), loc.excludeLocations.length ? `Excluding ${loc.excludeLocations.join(", ")}` : "", sizeText(num(icp.sizeMin), num(icp.sizeMax)), revenueText(num(icp.revenueMin), num(icp.revenueMax))].filter(Boolean).join(" · ");
   const done = run.stages.filter((x) => x.status === "done" || x.status === "skipped" || x.status === "paused").length;
   return {
     st, titles, criteria: criteria || "Any company",

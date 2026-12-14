@@ -22,6 +22,8 @@ const IcpProfileSchema = new Schema({
   locations: { type: [String], default: [] },
   staffLocations: { type: [String], default: [] },
   staffMinPct: { type: Number, default: null },
+  excludeLocations: { type: [String], default: [] },
+  // Older profiles: "exclude" meant every location was excluded. Read through splitLocations().
   locationMode: { type: String, enum: ["include", "exclude"], default: "include" },
   sizeMin: { type: Number, default: null },
   sizeMax: { type: Number, default: null },

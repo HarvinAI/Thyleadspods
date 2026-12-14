@@ -9,7 +9,7 @@ import EnterpriseCompany from "@/lib/models/enterprise-company";
 import { sdrIdentity, type SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { invalidateSdrBook } from "@/lib/enterprise/sdr-book";
 import { inScope, logActivity, talScope } from "@/lib/enterprise/data-building";
-import { businessModels, locationMode, rulesFromBasics, sellsToOf, staffMinPct, type IcpBasics } from "@/lib/enterprise/data-building-rules";
+import { businessModels, rulesFromBasics, sellsToOf, splitLocations, staffMinPct, type IcpBasics } from "@/lib/enterprise/data-building-rules";
 import { hasUnlimitedLookalikes } from "@/lib/enterprise/unlimited-lookalike";
 import { ACCOUNT_FIELDS, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, ENRICH_MENU_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumCreditsNeeded } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
@@ -660,7 +660,7 @@ async function handlePost(req: NextRequest) {
     const peopleCap = await peopleCapFor(m.companyId);
     const icp = {
       name: str(icpIn.name, 120), description: str(icpIn.description, 2000), customerProfile: str(icpIn.customerProfile, 2000),
-      industries: list(icpIn.industries), locations: list(icpIn.locations), locationMode: locationMode(icpIn.locationMode), staffLocations: list(icpIn.staffLocations), staffMinPct: staffMinPct(icpIn.staffMinPct), technologies: [] as string[], fundingStages: list(icpIn.fundingStages),
+      industries: list(icpIn.industries), ...splitLocations({ locations: list(icpIn.locations), excludeLocations: list(icpIn.excludeLocations), locationMode: icpIn.locationMode }), staffLocations: list(icpIn.staffLocations), staffMinPct: staffMinPct(icpIn.staffMinPct), technologies: [] as string[], fundingStages: list(icpIn.fundingStages),
       sizeMin: num(icpIn.sizeMin), sizeMax: num(icpIn.sizeMax), revenueMin: num(icpIn.revenueMin), revenueMax: num(icpIn.revenueMax),
       mauMin: num(icpIn.mauMin), mauMax: num(icpIn.mauMax), storesMin: num(icpIn.storesMin), storesMax: num(icpIn.storesMax), leadLocations: list(icpIn.leadLocations, 30), leadsPerAccount: leadsPerAccount({ leadsPerAccount: num(icpIn.leadsPerAccount) ?? undefined }, peopleCap),
       businessModel: "", titles: list(icpIn.titles, 25), categories: list(icpIn.categories, 20),
@@ -691,7 +691,7 @@ async function handlePost(req: NextRequest) {
       const titles = icp.titles.length ? icp.titles : list(prof.titles, 25);
       Object.assign(icp, {
         name: str(prof.name, 120), description: str(prof.description, 2000), customerProfile: str(prof.customerProfile, 2000),
-        industries: list(prof.industries), locations: list(prof.locations), locationMode: locationMode(prof.locationMode), staffLocations: list(prof.staffLocations), staffMinPct: staffMinPct(prof.staffMinPct), technologies: [] as string[], fundingStages: list(prof.fundingStages),
+        industries: list(prof.industries), ...splitLocations({ locations: list(prof.locations), excludeLocations: list(prof.excludeLocations), locationMode: prof.locationMode }), staffLocations: list(prof.staffLocations), staffMinPct: staffMinPct(prof.staffMinPct), technologies: [] as string[], fundingStages: list(prof.fundingStages),
         sizeMin: num(prof.sizeMin), sizeMax: num(prof.sizeMax), revenueMin: num(prof.revenueMin), revenueMax: num(prof.revenueMax), mauMin: num(prof.mauMin), mauMax: num(prof.mauMax), storesMin: num(prof.storesMin), storesMax: num(prof.storesMax),
         businessModel: "", titles, categories: list(prof.categories, 20),
       });
@@ -703,9 +703,9 @@ async function handlePost(req: NextRequest) {
         const { balance } = await walletOf(m.companyId, m.email);
         if (balance < need) return NextResponse.json({ error: `Insufficient credits. Your premium criteria need up to ${need.toLocaleString()} credits for the first ${PREMIUM_CHECK_ACCOUNTS.toLocaleString()} accounts and you have ${Math.floor(balance).toLocaleString()}.`, code: "insufficient_credits", need, balance: Math.floor(balance) }, { status: 402 });
       }
-      if (!icp.name) icp.name = [icp.industries.slice(0, 2).join(" & "), icp.locations.length ? `${icp.locationMode === "exclude" ? "not " : ""}${icp.locations.slice(0, 2).join(", ")}` : ""].filter(Boolean).join(" · ").slice(0, 120);
+      if (!icp.name) icp.name = [icp.industries.slice(0, 2).join(" & "), icp.locations.length ? icp.locations.slice(0, 2).join(", ") : icp.excludeLocations.length ? `not ${icp.excludeLocations.slice(0, 2).join(", ")}` : ""].filter(Boolean).join(" · ").slice(0, 120);
       if (!icp.customerProfile && !icp.description) {
-        icp.customerProfile = [`Companies in ${icp.industries.join(", ")}`, icp.locations.length ? `${icp.locationMode === "exclude" ? "not based" : "based"} in ${icp.locations.join(", ")}` : "", icp.sizeMin || icp.sizeMax ? `with ${icp.sizeMin ?? "any"} to ${icp.sizeMax ?? "any"} employees` : ""].filter(Boolean).join(" ");
+        icp.customerProfile = [`Companies in ${icp.industries.join(", ")}`, icp.locations.length ? `based in ${icp.locations.join(", ")}` : "", icp.excludeLocations.length ? `not based in ${icp.excludeLocations.join(", ")}` : "", icp.sizeMin || icp.sizeMax ? `with ${icp.sizeMin ?? "any"} to ${icp.sizeMax ?? "any"} employees` : ""].filter(Boolean).join(" ");
       }
     }
     if (journey === "enrich" && !icp.name) icp.name = str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.fileName || (body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.fileName, 120).replace(/\.(csv|xlsx|xls)$/i, "") || "Enrichment";
@@ -753,7 +753,7 @@ async function handlePost(req: NextRequest) {
       leadDocs.push({ key, accountDomain: d, source: "uploaded", input: l });
     }
     const basics: IcpBasics = {
-      name: icp.name, description: icp.description || icp.customerProfile, industries: icp.industries, locations: icp.locations, locationMode: icp.locationMode,
+      name: icp.name, description: icp.description || icp.customerProfile, industries: icp.industries, locations: icp.locations, excludeLocations: icp.excludeLocations,
       sizeMin: icp.sizeMin, sizeMax: icp.sizeMax, revenueMin: icp.revenueMin, revenueMax: icp.revenueMax, technologies: icp.technologies,
       businessModel: businessModels(icp.businessModel).join(","),
     };

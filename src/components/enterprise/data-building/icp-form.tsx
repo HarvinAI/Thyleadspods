@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, GripVertical, Plus, ThumbsDown, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { TagInput } from "@/components/enterprise/data-building/shared";
-import { MAU_STEPS, REVENUE_STEPS, SIZE_STEPS, STAFF_PCT_FLOOR, STAFF_PCT_MAX, fmtCompact, isAny, locationMode, staffMinPct, type IcpProfileDto, type LocationMode } from "@/lib/enterprise/data-building-rules";
+import { MAU_STEPS, REVENUE_STEPS, SIZE_STEPS, STAFF_PCT_FLOOR, STAFF_PCT_MAX, fmtCompact, isAny, splitLocations, staffMinPct, type IcpProfileDto } from "@/lib/enterprise/data-building-rules";
 import { INDUSTRY_OPTIONS } from "@/lib/enterprise/industries";
 import { COUNTRIES } from "@/lib/enterprise/countries";
 import placeOptions from "@/lib/enterprise/place-options.json";
@@ -25,7 +25,7 @@ import { ALL_KNOWN_TITLES } from "@/lib/enterprise/sdr-watchlist-icp";
 export type CriterionKey = "size" | "geography" | "workforce" | "revenue" | "mau" | "technologies" | "stores" | "funding" | "business" | "category";
 
 export type IcpDraft = {
-  profileId: string; name: string; customerProfile: string; industries: string[]; locations: string[]; locationMode: LocationMode; staffLocations: string[]; staffMinPct: number;
+  profileId: string; name: string; customerProfile: string; industries: string[]; locations: string[]; excludeLocations: string[]; staffLocations: string[]; staffMinPct: number;
   sizeMin: number | null; sizeMax: number | null; revenueMin: number | null; revenueMax: number | null; mauMin: number | null; mauMax: number | null;
   storesMin: number | null; storesMax: number | null;
   technologies: string[]; businessModel: string; fundingStages: string[]; titles: string[]; criteria: CriterionKey[]; categories: string[];
@@ -63,7 +63,7 @@ export const CRITERIA: Array<{ key: CriterionKey; label: string; hint: string }>
 ];
 
 export const EMPTY_ICP: IcpDraft = {
-  profileId: "", name: "", customerProfile: "", industries: [], locations: [], locationMode: "include", staffLocations: [], staffMinPct: STAFF_PCT_FLOOR, sizeMin: null, sizeMax: null, revenueMin: null, revenueMax: null,
+  profileId: "", name: "", customerProfile: "", industries: [], locations: [], excludeLocations: [], staffLocations: [], staffMinPct: STAFF_PCT_FLOOR, sizeMin: null, sizeMax: null, revenueMin: null, revenueMax: null,
   mauMin: null, mauMax: null, storesMin: null, storesMax: null, technologies: [], businessModel: "", fundingStages: [], titles: ["CEO", "CTO", "Head of Marketing", "VP of Sales"],
   criteria: ["size", "geography"], categories: [],
 };
@@ -72,13 +72,13 @@ type ProfileLike = IcpProfileDto & { mauMin?: number | null; mauMax?: number | n
 
 export function draftFromProfile(p: ProfileLike): IcpDraft {
   const d: IcpDraft = {
-    profileId: p.id, name: p.name, customerProfile: p.customerProfile || p.description || "", industries: p.industries, locations: p.locations, locationMode: locationMode(p.locationMode), staffLocations: p.staffLocations || [], staffMinPct: staffMinPct(p.staffMinPct),
+    profileId: p.id, name: p.name, customerProfile: p.customerProfile || p.description || "", industries: p.industries, ...splitLocations(p), staffLocations: p.staffLocations || [], staffMinPct: staffMinPct(p.staffMinPct),
     sizeMin: p.sizeMin, sizeMax: p.sizeMax, revenueMin: p.revenueMin, revenueMax: p.revenueMax, mauMin: p.mauMin ?? null, mauMax: p.mauMax ?? null, storesMin: p.storesMin ?? null, storesMax: p.storesMax ?? null,
     technologies: p.technologies, businessModel: p.businessModel || "", fundingStages: p.fundingStages || [], titles: p.titles?.length ? p.titles : EMPTY_ICP.titles, criteria: [], categories: p.categories || [],
   };
   const on: CriterionKey[] = [];
   if (d.sizeMin != null || d.sizeMax != null) on.push("size");
-  if (d.locations.length) on.push("geography");
+  if (d.locations.length || d.excludeLocations.length) on.push("geography");
   if (d.staffLocations.length) on.push("workforce");
   if (d.revenueMin != null || d.revenueMax != null) on.push("revenue");
   if (d.mauMin != null || d.mauMax != null) on.push("mau");
@@ -95,7 +95,7 @@ export function cleanDraft(d: IcpDraft): IcpDraft {
     ...d,
     sizeMin: on.has("size") ? d.sizeMin : null, sizeMax: on.has("size") ? d.sizeMax : null,
     locations: on.has("geography") ? d.locations : [],
-    locationMode: on.has("geography") && d.locations.length ? locationMode(d.locationMode) : "include",
+    excludeLocations: on.has("geography") ? d.excludeLocations : [],
     staffLocations: on.has("workforce") ? d.staffLocations : [],
     staffMinPct: on.has("workforce") && d.staffLocations.length ? staffMinPct(d.staffMinPct) : STAFF_PCT_FLOOR,
     revenueMin: on.has("revenue") ? d.revenueMin : null, revenueMax: on.has("revenue") ? d.revenueMax : null,
@@ -188,22 +188,6 @@ function StaffShare({ value, onChange, places, orHq, excluded }: { value: number
           : <>At least {v}% of the company&apos;s employees work in {where}. Companies without workforce data are matched on their HQ country.</>}
         {excluded.length > 0 && <> Companies headquartered in {excluded.join(", ")} are left out.</>}
       </p>
-    </div>
-  );
-}
-
-// Include / Exclude for Company Location.
-function LocationModePick({ value, onChange }: { value: LocationMode; onChange: (v: LocationMode) => void }) {
-  const opts: Array<{ v: LocationMode; label: string }> = [{ v: "include", label: "Include" }, { v: "exclude", label: "Exclude" }];
-  return (
-    <div role="radiogroup" aria-label="Include or exclude these locations" className="flex items-center gap-5 mb-2">
-      {opts.map((o) => (
-        <label key={o.v} className="inline-flex items-center gap-2 text-[13px] text-slate-700 cursor-pointer select-none">
-          <input type="radio" name="company-location-mode" value={o.v} checked={value === o.v} onChange={() => onChange(o.v)}
-            className="w-4 h-4 accent-[#8B2E3A] cursor-pointer" />
-          {o.label}
-        </label>
-      ))}
     </div>
   );
 }
@@ -600,15 +584,18 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         {key === "size" && <RangeRow min={value.sizeMin} max={value.sizeMax} onMin={(v) => set("sizeMin", v)} onMax={(v) => set("sizeMax", v)} steps={SIZE_STEPS} />}
         {key === "revenue" && <RangeRow min={value.revenueMin} max={value.revenueMax} onMin={(v) => set("revenueMin", v)} onMax={(v) => set("revenueMax", v)} steps={REVENUE_STEPS} money />}
         {key === "mau" && <RangeRow min={value.mauMin} max={value.mauMax} onMin={(v) => set("mauMin", v)} onMax={(v) => set("mauMax", v)} steps={MAU_STEPS} />}
-        {key === "geography" && <div className="max-w-[420px]"><LocationModePick value={value.locationMode} onChange={(v) => set("locationMode", v)} /><TagInput value={value.locations} onChange={(v) => set("locations", anyAware(value.locations, v))} options={merge(options?.locations, ["Any", ...LOCATIONS, ...COUNTRIES.map((x) => x.name), ...PLACES])} resolve={resolveLocation} placeholder={value.locationMode === "exclude" ? "Add countries, states or cities to leave out" : "Add countries, states or cities"} addLabel="Add location" />
-          {value.locationMode === "exclude" && value.locations.filter((x) => !isAny(x)).length > 0 && (
-            <p className="text-[11.5px] text-slate-500 mt-1.5">Only companies headquartered outside {value.locations.filter((x) => !isAny(x)).join(", ")}.</p>
+        {key === "geography" && <div className="max-w-[420px]"><TagInput value={value.locations} onChange={(v) => set("locations", anyAware(value.locations, v))}
+            excluded={value.excludeLocations || []} canExclude={(x) => !isAny(x)}
+            onModes={(inc, exc) => onChange({ ...value, locations: anyAware(value.locations, inc), excludeLocations: exc })}
+            options={merge(options?.locations, ["Any", ...LOCATIONS, ...COUNTRIES.map((x) => x.name), ...PLACES])} resolve={resolveLocation} placeholder="Add countries, states or cities" addLabel="Add location" />
+          {(value.excludeLocations || []).length > 0 && (
+            <p className="text-[11.5px] text-slate-500 mt-1.5">Companies headquartered in {value.excludeLocations.join(", ")} are left out.</p>
           )}</div>}
         {key === "workforce" && <div className="max-w-[420px]"><TagInput value={value.staffLocations} onChange={(v) => set("staffLocations", anyAware(value.staffLocations, v))} options={merge(options?.locations, ["Any", ...LOCATIONS, ...COUNTRIES.map((x) => x.name)])} placeholder="Add countries where their team works" addLabel="Add workforce location" /></div>}
         {key === "workforce" && value.staffLocations.filter((x) => !isAny(x)).length > 0 && (
           <StaffShare value={value.staffMinPct} onChange={(v) => set("staffMinPct", v)} places={value.staffLocations.filter((x) => !isAny(x))}
-            orHq={!on("geography") || value.locationMode === "exclude" || value.locations.filter((x) => !isAny(x)).length === 0}
-            excluded={on("geography") && value.locationMode === "exclude" ? value.locations.filter((x) => !isAny(x)) : []} />
+            orHq={!on("geography") || value.locations.filter((x) => !isAny(x)).length === 0}
+            excluded={on("geography") ? value.excludeLocations || [] : []} />
         )}
         {key === "technologies" && <TagInput value={value.technologies} onChange={(v) => set("technologies", v)} options={merge(options?.tech, [...TECH, ...KNOWN_TECHNOLOGIES])} placeholder="Add technologies" addLabel="Add technology" />}
         {key === "stores" && <RangeRow min={value.storesMin} max={value.storesMax} onMin={(v) => set("storesMin", v)} onMax={(v) => set("storesMax", v)} steps={STORE_STEPS} />}

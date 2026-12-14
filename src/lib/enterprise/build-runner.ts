@@ -11,7 +11,7 @@ import { startFlow, jobStatus, jobResults, type LeadgenCompany, type LeadgenCont
 import { blitzFindLeads, blitzLeadsReady } from "@/lib/enterprise/blitz-leads";
 import { mergeAccounts, mergeLeads, leadKeyOf } from "@/lib/enterprise/build-import";
 import { ACCOUNT_FIELDS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
-import { businessModels, buyerModelOf, fmtCompact, priorityFor, sellsToList, sellsToMismatch, sellsToSentence, STAFF_PCT_FLOOR, locationMode, staffMinPct, withoutAny, type BuyerModel } from "@/lib/enterprise/data-building-rules";
+import { businessModels, buyerModelOf, fmtCompact, priorityFor, sellsToList, sellsToMismatch, sellsToSentence, STAFF_PCT_FLOOR, splitLocations, staffMinPct, withoutAny, type BuyerModel } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { contactKeyOf, refundCredits, reveal, revealedFor, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
 import { scopeFor } from "@/lib/enterprise/credit-allocation";
@@ -85,7 +85,7 @@ export function leadsPerAccount(icp: { leadsPerAccount?: number } | undefined, c
 }
 
 type Icp = {
-  name?: string; description?: string; customerProfile?: string; industries?: string[]; locations?: string[]; staffLocations?: string[]; staffMinPct?: number; locationMode?: string;
+  name?: string; description?: string; customerProfile?: string; industries?: string[]; locations?: string[]; staffLocations?: string[]; staffMinPct?: number; excludeLocations?: string[]; locationMode?: string;
   sizeMin?: number | null; sizeMax?: number | null; revenueMin?: number | null; revenueMax?: number | null;
   technologies?: string[]; businessModel?: string; fundingStages?: string[]; titles?: string[]; mauMin?: number | null; mauMax?: number | null;
   storesMin?: number | null; storesMax?: number | null; categories?: string[]; leadLocations?: string[]; leadsPerAccount?: number; fallbacks?: Record<string, string[]>;
@@ -1011,19 +1011,28 @@ function backendCountries(locations: string[]): string[] {
   return Array.from(new Set(locations.map((l) => { const p = geographyOf([l]).places[0]; return p ? countryName(p.cc) : l; }).filter(Boolean)));
 }
 
-// Company Location set to Exclude: the chosen places as HQ filters for search, instead of required places.
-const excluding = (icp?: Icp) => locationMode(icp?.locationMode) === "exclude";
-const includedLocations = (icp?: Icp) => (excluding(icp) ? [] : withoutAny(icp?.locations));
+// Company Location: each place is included (HQ must be there) or excluded (HQ must not be there).
+const includedLocations = (icp?: Icp) => withoutAny(splitLocations(icp || {}).locations);
+const excludedLocations = (icp?: Icp) => splitLocations(icp || {}).excludeLocations;
 function lookalikeGeo(icp: Icp) {
-  const g = geographyOf(withoutAny(icp.locations));
-  return excluding(icp) ? { excludeCountries: g.countries, excludePlaces: g.places } : g;
+  const g = geographyOf(includedLocations(icp)), x = geographyOf(excludedLocations(icp));
+  return { ...g, ...(x.countries.length || x.places.length ? { excludeCountries: x.countries, excludePlaces: x.places } : {}) };
+}
+function locationText(icp?: Icp): string {
+  const inc = includedLocations(icp), exc = excludedLocations(icp);
+  return [inc.join(", "), exc.length ? `Excluding ${exc.join(", ")}` : ""].filter(Boolean).join(" · ");
 }
 
 function gatePlaces(run: Run, accts: AcctDoc[], facts: Map<string, DomainFacts>): string[] {
-  const names = withoutAny(run.icp?.locations);
+  if (run.journey !== "generate") return [];
+  const exc = excludedLocations(run.icp), x = geographyOf(exc);
+  const out = x.countries.length || x.places.length ? gateExcludedPlaces(accts, facts, exc, x.countries, x.places) : [];
+  return [...out, ...gateIncludedPlaces(accts, facts, includedLocations(run.icp))];
+}
+
+function gateIncludedPlaces(accts: AcctDoc[], facts: Map<string, DomainFacts>, names: string[]): string[] {
   const { countries, places } = geographyOf(names);
-  if (run.journey === "generate" && excluding(run.icp) && (countries.length || places.length)) return gateExcludedPlaces(accts, facts, names, countries, places);
-  if (run.journey !== "generate" || places.length === 0) return [];
+  if (places.length === 0) return [];
   const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const out: string[] = [];
   for (const a of accts) {
@@ -1571,7 +1580,7 @@ export async function advance(runId: string): Promise<void> {
     if (stage.key === "company") { setStage(run, "company", "done", run.context.overview ? "Understood what you sell and who you've won" : "Using your Target Profile as the main signal"); await save(run); return; }
     if (stage.key === "criteria") {
       run.tasks.push({ id: uid(), kind: "fresh", domains: [], jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
-      setStage(run, "criteria", "done", `${(run.icp.industries || []).join(", ") || "Any industry"} · ${(run.icp.locations || []).length ? `${excluding(run.icp) ? "Excluding " : ""}${(run.icp.locations || []).join(", ")}` : "Worldwide"} · ${(run.icp.titles || []).length} lead titles`);
+      setStage(run, "criteria", "done", `${(run.icp.industries || []).join(", ") || "Any industry"} · ${locationText(run.icp) || "Worldwide"} · ${(run.icp.titles || []).length} lead titles`);
       await save(run); return;
     }
 

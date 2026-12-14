@@ -273,9 +273,12 @@ export function Checkbox({ checked, onChange, label, indeterminate }: { checked:
   );
 }
 
-export function TagInput({ value, onChange, options = [], placeholder = "Add", invalid, addLabel, counts, resolve }: {
+export function TagInput({ value, onChange, options = [], placeholder = "Add", invalid, addLabel, counts, resolve, excluded, onModes, canExclude }: {
   value: string[]; onChange: (v: string[]) => void; options?: string[]; placeholder?: string; invalid?: boolean; addLabel?: string; counts?: Record<string, number>;
   resolve?: (text: string) => string;
+  // Include / Exclude per item: `value` holds the included items, `excluded` the excluded ones, and every change
+  // comes through onModes with both lists. Each option row then shows Include | Exclude instead of a checkbox.
+  excluded?: string[]; onModes?: (included: string[], excluded: string[]) => void; canExclude?: (item: string) => boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -290,14 +293,34 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
-  const has = (o: string) => value.some((v) => v.toLowerCase() === o.toLowerCase());
-  const toggle = (o: string) => {
+  const modal = !!onModes;
+  const exc = modal ? excluded || [] : [];
+  const all = [...value, ...exc];
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const has = (o: string) => all.some((v) => same(v, o));
+  const isExc = (o: string) => exc.some((v) => same(v, o));
+  const setAll = (inc: string[], ex: string[]) => (onModes ? onModes(inc, ex) : onChange(inc));
+  const without = (l: string[], t: string) => l.filter((v) => !same(v, t));
+  // Picking the mode an item already has removes it; picking the other mode switches it.
+  const setMode = (o: string, mode: "include" | "exclude") => {
     const t = (resolve ? resolve(o) : o).trim();
     if (!t) return;
-    onChange(has(t) ? value.filter((v) => v.toLowerCase() !== t.toLowerCase()) : [...value, t]);
+    const inc = without(value, t), ex = without(exc, t);
+    const already = mode === "include" ? value.some((v) => same(v, t)) : isExc(t);
+    if (already) setAll(inc, ex);
+    else if (mode === "include") setAll([...inc, t], ex);
+    else setAll(inc, [...ex, t]);
     setQ("");
     input.current?.focus();
   };
+  const toggle = (o: string) => {
+    const t = (resolve ? resolve(o) : o).trim();
+    if (!t) return;
+    if (has(t)) setAll(without(value, t), without(exc, t)); else setAll([...value, t], exc);
+    setQ("");
+    input.current?.focus();
+  };
+  const remove = (v: string) => setAll(without(value, v), without(exc, v));
   const needle = q.trim().toLowerCase();
   const alt = needle && resolve ? resolve(q).trim().toLowerCase() : "";
   const list = options.filter((o) => !needle || o.toLowerCase().includes(needle) || (alt && o.toLowerCase() === alt)).slice(0, 400);
@@ -313,7 +336,13 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
         {value.map((v) => (
           <span key={v} className="inline-flex items-center gap-1 h-6 pl-2 pr-1 rounded-md bg-[#8B2E3A]/10 text-[#70232E] text-[12.5px] font-medium">
             {v}
-            <button type="button" aria-label={`Remove ${v}`} onClick={(e) => { e.stopPropagation(); onChange(value.filter((x) => x !== v)); }} className="p-0.5 rounded text-[#8B2E3A]/70 hover:text-[#70232E] hover:bg-[#8B2E3A]/15"><X size={12} /></button>
+            <button type="button" aria-label={`Remove ${v}`} onClick={(e) => { e.stopPropagation(); remove(v); }} className="p-0.5 rounded text-[#8B2E3A]/70 hover:text-[#70232E] hover:bg-[#8B2E3A]/15"><X size={12} /></button>
+          </span>
+        ))}
+        {exc.map((v) => (
+          <span key={`x-${v}`} title={`Excluded: ${v}`} className="inline-flex items-center gap-1 h-6 pl-2 pr-1 rounded-md bg-slate-100 border border-dashed border-slate-300 text-slate-600 text-[12.5px] font-medium">
+            {v}<span className="ml-0.5 text-[11px] font-semibold text-slate-500">Excluded</span>
+            <button type="button" aria-label={`Remove ${v}`} onClick={(e) => { e.stopPropagation(); remove(v); }} className="p-0.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200"><X size={12} /></button>
           </span>
         ))}
         <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); setOpen(true); }} onFocus={() => setOpen(true)}
@@ -322,10 +351,10 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
             else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
             else if (e.key === "Enter") { e.preventDefault(); if (open && rows) pickActive(); else if (q.trim()) toggle(q); }
             else if (e.key === "," && q.trim()) { e.preventDefault(); toggle(q); }
-            else if (e.key === "Backspace" && !q && value.length) onChange(value.slice(0, -1));
+            else if (e.key === "Backspace" && !q && all.length) remove(exc.length ? exc[exc.length - 1] : value[value.length - 1]);
             else if (e.key === "Escape") { setOpen(false); setQ(""); }
           }}
-          placeholder={value.length ? "" : placeholder} aria-label={placeholder}
+          placeholder={all.length ? "" : placeholder} aria-label={placeholder}
           className="flex-1 min-w-[110px] h-6 px-1 text-[13px] bg-transparent focus:outline-none placeholder:text-slate-400" />
         <ChevronDown size={15} className={cx("absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none transition-transform duration-150", open && "rotate-180")} />
       </div>
@@ -335,7 +364,7 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
           <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-3 py-2 text-[12px] text-slate-500">
             <Search size={13} className="text-slate-400" />
             <span className="min-w-0 flex-1 truncate">{needle ? `${list.length.toLocaleString()} match${list.length === 1 ? "" : "es"} for “${q.trim()}”` : `${options.length.toLocaleString()} options · type to search`}</span>
-            {value.length > 0 && <button type="button" onClick={() => onChange([])} className="shrink-0 font-medium text-[#8B2E3A] hover:underline">Clear {value.length}</button>}
+            {all.length > 0 && <button type="button" onClick={() => setAll([], [])} className="shrink-0 font-medium text-[#8B2E3A] hover:underline">Clear {all.length}</button>}
           </div>
           <div role="listbox" aria-multiselectable className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
             {canAdd && (
@@ -349,13 +378,34 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
               const i = j + (canAdd ? 1 : 0);
               const on = has(o);
               const at = needle ? o.toLowerCase().indexOf(needle) : -1;
+              const label = at >= 0 ? <>{o.slice(0, at)}<mark className="bg-transparent text-[#8B2E3A] font-semibold">{o.slice(at, at + needle.length)}</mark>{o.slice(at + needle.length)}</> : o;
+              if (modal) {
+                const ex = isExc(o), inc = on && !ex, excludable = !canExclude || canExclude(o);
+                const radio = (mode: "include" | "exclude", checked: boolean) => (
+                  <label onClick={(e) => { e.stopPropagation(); e.preventDefault(); setMode(o, mode); }}
+                    className={cx("inline-flex items-center gap-1.5 cursor-pointer text-[12px] select-none", checked ? (mode === "include" ? "text-[#70232E] font-semibold" : "text-slate-800 font-semibold") : "text-slate-500 hover:text-slate-800")}>
+                    <input type="radio" tabIndex={-1} name={`mode-${o}`} checked={checked} onChange={() => {}} aria-label={`${mode === "include" ? "Include" : "Exclude"} ${o}`}
+                      className={cx("w-3.5 h-3.5 cursor-pointer", mode === "include" ? "accent-[#8B2E3A]" : "accent-slate-700")} />
+                    {mode === "include" ? "Include" : "Exclude"}
+                  </label>
+                );
+                return (
+                  <div key={o} role="option" aria-selected={on} data-i={i} onMouseEnter={() => setActive(i)} onClick={() => toggle(o)}
+                    className={cx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] cursor-pointer transition-colors", i === active ? "bg-slate-100 text-slate-900" : "text-slate-700")}>
+                    <span className={cx("min-w-0 flex-1 truncate", on && "font-medium text-slate-900", ex && "line-through decoration-slate-400")} title={o}>{label}</span>
+                    {counts?.[o] != null && <span className="shrink-0 text-[12px] tabular-nums text-slate-400">{counts[o].toLocaleString()}</span>}
+                    <span role="radiogroup" aria-label={`Include or exclude ${o}`} className="flex shrink-0 items-center gap-3">
+                      {radio("include", inc)}
+                      {excludable && radio("exclude", ex)}
+                    </span>
+                  </div>
+                );
+              }
               return (
                 <button key={o} type="button" role="option" aria-selected={on} data-i={i} onMouseEnter={() => setActive(i)} onClick={() => toggle(o)}
                   className={cx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors", i === active ? "bg-slate-100 text-slate-900" : "text-slate-700")}>
                   <span className={cx("grid h-4 w-4 shrink-0 place-items-center rounded border transition-colors", on ? "border-[#8B2E3A] bg-[#8B2E3A] text-white" : "border-slate-300 bg-white")}>{on && <Check size={11} strokeWidth={3} />}</span>
-                  <span className={cx("min-w-0 flex-1 truncate", on && "font-medium text-slate-900")} title={o}>
-                    {at >= 0 ? <>{o.slice(0, at)}<mark className="bg-transparent text-[#8B2E3A] font-semibold">{o.slice(at, at + needle.length)}</mark>{o.slice(at + needle.length)}</> : o}
-                  </span>
+                  <span className={cx("min-w-0 flex-1 truncate", on && "font-medium text-slate-900")} title={o}>{label}</span>
                   {counts?.[o] != null && <span className="shrink-0 text-[12px] tabular-nums text-slate-400">{counts[o].toLocaleString()}</span>}
                 </button>
               );
