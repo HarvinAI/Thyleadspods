@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Check, Copy, Download, RotateCcw, Wand2, Mail, Info } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { inr, firstName } from "@/lib/hr-letters/format";
-import { DOC_KINDS, blankFields, splitCtc, type DocKind, type Fields } from "./model";
+import { CATEGORY_NOTE, DOC_KINDS, blankFields, salaryCategory, splitCtc, type DocKind, type Fields } from "./model";
 import { DocumentPages, isLandscape, type Assets } from "./documents";
 import { onboardingEmail, onboardingSubject } from "./email";
 
@@ -295,17 +295,21 @@ export default function HrLetters() {
                         value={ctcInput}
                         onChange={(e) => setCtcInput(e.target.value.replace(/[^\d]/g, ""))}
                         placeholder="Fixed CTC a year, e.g. 450000"
+                        aria-label="Fixed CTC a year"
                         className={INPUT}
                       />
                       <button
                         type="button"
                         onClick={() => { const n = Number(ctcInput); if (n > 0) set("pay", splitCtc(n)); }}
                         className="inline-flex shrink-0 items-center gap-1 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold"
-                        title="Basic 60%, HRA 40% of Basic, PF 8%, rest as Other Fixed Allowance"
+                        title="Uses the A / B / C salary structure from the Salary Breakdown dashboard"
                       >
                         <Wand2 size={13} /> Split
                       </button>
                     </div>
+                    {Number(ctcInput) > 0 && (
+                      <p className="text-[11px] leading-snug text-slate-500">{CATEGORY_NOTE[salaryCategory(Math.round(Number(ctcInput) / 12))]}</p>
+                    )}
                     <div className="grid grid-cols-[minmax(0,1fr)_110px] gap-x-2 gap-y-1.5 items-center">
                       <span className="text-[11px] text-slate-400">Component</span>
                       <span className="text-[11px] text-slate-400 text-right">Per year (₹)</span>
