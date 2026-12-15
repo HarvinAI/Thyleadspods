@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
-import { LayoutDashboard, CalendarCheck, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone, PhoneCall, BadgeCheck, Star, Target, Sparkles, Search, Headphones, CreditCard, Database, PenLine, SearchCode, Flag, ScrollText, UserSearch, Wallet, Briefcase, Receipt, Calculator, Award } from "lucide-react";
+import { LayoutDashboard, CalendarCheck, FolderKanban, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Clock, Send, Shield, Inbox, Megaphone, Building2, FileText, FileSignature, Mail, Users, BarChart3, Trophy, KeyRound, CalendarClock, Activity, Settings, Phone, PhoneCall, BadgeCheck, Star, Target, Sparkles, Search, Headphones, CreditCard, Database, PenLine, SearchCode, Flag, ScrollText, UserSearch, Wallet, Briefcase, Receipt, Calculator, Award, Landmark } from "lucide-react";
 import { UserAvatar } from "@/components/user-avatar";
 import { usePods } from "@/lib/thyleads/pod-context";
 import { useData } from "@/lib/data-context";
@@ -17,6 +17,7 @@ import { useDefaultTheme } from "@/lib/theme";
 import ThemeSwitch from "@/components/theme-switch";
 import WorkspaceSwitch, { inSubtrack, useRememberThyleadsPath } from "@/components/subtrack/workspace-switch";
 import { canUseSubtrack } from "@/components/subtrack/access";
+import { canUsePayroll } from "@/components/payroll/access";
 
 export default function Sidebar() {
   const pathname = usePathname();
@@ -177,6 +178,7 @@ export default function Sidebar() {
     { key: "subs-invoices", href: "/subscriptions/invoices", icon: Receipt, label: "Invoices", exact: false, roles: [] as string[] },
     { key: "subs-salary", href: "/subscriptions/salary", icon: Calculator, label: "Salary", exact: false, roles: [] as string[] },
     { key: "subs-incentives", href: "/subscriptions/incentives", icon: Award, label: "Incentive Tracker", exact: false, roles: [] as string[] },
+    ...(canUsePayroll(user) ? [{ key: "subs-payroll", href: "/subscriptions/payroll", icon: Landmark, label: "Payroll", exact: false, roles: [] as string[] }] : []),
   ];
   const shown = subsMode ? SUBS_NAV : items;
   const router = useRouter();
