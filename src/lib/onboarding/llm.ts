@@ -53,7 +53,7 @@ function envKey(name: string): string {
 }
 
 export function detectProvider(): Provider {
-  if (envKey("GEMINI_API_KEY")) return "gemini";
+  if (envKey("GEMINI_API_KEY") || envKey("GEMINI_API_KEY_FREE")) return "gemini";
   if (envKey("ANTHROPIC_API_KEY")) return "anthropic";
   return "mock";
 }

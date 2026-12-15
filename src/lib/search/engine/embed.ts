@@ -1,4 +1,5 @@
 import { contentTokens, hash32 } from "@/lib/search/engine/text";
+import { geminiKeys, geminiReady, noteGeminiFailure } from "@/lib/enterprise/gemini";
 
 export type Embedder = { name: string; dim: number; batch: number; embed(texts: string[], kind: "doc" | "query"): Promise<Float32Array[]> };
 
@@ -33,8 +34,8 @@ function hashEmbedder(dim: number): Embedder {
 
 function geminiEmbedder(dim: number): Embedder {
   const model = (process.env.EMBED_MODEL || "gemini-embedding-001").trim();
-  const key = (process.env.GEMINI_API_KEY || "").trim();
-  if (!key) throw new Error("EMBED_PROVIDER=gemini needs GEMINI_API_KEY");
+  if (!geminiReady()) throw new Error("EMBED_PROVIDER=gemini needs GEMINI_API_KEY or GEMINI_API_KEY_FREE");
+  const slot = `embed:${model}`;
   return {
     name: `gemini:${model}:${dim}`,
     dim,
@@ -49,12 +50,20 @@ function geminiEmbedder(dim: number): Embedder {
         })),
       };
       for (let attempt = 1; ; attempt++) {
+        const keys = geminiKeys(slot);
+        if (!keys.length) throw new Error("Embedding failed: the free Gemini quota is used up and no paid key is set");
+        const k = keys[0];
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:batchEmbedContents`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          headers: { "Content-Type": "application/json", "x-goog-api-key": k.key },
           body: JSON.stringify(body),
           signal: AbortSignal.timeout(60_000),
         });
+        if (!r.ok && k.tier === "free" && keys.length > 1) {
+          noteGeminiFailure("free", slot, r.status, await r.text());
+          attempt--;
+          continue;
+        }
         if (r.ok) {
           const j = await r.json() as { embeddings?: Array<{ values?: number[] }> };
           return (j.embeddings || []).map((e) => normalize(Float32Array.from(e.values || new Array(dim).fill(0))));
