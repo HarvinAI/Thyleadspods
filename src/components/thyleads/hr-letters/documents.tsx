@@ -48,7 +48,7 @@ function Letterhead() {
         </div>
       </div>
       <p className="text-right text-[7pt] leading-[1.5] text-[#5b5866]">
-        sales@thyleads.com<br />080 3786 2366<br />www.thyleads.com
+        sales@thyleads.com<br />+91 87696 73818<br />www.thyleads.com
       </p>
     </div>
   );
