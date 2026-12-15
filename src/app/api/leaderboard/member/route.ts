@@ -108,7 +108,7 @@ export async function GET(req: NextRequest) {
     const happened = HAPPENED.has(status);
     if (happened) { stats.happened += 1; if ((r.outreachStatus || "") === "coldCall") stats.cold += 1; }
     else if (status === "noShow") stats.noShow += 1;
-    else if (status === "notInterested" || status === "dealLost") stats.lost += 1;
+    else if (status === "notInterested" || status === "dealLost" || status === "disqualified") stats.lost += 1;
     else stats.open += 1;
     const name = projectName.get(r.projectId || "") || "—";
     const hit = byClient.get(name) || { client: name, assigned: 0, happened: 0 };

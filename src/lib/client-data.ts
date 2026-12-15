@@ -16,7 +16,8 @@ export type MeetingStatus =
   | "dealLost"
   | "accountsReached"
   | "prospectsReached"
-  | "interested";
+  | "interested"
+  | "disqualified";
 
 export const WISE_PIPELINE_STATUSES: MeetingStatus[] = [
   "pipeline",
@@ -27,6 +28,7 @@ export const WISE_PIPELINE_STATUSES: MeetingStatus[] = [
   "signupInitiated",
   "signupCompleted",
   "firstTransactionDone",
+  "disqualified",
 ];
 
 export const THYLEADS_PIPELINE_STATUSES: MeetingStatus[] = [
@@ -40,6 +42,7 @@ export const THYLEADS_PIPELINE_STATUSES: MeetingStatus[] = [
   "dealLost",
   "notInterested",
   "noShow",
+  "disqualified",
 ];
 
 export const CLEVERTAP_PIPELINE_STATUSES: MeetingStatus[] = [
@@ -50,6 +53,7 @@ export const CLEVERTAP_PIPELINE_STATUSES: MeetingStatus[] = [
   "signupCompleted",
   "notInterested",
   "noShow",
+  "disqualified",
 ];
 
 export const LOCATE365_PIPELINE_STATUSES: MeetingStatus[] = [
@@ -59,6 +63,7 @@ export const LOCATE365_PIPELINE_STATUSES: MeetingStatus[] = [
   "notInterested",
   "scheduled",
   "done",
+  "disqualified",
 ];
 
 export const MEETING_STATUS_LABELS: Record<MeetingStatus, string> = {
@@ -80,6 +85,7 @@ export const MEETING_STATUS_LABELS: Record<MeetingStatus, string> = {
   accountsReached: "Accounts Reached",
   prospectsReached: "Prospects Reached",
   interested: "Interested / Follow-up",
+  disqualified: "Disqualified",
 };
 
 export type OutreachStatus = "coldCall" | "email" | "linkedin";

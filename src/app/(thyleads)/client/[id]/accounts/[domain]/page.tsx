@@ -58,6 +58,7 @@ const MTG_STATUS: Record<string, { label: string; cls: string }> = {
   done: { label: "Meeting Happened", cls: "bg-emerald-50 text-emerald-700" },
   noShow: { label: "No Show", cls: "bg-rose-50 text-rose-700" },
   notInterested: { label: "Not Interested", cls: "bg-rose-50 text-rose-700" },
+  disqualified: { label: "Disqualified", cls: "bg-zinc-100 text-zinc-700" },
   signupInitiated: { label: "Signup Initiated", cls: "bg-[#FAEFF1] text-[#561C24]" },
   signupCompleted: { label: "Signup Completed", cls: "bg-emerald-50 text-emerald-700" },
   firstTransactionDone: { label: "First Transaction", cls: "bg-emerald-50 text-emerald-700" },

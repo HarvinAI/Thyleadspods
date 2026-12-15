@@ -7,6 +7,7 @@ export const MEETING_STATUS_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "dealWon", label: "Won · Client" },
   { value: "signupCompleted", label: "Signed Up" },
   { value: "dealLost", label: "Lost" },
+  { value: "disqualified", label: "Disqualified" },
 ];
 
 export const MEETING_STATUS_VALUES: string[] = MEETING_STATUS_OPTIONS.map((o) => o.value);
@@ -38,6 +39,7 @@ export function statusPillClass(status: string): string {
     case "noShow":
     case "notInterested":
     case "dealLost": return "bg-rose-50 text-rose-700";
+    case "disqualified": return "bg-zinc-100 text-zinc-700";
     default: return "bg-slate-100 text-slate-600";
   }
 }

@@ -32,7 +32,7 @@ const STATUS_LOOKUP: Record<string, MeetingStatus> = (() => {
     meetingscheduled: "scheduled", upcoming: "scheduled",
     signedup: "signupCompleted", signupdone: "signupCompleted",
     demoshared: "demoLinkShared", demolinkshare: "demoLinkShared",
-    notint: "notInterested", noshowup: "noShow",
+    notint: "notInterested", noshowup: "noShow", dq: "disqualified", notqualified: "disqualified", unqualified: "disqualified",
   };
   return { ...map, ...alias };
 })();

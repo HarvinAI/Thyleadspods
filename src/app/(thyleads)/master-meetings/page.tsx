@@ -23,6 +23,7 @@ const STATUS_BADGE: Record<string, string> = {
   firstTransactionDone: "bg-[#FAEFF1] text-[#561C24] border-[#E7B2B9]",
   dealWon: "bg-emerald-100 text-emerald-800 border-emerald-200",
   dealLost: "bg-rose-50 text-rose-700 border-rose-200",
+  disqualified: "bg-zinc-100 text-zinc-700 border-zinc-200",
 };
 function statusBadge(s: string): string {
   return STATUS_BADGE[s] || "bg-slate-100 text-slate-600 border-slate-200";

@@ -24,6 +24,7 @@ const STATUS_TONE: Record<string, string> = {
   noShow: "bg-amber-400/15 text-amber-300 ring-amber-400/25",
   notInterested: "bg-rose-400/15 text-rose-300 ring-rose-400/25",
   dealLost: "bg-rose-400/15 text-rose-300 ring-rose-400/25",
+  disqualified: "bg-zinc-400/15 text-zinc-300 ring-zinc-400/25",
 };
 
 function label(status: string): string {

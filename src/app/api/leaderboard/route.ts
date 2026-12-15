@@ -62,7 +62,7 @@ async function meetingsBoard(squad: Squad, from: string, to: string, actor: stri
       s.happened += 1;
       if ((r.outreachStatus || "") === "coldCall") s.cold += 1;
     } else if (status === "noShow") s.noShow += 1;
-    else if (status === "notInterested" || status === "dealLost") s.lost += 1;
+    else if (status === "notInterested" || status === "dealLost" || status === "disqualified") s.lost += 1;
     else s.open += 1;
   }
 

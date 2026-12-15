@@ -144,6 +144,7 @@ const statusStyle: Record<string, { bg: string; text: string; label: string }> =
   pipeline: { bg: "bg-amber-50", text: "text-amber-700", label: MEETING_STATUS_LABELS.pipeline },
   notInterested: { bg: "bg-rose-50", text: "text-rose-700", label: MEETING_STATUS_LABELS.notInterested },
   noShow: { bg: "bg-slate-100", text: "text-slate-700", label: MEETING_STATUS_LABELS.noShow },
+  disqualified: { bg: "bg-zinc-100", text: "text-zinc-700", label: MEETING_STATUS_LABELS.disqualified },
   signupInitiated: { bg: "bg-indigo-50", text: "text-indigo-700", label: MEETING_STATUS_LABELS.signupInitiated },
   signupCompleted: { bg: "bg-violet-50", text: "text-violet-700", label: MEETING_STATUS_LABELS.signupCompleted },
   demoLinkShared: { bg: "bg-cyan-50", text: "text-cyan-700", label: MEETING_STATUS_LABELS.demoLinkShared },
@@ -1894,7 +1895,7 @@ function DashboardView({
   });
 
   const dropoffFiltered = meetings.filter((m) => {
-    if (m.meetingStatus !== "notInterested" && m.meetingStatus !== "noShow") return false;
+    if (m.meetingStatus !== "notInterested" && m.meetingStatus !== "noShow" && m.meetingStatus !== "disqualified") return false;
     if (monthFilter !== "all" && `${m.month} ${m.year}` !== monthFilter) return false;
     if (search) {
       const q = search.toLowerCase();
@@ -1911,7 +1912,7 @@ function DashboardView({
   });
 
   const allFiltered = meetings.filter((m) => {
-    if (m.meetingStatus === "notInterested" || m.meetingStatus === "noShow") return false;
+    if (m.meetingStatus === "notInterested" || m.meetingStatus === "noShow" || m.meetingStatus === "disqualified") return false;
     if (statusFilter === "thisMonth") {
       if (m.month !== currentMonth || m.year !== currentYear) return false;
     } else if (statusFilter !== "all" && m.meetingStatus !== statusFilter) {
@@ -2537,7 +2538,7 @@ function PortalRecentActivityCard({ meetings, onOpen }: { meetings: ClientDetail
               signupInitiated: "bg-indigo-500", signupCompleted: "bg-violet-500", demoLinkShared: "bg-cyan-500", firstTransactionDone: "bg-fuchsia-500",
               postMeetingFollowups: "bg-sky-500", opportunity: "bg-indigo-500", meetingNurture: "bg-violet-500",
               contractSent: "bg-fuchsia-500", dealWon: "bg-emerald-600", dealLost: "bg-rose-500",
-              accountsReached: "bg-sky-500", prospectsReached: "bg-indigo-500", interested: "bg-emerald-500",
+              accountsReached: "bg-sky-500", prospectsReached: "bg-indigo-500", interested: "bg-emerald-500", disqualified: "bg-zinc-500",
             };
             const dot = dotMap[m.meetingStatus] || "bg-slate-400";
             const label = MEETING_STATUS_LABELS[m.meetingStatus] || m.meetingStatus;

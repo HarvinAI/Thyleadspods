@@ -524,7 +524,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
   const filtered = useMemo(() => {
     const rows = records.filter((r) => {
-      const isDrop = r.meetingStatus === "notInterested" || r.meetingStatus === "noShow" || r.meetingStatus === "dealLost";
+      const isDrop = r.meetingStatus === "notInterested" || r.meetingStatus === "noShow" || r.meetingStatus === "dealLost" || r.meetingStatus === "disqualified";
       if (isDrop && statusFilter !== r.meetingStatus) return false;
       if (monthFilters.length > 0 && !monthFilters.includes(meetingMonthYear(r.meetingDate, r.month, r.year).month)) return false;
       if (statusFilter !== "all" && r.meetingStatus !== statusFilter) return false;
@@ -544,7 +544,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
 
   const dropoffFiltered = useMemo(() => {
     const rows = records.filter((r) => {
-      if (r.meetingStatus !== "notInterested" && r.meetingStatus !== "noShow") return false;
+      if (r.meetingStatus !== "notInterested" && r.meetingStatus !== "noShow" && r.meetingStatus !== "disqualified") return false;
       if (monthFilters.length > 0 && !monthFilters.includes(meetingMonthYear(r.meetingDate, r.month, r.year).month)) return false;
       if (search) {
         const q = search.toLowerCase();
@@ -581,6 +581,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
       accountsReached: scope.filter((r) => r.meetingStatus === "accountsReached").length,
       prospectsReached: scope.filter((r) => r.meetingStatus === "prospectsReached").length,
       interested: scope.filter((r) => r.meetingStatus === "interested").length,
+      disqualified: scope.filter((r) => r.meetingStatus === "disqualified").length,
       total: scope.length,
     };
   }, [records, monthFilters]);
@@ -1232,6 +1233,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     { status: "prospectsReached", label: "Prospects reached (calls)", short: "Prospects ·☎", value: monthCounts.prospectsReached },
                     { status: "interested", label: "Interested / Follow-up", short: "Interested", value: monthCounts.interested },
                     { status: "notInterested", label: "Not Interested", short: "Not Int.", value: monthCounts.notInterested },
+                    { status: "disqualified", label: MEETING_STATUS_LABELS.disqualified, short: "DQ", value: monthCounts.disqualified },
                     { status: "scheduled", label: "Meeting Scheduled", short: "Mtg Set", value: monthCounts.scheduled },
                     { status: "done", label: "Meeting Happened", short: "Mtg Done", value: monthCounts.done },
                   ]}
@@ -1258,6 +1260,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     { status: "dealLost", label: MEETING_STATUS_LABELS.dealLost, short: "Lost", value: monthCounts.dealLost },
                     { status: "notInterested", label: MEETING_STATUS_LABELS.notInterested, short: "Not Int.", value: monthCounts.notInterested },
                     { status: "noShow", label: MEETING_STATUS_LABELS.noShow, short: "No Show", value: monthCounts.noShow },
+                    { status: "disqualified", label: MEETING_STATUS_LABELS.disqualified, short: "DQ", value: monthCounts.disqualified },
                   ]}
                   activeStatus={statusFilter}
                   onSelect={(s) => setStatusFilter(s)}
@@ -1279,6 +1282,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                   dropoffs={[
                     { status: "notInterested", label: "Not Interested", value: monthCounts.notInterested, sub: "Account dropped" },
                     { status: "noShow", label: "No Show", value: monthCounts.noShow, sub: "Did not show" },
+                    { status: "disqualified", label: MEETING_STATUS_LABELS.disqualified, value: monthCounts.disqualified, sub: "Not a fit" },
                   ]}
                   activeStatus={statusFilter}
                   onSelect={(s) => setStatusFilter(s)}
@@ -1394,7 +1398,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 {!isClevertap && <input type="date" value={detailForm.meetingDate} onChange={(e) => setDetailForm({ ...detailForm, meetingDate: e.target.value })} className={inputClass} />}
                 {!isClevertap && <input type="time" value={detailForm.meetingTime} onChange={(e) => setDetailForm({ ...detailForm, meetingTime: e.target.value })} className={inputClass} />}
                 <select value={detailForm.meetingStatus} onChange={(e) => setDetailForm({ ...detailForm, meetingStatus: e.target.value as MeetingStatus })} className={inputClass}>
-                  {(isClevertap ? CLEVERTAP_PIPELINE_STATUSES : isLocate365 ? LOCATE365_PIPELINE_STATUSES : isThyLeads ? THYLEADS_PIPELINE_STATUSES : isWise ? WISE_PIPELINE_STATUSES : (["scheduled", "done", "pipeline", "notInterested", "noShow"] as MeetingStatus[])).map((s) => (
+                  {(isClevertap ? CLEVERTAP_PIPELINE_STATUSES : isLocate365 ? LOCATE365_PIPELINE_STATUSES : isThyLeads ? THYLEADS_PIPELINE_STATUSES : isWise ? WISE_PIPELINE_STATUSES : (["scheduled", "done", "pipeline", "notInterested", "noShow", "disqualified"] as MeetingStatus[])).map((s) => (
                     <option key={s} value={s}>{MEETING_STATUS_LABELS[s]}</option>
                   ))}
                 </select>
@@ -1564,7 +1568,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                             style={{ backgroundImage: "url(\"data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E\")" }}
                             title="Update meeting status"
                           >
-                            {(isClevertap ? CLEVERTAP_PIPELINE_STATUSES : isLocate365 ? LOCATE365_PIPELINE_STATUSES : isThyLeads ? THYLEADS_PIPELINE_STATUSES : isWise ? WISE_PIPELINE_STATUSES : (["scheduled", "done", "pipeline", "notInterested", "noShow"] as MeetingStatus[])).map((s) => (
+                            {(isClevertap ? CLEVERTAP_PIPELINE_STATUSES : isLocate365 ? LOCATE365_PIPELINE_STATUSES : isThyLeads ? THYLEADS_PIPELINE_STATUSES : isWise ? WISE_PIPELINE_STATUSES : (["scheduled", "done", "pipeline", "notInterested", "noShow", "disqualified"] as MeetingStatus[])).map((s) => (
                               <option key={s} value={s}>{MEETING_STATUS_LABELS[s]}</option>
                             ))}
                           </select>
@@ -2086,6 +2090,7 @@ const STATUS_BADGE_CLASS: Record<MeetingStatus, string> = {
   accountsReached: "bg-sky-50 text-sky-700",
   prospectsReached: "bg-indigo-50 text-indigo-700",
   interested: "bg-emerald-50 text-emerald-700",
+  disqualified: "bg-zinc-100 text-zinc-700",
 };
 
 const OUTREACH_BADGE_CLASS: Record<OutreachStatus, string> = {
