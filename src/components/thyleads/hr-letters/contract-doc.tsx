@@ -172,7 +172,8 @@ export function ContractPages({ c, a }: { c: Contract; a: Assets }) {
   const items = useMemo(() => buildItems(c), [c]);
   const values = useMemo(() => placeholderValues(c), [c]);
   const measureRef = useRef<HTMLDivElement>(null);
-  const [pages, setPages] = useState<number[][]>(() => [items.map((_, i) => i)]);
+  const [layout, setLayout] = useState<{ items: Item[]; pages: number[][] }>(() => ({ items, pages: [items.map((_, i) => i)] }));
+  const pages = layout.items === items ? layout.pages : [items.map((_, i) => i)];
   const mounted = typeof document !== "undefined";
 
   useLayoutEffect(() => {
@@ -181,14 +182,13 @@ export function ContractPages({ c, a }: { c: Contract; a: Assets }) {
     const run = () => {
       const kids = Array.from(el.children) as HTMLElement[];
       const heights = kids.map((k) => k.getBoundingClientRect().height);
-      setPages(paginate(items, heights));
+      setLayout({ items, pages: paginate(items, heights) });
     };
     run();
     const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
     fonts?.ready.then(run).catch(() => {});
   }, [items, values, a]);
 
-  const brand = (c.client.operatingAs || c.client.name).trim();
   return (
     <>
       {mounted && createPortal(
@@ -212,7 +212,7 @@ export function ContractPages({ c, a }: { c: Contract; a: Assets }) {
             {idxs.map((i) => <div key={i} className="flow-root"><ItemView it={items[i]} c={c} values={values} a={a} /></div>)}
           </div>
           <div className="absolute inset-x-[20mm] bottom-[9mm] flex items-center justify-between border-t border-[#d9d6e0] pt-[2mm] text-[7pt] text-[#6b6875]">
-            <span>{brand ? `${brand} × Thyleads` : "Thyleads"} · Initials: ________ / ________</span>
+            <span>Thyleads Pvt Ltd.</span>
             <span>Page {p + 1} of {pages.length}</span>
           </div>
         </div>
