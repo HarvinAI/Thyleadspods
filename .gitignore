@@ -55,3 +55,6 @@ exports/
 # local Solr test load checkpoint (scripts/solr-local-load.ts)
 .solr-local-load.json
 .solr-backfill-staff-pct.json
+
+# SignalHire test page usage log
+scripts/.signalhire-usage.json

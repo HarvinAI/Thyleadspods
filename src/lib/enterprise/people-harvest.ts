@@ -1,6 +1,6 @@
 import { Types } from "mongoose";
 import { harvestDbConfigured } from "@/lib/harvest-db";
-import { financePeople, peopleHarvestJobs } from "@/lib/models/people-harvest";
+import { financePersona, harvestCompanies, peopleHarvestJobs } from "@/lib/models/people-harvest";
 import { masterCompanies } from "@/lib/models/master-company";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { canonicalLinkedin } from "@/lib/enterprise/blitz-harvest";
@@ -136,7 +136,7 @@ export async function storePeople(rows: SearchResponse["results"], titles: strin
               name: txt(master?.name || job.company_name, 200), linkedinUrl: master?.url || canonicalLinkedin(job.company_linkedin_url || ""),
               linkedinId: master?.lid ?? (typeof job.company_linkedin_id === "number" ? job.company_linkedin_id : null), domain: master?.domain || normalizeDomain(job.company_domain || ""),
             },
-            masterCompanyId: master ? new Types.ObjectId(master.id) : null,
+            companyId: master ? new Types.ObjectId(master.id) : null,
             jobStart: txt(job.job_start_date, 20), jobLocation: txt(job.job_location, 200), hqCountry: country, lastSeenAt: now,
           },
           $addToSet: { ...(matched.length ? { matchedTitles: { $each: matched } } : {}), priorities: priority || "NONE" },
@@ -147,9 +147,30 @@ export async function storePeople(rows: SearchResponse["results"], titles: strin
     });
   }
   if (!ops.length) return { inserted: 0, companies };
-  const Person = await financePeople();
+  const Person = await financePersona();
   const res = await Person.bulkWrite(ops as Parameters<typeof Person.bulkWrite>[0], { ordered: false });
   return { inserted: res.upsertedCount || 0, companies };
+}
+
+export const priorityKey = (p: string) => p || "NONE";
+async function recordCompanies(batch: BatchCompany[], priority: string): Promise<number> {
+  const P = priorityKey(priority);
+  const ids = batch.map((c) => new Types.ObjectId(c.id));
+  const found = await (await financePersona()).aggregate<{ _id: Types.ObjectId; people: number; titles: string[] }>([
+    { $match: { companyId: { $in: ids }, priorities: P } },
+    { $group: { _id: "$companyId", people: { $sum: 1 }, titles: { $addToSet: "$title" } } },
+  ]);
+  const by = new Map(found.map((f) => [String(f._id), f]));
+  const now = new Date();
+  await (await harvestCompanies()).bulkWrite(batch.map((c) => {
+    const f = by.get(c.id);
+    return { updateOne: {
+      filter: { companyId: new Types.ObjectId(c.id), priority: P },
+      update: { $set: { name: c.name, domain: c.domain, linkedinUrl: c.url, employees: c.emp, found: !!f, people: f?.people || 0, titles: (f?.titles || []).filter(Boolean).slice(0, 10), searchedAt: now } },
+      upsert: true,
+    } };
+  }), { ordered: false });
+  return by.size;
 }
 
 type JobDoc = {
@@ -230,11 +251,12 @@ export async function peopleStep(job: JobDoc): Promise<number> {
   if (next && rows.length > 0) set.cursor = next;
   else if (group + 1 < groups.length) Object.assign(set, { group: group + 1, cursor: null });
   else {
+    const withPeople = await recordCompanies(batch, phases[ph].priority);
     const last = batch[batch.length - 1];
     Object.assign(set, {
       after: { emp: last.emp, id: last.id }, batch: [], group: 0, cursor: null, batchHits: [],
-      companiesDone: job.companiesDone + batch.length, companiesWithPeople: job.companiesWithPeople + seen.size,
-      ...(job.phases?.length ? { [`phases.${ph}.companiesDone`]: job.companiesDone + batch.length, [`phases.${ph}.companiesWithPeople`]: job.companiesWithPeople + seen.size } : {}),
+      companiesDone: job.companiesDone + batch.length, companiesWithPeople: job.companiesWithPeople + withPeople,
+      ...(job.phases?.length ? { [`phases.${ph}.companiesDone`]: job.companiesDone + batch.length, [`phases.${ph}.companiesWithPeople`]: job.companiesWithPeople + withPeople } : {}),
     });
   }
   await coll.updateOne({ key: job.key }, { $set: set });

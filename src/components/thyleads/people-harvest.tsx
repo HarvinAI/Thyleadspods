@@ -55,6 +55,91 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
   );
 }
 
+type CompanyRow = { _id: string; companyId: string; name: string; domain: string; linkedinUrl: string; employees: number | null; found: boolean; people: number; titles: string[]; searchedAt: string };
+type CompanyPage = { priority: string; rows: CompanyRow[]; total: number; page: number; pageSize: number; found: number; none: number };
+
+function CompanyResults({ actor, priorities, companiesTotal, refreshKey }: { actor: string; priorities: string[]; companiesTotal: number | null; refreshKey: number }) {
+  const [priority, setPriority] = useState(priorities[0] ?? "");
+  const [status, setStatus] = useState<"found" | "none" | "all">("found");
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [res, setRes] = useState<CompanyPage | null>(null);
+  const [err, setErr] = useState("");
+  const pick = priorities.includes(priority) ? priority : priorities[0] ?? "";
+  const params = useCallback((extra: Record<string, string> = {}) => new URLSearchParams({ actor, view: "companies", priority: pick, status, q: q.trim(), ...extra }).toString(), [actor, pick, status, q]);
+  useEffect(() => {
+    let live = true;
+    const t = setTimeout(async () => {
+      try {
+        const r = await fetch(`${API}?${params({ page: String(page) })}`, { cache: "no-store" });
+        const j = await r.json();
+        if (!live) return;
+        if (!r.ok) setErr(j.error || "Couldn't load companies."); else { setRes(j); setErr(""); }
+      } catch { if (live) setErr("Network error"); }
+    }, 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [params, page, refreshKey]);
+  const searched = res ? res.found + res.none : 0;
+  const pages = res ? Math.max(1, Math.ceil(res.total / res.pageSize)) : 1;
+  const tab = (key: "found" | "none" | "all", label: string, count?: number) => (
+    <button type="button" onClick={() => { setStatus(key); setPage(1); }}
+      className={`h-8 px-3 rounded-lg border text-[12.5px] font-semibold ${status === key ? "border-[#8B2E3A]/40 bg-[#FAEFF1] text-[#70232E]" : "border-slate-200 text-slate-600 bg-white hover:bg-slate-50"}`}>
+      {label}{typeof count === "number" ? <span className="ml-1 font-normal tabular-nums">{n(count)}</span> : null}
+    </button>
+  );
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
+      <div>
+        <h2 className="text-[15px] font-bold text-slate-900">3. Companies: found or not</h2>
+        <p className="text-[12.5px] text-slate-500 mt-0.5">Every company searched so far, per priority, with how many people with those titles were found there. Saved in <code className="text-[12px]">finance_persona_companies</code>; a company appears once its batch is finished.</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {priorities.length > 1 && (
+          <select value={pick} onChange={(e) => { setPriority(e.target.value); setPage(1); }} className={`${input} h-8 w-[140px]`}>
+            {priorities.map((p) => <option key={p || "none"} value={p}>{pLabel(p)}</option>)}
+          </select>
+        )}
+        {tab("found", "Found", res?.found)}
+        {tab("none", "No one found", res?.none)}
+        {tab("all", "All searched", searched)}
+        {typeof companiesTotal === "number" && <span className="text-[12px] text-slate-500 px-1">Not searched yet: {n(Math.max(0, companiesTotal - searched))}</span>}
+        <div className="flex-1" />
+        <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Company or domain" className={`${input} h-8 max-w-[200px]`} />
+        <a href={`${API}?${params({ format: "csv" })}`} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-[12.5px] font-semibold text-slate-700">Download CSV</a>
+      </div>
+      {err && <p className="text-[12.5px] text-rose-700">{err}</p>}
+      <div className="rounded-lg border border-slate-100 overflow-x-auto">
+        <table className="w-full text-[12.5px]">
+          <thead><tr className="text-left text-[11.5px] text-slate-500 border-b border-slate-100">
+            <th className="px-3 py-2 font-semibold">Company</th><th className="px-3 py-2 font-semibold">Domain</th><th className="px-3 py-2 font-semibold text-right">Employees</th>
+            <th className="px-3 py-2 font-semibold">Result</th><th className="px-3 py-2 font-semibold">Titles found</th><th className="px-3 py-2 font-semibold">Company ID</th>
+          </tr></thead>
+          <tbody>
+            {(res?.rows || []).map((c) => (
+              <tr key={c._id} className="border-b border-slate-50 align-top">
+                <td className="px-3 py-1.5 text-slate-800">{c.linkedinUrl ? <a href={c.linkedinUrl} target="_blank" rel="noreferrer" className="hover:underline">{c.name || "?"}</a> : c.name || "?"}</td>
+                <td className="px-3 py-1.5 text-slate-600">{c.domain}</td>
+                <td className="px-3 py-1.5 text-right tabular-nums text-slate-600">{n(c.employees)}</td>
+                <td className="px-3 py-1.5">{c.found ? <span className="text-emerald-700 font-semibold">{n(c.people)} {c.people === 1 ? "person" : "people"}</span> : <span className="text-slate-400">No one</span>}</td>
+                <td className="px-3 py-1.5 text-slate-600">{c.titles.join(" · ")}</td>
+                <td className="px-3 py-1.5 font-mono text-[11px] text-slate-400">{c.companyId}</td>
+              </tr>
+            ))}
+            {res && res.rows.length === 0 && <tr><td colSpan={6} className="px-3 py-4 text-center text-slate-400">{searched ? "No companies match." : "No companies searched yet for this priority."}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {res && res.total > res.pageSize && (
+        <div className="flex items-center gap-2 text-[12.5px] text-slate-600">
+          <Btn onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>Previous</Btn>
+          <span>Page {page} of {n(pages)} · {n(res.total)} companies</span>
+          <Btn onClick={() => setPage((p) => Math.min(pages, p + 1))} disabled={page >= pages}>Next</Btn>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function PeopleHarvest() {
   const { user } = useAuth();
   const actor = user?.email || "";
@@ -64,6 +149,8 @@ export default function PeopleHarvest() {
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [replace, setReplace] = useState(false);
   const [filter, setFilter] = useState("");
+  const [pasted, setPasted] = useState("");
+  const [pastePriority, setPastePriority] = useState("");
   const [target, setTarget] = useState("100000");
   const [dailyCap, setDailyCap] = useState("10000");
   const [minEmployees, setMinEmployees] = useState("1");
@@ -113,6 +200,15 @@ export default function PeopleHarvest() {
     await post("upload", { titles, replace }, (j) => `${n(j.added as number)} new title${j.added === 1 ? "" : "s"} saved${(j.updated as number) > 0 ? `, ${n(j.updated as number)} already there (details updated)` : ""}. The list now has ${n(j.total as number)}.`);
   };
 
+  const pastedTitles = Array.from(new Set(pasted.split(/\r?\n/).map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean)));
+  const addPasted = async () => {
+    const priority = pastePriority.trim().toUpperCase();
+    const titles = pastedTitles.map((title) => ({ title, meta: priority ? { collection_priority: priority } : {} }));
+    let ok = false;
+    await post("upload", { titles, replace }, (j) => { ok = true; return `${n(j.added as number)} new title${j.added === 1 ? "" : "s"} saved${(j.updated as number) > 0 ? `, ${n(j.updated as number)} already there (updated)` : ""}. The list now has ${n(j.total as number)}.`; });
+    if (ok) setPasted("");
+  };
+
   if (loadError && !data) return <div className="p-8"><p className="text-[13.5px] text-rose-700">{loadError}</p></div>;
   if (!data) return <PageLoader />;
   const job = data.job;
@@ -155,6 +251,21 @@ export default function PeopleHarvest() {
           <Btn tone="primary" busy={busy === "upload"} onClick={() => file.current?.click()}><Upload size={13} /> Upload CSV</Btn>
         </div>
 
+        <div className="mt-4 rounded-lg border border-slate-200 p-3">
+          <label className="block text-[12px] font-medium text-slate-600 mb-1">Or type / paste titles, one per line</label>
+          <textarea value={pasted} onChange={(e) => setPasted(e.target.value)} rows={5} placeholder={"CFO\nHead of Finance\nAccounts Payable Manager"}
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-[13px] text-slate-800 font-mono focus:outline-none focus:border-slate-500" />
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <label className="text-[12px] font-medium text-slate-600" htmlFor="paste-priority">Priority</label>
+              <input id="paste-priority" value={pastePriority} onChange={(e) => setPastePriority(e.target.value)} placeholder="e.g. P1 (optional)" className={`${input} h-8 w-[140px]`} />
+            </div>
+            <span className="text-[12px] text-slate-500">{pastedTitles.length ? `${n(pastedTitles.length)} title${pastedTitles.length === 1 ? "" : "s"}` : ""}{replace && pastedTitles.length ? " · replaces the current list" : ""}</span>
+            <div className="flex-1" />
+            <Btn tone="primary" busy={busy === "upload"} disabled={!pastedTitles.length} onClick={() => void addPasted()}>Add titles</Btn>
+          </div>
+        </div>
+
         <div className="mt-4 flex items-center gap-3">
           <p className="text-[13px] text-slate-700"><b className="tabular-nums">{n(data.titles.length)}</b> title{data.titles.length === 1 ? "" : "s"} saved{data.priorities.length > 0 && <> · {data.priorities.map((p) => `${pLabel(p.priority)}: ${n(p.count)}`).join(" · ")}</>}</p>
           <div className="flex-1" />
@@ -185,13 +296,13 @@ export default function PeopleHarvest() {
             <p className="text-[12.5px] text-slate-500 mt-0.5">
               Runs priority by priority: every company in <code className="text-[12px]">master_companies</code> headquartered in India is searched for the P1 titles first, then again for P2, and so on
               (titles without a priority go last). Companies go biggest first, {data.companiesPerQuery} per Blitz search, up to 50 titles per search. Each person found uses <b>1 Blitz record</b>; a batch where nobody matches uses none.
-              Companies without an employee count on LinkedIn are skipped. People are saved in <code className="text-[12px]">finance_people</code>, linked to their company.
+              Companies without an employee count on LinkedIn are skipped. People are saved in <code className="text-[12px]">finance_persona</code>, each with its company ID (the master_companies <code className="text-[12px]">_id</code>).
             </p>
           </div>
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Stat label="People in finance_people" value={n(data.people)} />
+          <Stat label="People in finance_persona" value={n(data.people)} />
           <Stat label={job?.phases?.length ? `Companies searched (${pLabel(job.phases[job.phase]?.priority || "")})` : "Companies searched"} value={n(job?.companiesDone)} sub={job ? `of ${n(job.companiesTotal)}${job.companiesTotal ? ` (${Math.floor((job.companiesDone / job.companiesTotal) * 100)}%)` : ""} · ${n(job.companiesWithPeople)} with people` : undefined} />
           <Stat label="Records used" value={n(job?.fetched)} sub={job ? `of ${n(job.target)} target · ${n(job.usedToday)} today` : undefined} />
           <Stat label="New people saved" value={n(job?.inserted)} sub={job?.lastPageAt ? `last page ${ago(job.lastPageAt)}` : undefined} />
@@ -270,6 +381,10 @@ export default function PeopleHarvest() {
           </Btn>
         </div>
       </section>
+
+      {job && job.phases?.length > 0 && (
+        <CompanyResults actor={actor} priorities={job.phases.map((p) => p.priority)} companiesTotal={job.companiesTotal} refreshKey={job.companiesDone + job.phase * 1_000_000} />
+      )}
     </div>
   );
 }

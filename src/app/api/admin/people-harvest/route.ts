@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { actorRole } from "@/lib/execution/access";
 import { harvestDbConfigured } from "@/lib/harvest-db";
-import { financePeople, financeTitles, peopleHarvestJobs } from "@/lib/models/people-harvest";
-import { COMPANIES_PER_QUERY, PEOPLE_JOB_KEY, comparePriority, phasesFor, priorityOf, titleGroups, type Phase } from "@/lib/enterprise/people-harvest";
+import { financePersona, financeTitles, harvestCompanies, peopleHarvestJobs } from "@/lib/models/people-harvest";
+import { COMPANIES_PER_QUERY, PEOPLE_JOB_KEY, comparePriority, phasesFor, priorityKey, priorityOf, titleGroups, type Phase } from "@/lib/enterprise/people-harvest";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +30,40 @@ async function titlesNow(): Promise<Array<{ title: string; priority: string }>> 
   return rows.map((r, i) => ({ r, i })).sort((a, b) => comparePriority(a.r.priority, b.r.priority) || a.i - b.i).map((x) => x.r);
 }
 
+const COMPANY_PAGE = 50;
+const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+async function companiesView(sp: URLSearchParams) {
+  const C = await harvestCompanies();
+  const priority = priorityKey(String(sp.get("priority") || "").trim().toUpperCase());
+  const base: Record<string, unknown> = { priority };
+  const status = sp.get("status") || "all";
+  const q: Record<string, unknown> = { ...base, ...(status === "found" ? { found: true } : status === "none" ? { found: false } : {}) };
+  const text = String(sp.get("q") || "").trim();
+  if (text) {
+    const re = { $regex: text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
+    q.$or = [{ name: re }, { domain: re }];
+  }
+  const fields = "companyId name domain linkedinUrl employees found people titles searchedAt";
+  if (sp.get("format") === "csv") {
+    const rows = await C.find(q).sort({ employees: -1, _id: 1 }).select(fields).lean<Array<Record<string, unknown>>>();
+    const lines = [["company_id", "name", "domain", "linkedin_url", "employees", "found", "people", "titles_found", "priority", "searched_at"].join(",")];
+    for (const r of rows) lines.push([r.companyId, r.name, r.domain, r.linkedinUrl, r.employees, r.found ? "yes" : "no", r.people, ((r.titles as string[]) || []).join("; "), priority, r.searchedAt ? new Date(r.searchedAt as Date).toISOString() : ""].map(csvCell).join(","));
+    return new NextResponse(lines.join("\n"), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="companies-${priority}-${status}.csv"` } });
+  }
+  const page = Math.max(1, Number(sp.get("page")) || 1);
+  const [rows, total, found, none] = await Promise.all([
+    C.find(q).sort({ employees: -1, _id: 1 }).skip((page - 1) * COMPANY_PAGE).limit(COMPANY_PAGE).select(fields).lean(),
+    C.countDocuments(q),
+    C.countDocuments({ ...base, found: true }),
+    C.countDocuments({ ...base, found: false }),
+  ]);
+  return NextResponse.json({ priority, rows, total, page, pageSize: COMPANY_PAGE, found, none });
+}
+
 export async function GET(req: NextRequest) {
   if ((await actorRole(req.nextUrl.searchParams.get("actor") || "")) !== "superadmin") return bad("Forbidden", 403);
   if (!harvestDbConfigured()) return bad(NO_DB, 503);
+  if (req.nextUrl.searchParams.get("view") === "companies") return companiesView(req.nextUrl.searchParams);
   const titles = await titlesNow();
   const Job = await peopleHarvestJobs();
   const raw = await Job.findOne({ key: PEOPLE_JOB_KEY }).select("-_id -__v -leaseUntil").lean<Record<string, unknown> & { batch?: Array<{ name?: string; emp?: number }>; batchHits?: string[]; titles?: string[]; phases?: Phase[]; day?: string; usedToday?: number }>();
@@ -46,7 +77,7 @@ export async function GET(req: NextRequest) {
     const now = batch?.length ? `${batch[0].name || "?"} (${(batch[0].emp ?? 0).toLocaleString("en-IN")} employees) and ${batch.length - 1} more` : "";
     return { ...rest, phases: phaseList, titleCount: (jobTitles || []).length, titlesChanged: changed, usedToday: rest.day === today ? rest.usedToday || 0 : 0, current: now };
   })() : null;
-  const people = await (await financePeople()).estimatedDocumentCount();
+  const people = await (await financePersona()).estimatedDocumentCount();
   return NextResponse.json({
     keyConfigured: !!(process.env.BLITZ_API_KEY || "").trim(),
     workerEnabled: (process.env.PEOPLE_HARVEST || "on").toLowerCase() !== "off",
@@ -109,6 +140,7 @@ export async function POST(req: NextRequest) {
     const dailyCap = clamp(body.dailyCap, 50, 5_000_000, 10_000);
     const minEmployees = clamp(body.minEmployees, 1, 100_000, 1);
     const now = new Date();
+    await (await harvestCompanies()).deleteMany({});
     await Job.updateOne({ key: PEOPLE_JOB_KEY }, {
       $set: {
         key: PEOPLE_JOB_KEY, country, minEmployees, titles, phases, phase: 0, status: "running", target, dailyCap,
