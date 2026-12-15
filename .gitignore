@@ -56,5 +56,3 @@ exports/
 .solr-local-load.json
 .solr-backfill-staff-pct.json
 
-# SignalHire test page usage log
-scripts/.signalhire-usage.json
