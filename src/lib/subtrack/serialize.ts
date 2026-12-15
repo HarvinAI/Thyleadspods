@@ -11,7 +11,7 @@ export const subscriptionJSON = (d: SubscriptionDoc): SubscriptionJSON => ({
 export const clientJSON = (d: ClientDoc): ClientJSON => ({
   id: String(d._id), name: d.name, model: d.model, geography: d.geography || "", billingStyle: d.billingStyle, paymentTerms: d.paymentTerms,
   contractStart: d.contractStart ?? null, contractEnd: d.contractEnd ?? null, autoRenew: !!d.autoRenew, infraCost: Number(d.infraCost) || 0,
-  billingAmount: Number(d.billingAmount) || 0, currency: d.currency, additionalBilling: d.additionalBilling ?? null, meetingTarget: Number(d.meetingTarget) || 0,
+  billingAmount: Number(d.billingAmount) || 0, currency: d.currency, additionalBilling: d.additionalBilling ?? null, meetingTarget: Number(d.meetingTarget) || 0, targetVolume: Number(d.targetVolume) || 0,
   contacts: Array.isArray(d.contacts) ? d.contacts : [], notes: d.notes ?? null, createdAt: iso(d.createdAt), updatedAt: iso(d.updatedAt),
 });
 

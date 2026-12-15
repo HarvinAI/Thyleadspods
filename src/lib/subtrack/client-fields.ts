@@ -22,6 +22,7 @@ export function clientFields(b: Record<string, unknown>, full: boolean): Record<
   if (has("currency")) out.currency = b.currency === "INR" ? "INR" : "USD";
   if (has("additionalBilling")) out.additionalBilling = String(b.additionalBilling || "").trim() || null;
   if (has("meetingTarget")) out.meetingTarget = Number(b.meetingTarget) || 0;
+  if (has("targetVolume")) out.targetVolume = Math.max(0, Math.round(Number(b.targetVolume) || 0));
   if (has("contacts")) out.contacts = contacts(b.contacts);
   if (has("notes")) out.notes = String(b.notes || "").trim() || null;
   return out;

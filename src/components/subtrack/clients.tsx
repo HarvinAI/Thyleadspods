@@ -10,9 +10,9 @@ const TERMS: Record<string, string> = { due_on_receipt: "Due on receipt", net_15
 const STYLE: Record<string, string> = { monthly: "Monthly", quarterly: "Quarterly", pilot: "Pilot" };
 type Form = {
   name: string; model: string; geography: string; billingStyle: string; paymentTerms: string; contractStart: string; contractEnd: string; autoRenew: boolean;
-  infraCost: string; billingAmount: string; currency: string; additionalBilling: string; meetingTarget: string; contacts: Contact[]; notes: string;
+  infraCost: string; billingAmount: string; currency: string; additionalBilling: string; meetingTarget: string; targetVolume: string; contacts: Contact[]; notes: string;
 };
-const EMPTY: Form = { name: "", model: "retainer", geography: "", billingStyle: "monthly", paymentTerms: "net_30", contractStart: "", contractEnd: "", autoRenew: false, infraCost: "", billingAmount: "", currency: "USD", additionalBilling: "", meetingTarget: "", contacts: [{ name: "", email: "" }], notes: "" };
+const EMPTY: Form = { name: "", model: "retainer", geography: "", billingStyle: "monthly", paymentTerms: "net_30", contractStart: "", contractEnd: "", autoRenew: false, infraCost: "", billingAmount: "", currency: "USD", additionalBilling: "", meetingTarget: "", targetVolume: "", contacts: [{ name: "", email: "" }], notes: "" };
 
 export default function Clients() {
   const api = useSubtrackApi();
@@ -56,13 +56,13 @@ export default function Clients() {
     setForm(c === "new" ? EMPTY : {
       name: c.name, model: c.model, geography: c.geography, billingStyle: c.billingStyle, paymentTerms: c.paymentTerms, contractStart: c.contractStart || "", contractEnd: c.contractEnd || "",
       autoRenew: c.autoRenew, infraCost: c.infraCost ? String(c.infraCost) : "", billingAmount: c.billingAmount ? String(c.billingAmount) : "", currency: c.currency,
-      additionalBilling: c.additionalBilling || "", meetingTarget: c.meetingTarget ? String(c.meetingTarget) : "", contacts: c.contacts.length ? c.contacts : [{ name: "", email: "" }], notes: c.notes || "",
+      additionalBilling: c.additionalBilling || "", meetingTarget: c.meetingTarget ? String(c.meetingTarget) : "", targetVolume: c.targetVolume ? String(c.targetVolume) : "", contacts: c.contacts.length ? c.contacts : [{ name: "", email: "" }], notes: c.notes || "",
     });
   }
 
   async function save() {
     if (!form.name.trim()) return say("Add the client's name.", false);
-    const body = { ...form, infraCost: Number(form.infraCost) || 0, billingAmount: Number(form.billingAmount) || 0, meetingTarget: Number(form.meetingTarget) || 0, contacts: form.contacts.filter((c) => c.name.trim() || c.email.trim()) };
+    const body = { ...form, infraCost: Number(form.infraCost) || 0, billingAmount: Number(form.billingAmount) || 0, meetingTarget: Number(form.meetingTarget) || 0, targetVolume: Number(form.targetVolume) || 0, contacts: form.contacts.filter((c) => c.name.trim() || c.email.trim()) };
     setBusy("save");
     try {
       if (editing === "new") { const c = await api.send<ClientJSON>("/clients", "POST", body); setList((p) => [...p, c].sort((a, b) => a.name.localeCompare(b.name))); say(`${c.name} added`); }
@@ -117,7 +117,8 @@ export default function Clients() {
                   <div className="flex shrink-0 gap-0.5"><IconBtn title="Edit" onClick={() => openForm(c)}><Pencil size={15} /></IconBtn><IconBtn title="Delete" danger onClick={() => setConfirmDelete(c)}><Trash2 size={15} /></IconBtn></div>
                 </div>
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 px-5 py-4 text-sm">
-                  <div><dt className="text-[11px] text-slate-500">Billing</dt><dd className="mt-0.5 font-medium text-slate-900">{money(c.billingAmount, c.currency)} · {STYLE[c.billingStyle] || c.billingStyle}</dd></div>
+                  <div><dt className="text-[11px] text-slate-500">Billing</dt><dd className="mt-0.5 font-medium text-slate-900">{money(c.billingAmount, c.currency)}{c.model === "paper_appointment" ? "" : ` · ${STYLE[c.billingStyle] || c.billingStyle}`}</dd></div>
+                  {c.model === "paper_appointment" && <div><dt className="text-[11px] text-slate-500">Target volume</dt><dd className="mt-0.5 font-medium text-slate-900">{c.targetVolume ? `${c.targetVolume} appointments` : "—"}</dd></div>}
                   <div><dt className="text-[11px] text-slate-500">Payment terms</dt><dd className="mt-0.5 font-medium text-slate-900">{TERMS[c.paymentTerms] || c.paymentTerms}</dd></div>
                   <div><dt className="text-[11px] text-slate-500">Meeting target</dt><dd className="mt-0.5 font-medium text-slate-900">{c.meetingTarget ? `${c.meetingTarget} / month` : "—"}</dd></div>
                   <div><dt className="text-[11px] text-slate-500">Infra cost</dt><dd className="mt-0.5 font-medium text-slate-900">{money(c.infraCost, c.currency)}</dd></div>
@@ -148,7 +149,9 @@ export default function Clients() {
             <div className="grid grid-cols-2 gap-3">
               <Field label="Model"><select value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} className={inputCls}><option value="retainer">Retainer</option><option value="paper_appointment">Pay per appointment</option></select></Field>
               <Field label="Geography"><input value={form.geography} onChange={(e) => setForm({ ...form, geography: e.target.value })} placeholder="e.g. US, EU, India" className={inputCls} /></Field>
-              <Field label="Billing style"><select value={form.billingStyle} onChange={(e) => setForm({ ...form, billingStyle: e.target.value })} className={inputCls}><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="pilot">Pilot</option></select></Field>
+              {form.model === "paper_appointment"
+                ? <Field label="Target volume (appointments)"><input type="number" min={0} value={form.targetVolume} onChange={(e) => setForm({ ...form, targetVolume: e.target.value })} placeholder="e.g. 30" className={inputCls} /></Field>
+                : <Field label="Billing style"><select value={form.billingStyle} onChange={(e) => setForm({ ...form, billingStyle: e.target.value })} className={inputCls}><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="pilot">Pilot</option></select></Field>}
               <Field label="Payment terms"><select value={form.paymentTerms} onChange={(e) => setForm({ ...form, paymentTerms: e.target.value })} className={inputCls}><option value="due_on_receipt">Due on receipt</option><option value="net_15">Net 15</option><option value="net_30">Net 30</option></select></Field>
               <Field label="Billing amount"><input type="number" min={0} value={form.billingAmount} onChange={(e) => setForm({ ...form, billingAmount: e.target.value })} placeholder="0" className={inputCls} /></Field>
               <Field label="Currency"><select value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value })} className={inputCls}><option value="USD">USD ($)</option><option value="INR">INR (₹)</option></select></Field>
