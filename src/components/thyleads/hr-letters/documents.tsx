@@ -16,7 +16,7 @@ function d(iso: string, label: string, fmt = longDate): ReactNode {
   return iso ? fmt(iso) : <span className="hr-blank">[{label}]</span>;
 }
 
-function Mark({ className = "" }: { className?: string }) {
+export function Mark({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 78 78" className={className} aria-hidden="true">
       <path d="M33.54 78V20.0792H12.48V10.8119H67.86V27.0297H78V0H0V30.8911H21.84V78H33.54Z" fill="currentColor" />

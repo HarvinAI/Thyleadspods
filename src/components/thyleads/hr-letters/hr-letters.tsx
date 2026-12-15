@@ -8,6 +8,7 @@ import { inr, firstName } from "@/lib/hr-letters/format";
 import { CATEGORY_NOTE, DOC_KINDS, blankFields, salaryCategory, splitCtc, type DocKind, type Fields } from "./model";
 import { DocumentPages, isLandscape, type Assets } from "./documents";
 import { onboardingEmail, onboardingSubject } from "./email";
+import ContractWorkspace from "./contract-workspace";
 
 const STORE_KEY = "hr-letters:v1";
 const INPUT = "w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 focus:border-[#8B2E3A]";
@@ -83,6 +84,7 @@ const FORMS: Record<DocKind, Def[]> = {
     { key: "expRemark", label: "We found them to be…", type: "text", placeholder: "sincere, hardworking and dependable" },
     ...SIGNER,
   ],
+  contract: [],
   internship: [
     { key: "honorific", label: "Title", type: "select", options: [["Ms.", "Ms."], ["Mr.", "Mr."], ["Mx.", "Mx."], ["", "None"]] },
     { key: "pronoun", label: "Pronoun in the text", type: "select", options: [["she", "She / her"], ["he", "He / him"], ["they", "They / them"]] },
@@ -237,11 +239,11 @@ export default function HrLetters() {
       <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
         <div>
           <p className="text-sm font-medium text-[#8B2E3A] tracking-wide uppercase mb-1">HR Letters</p>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Offer, promotion, revision and exit letters</h1>
-          <p className="text-sm text-slate-500 mt-1">Fill in the blanks on the left. The letter updates as you type, and you can download it as a PDF.</p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{kind === "contract" ? "Client service agreements" : "Offer, promotion, revision and exit letters"}</h1>
+          <p className="text-sm text-slate-500 mt-1">{kind === "contract" ? "Start from a template or upload a contract, edit any clause, then download it as a PDF or Word file." : "Fill in the blanks on the left. The letter updates as you type, and you can download it as a PDF."}</p>
         </div>
         <div className="flex items-center gap-2">
-          {kind === "email" ? (
+          {kind === "contract" ? null : kind === "email" ? (
             <>
               <button onClick={() => copyEmail("subject")} className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg transition-colors">
                 {copied === "subject" ? <Check size={15} /> : <Copy size={15} />}
@@ -274,6 +276,7 @@ export default function HrLetters() {
         ))}
       </div>
 
+      {kind === "contract" ? <ContractWorkspace assets={assets} /> : (
       <div className="grid gap-6 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
         <div className="bg-white border border-slate-200 rounded-2xl p-5 h-fit lg:sticky lg:top-6 lg:max-h-[calc(100vh-48px)] lg:overflow-y-auto">
           <div className="flex items-center justify-between mb-4">
@@ -415,7 +418,9 @@ export default function HrLetters() {
         </div>
       </div>
 
-      {mounted && kind !== "email" && createPortal(
+      )}
+
+      {mounted && kind !== "email" && kind !== "contract" && createPortal(
         <div className="hr-print-root"><DocumentPages kind={kind} f={f} a={a} /></div>,
         document.body,
       )}

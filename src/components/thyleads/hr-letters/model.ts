@@ -1,6 +1,6 @@
 import { todayIso } from "@/lib/hr-letters/format";
 
-export type DocKind = "offer" | "email" | "promotion" | "revision" | "relieving" | "experience" | "internship";
+export type DocKind = "offer" | "email" | "promotion" | "revision" | "relieving" | "experience" | "internship" | "contract";
 
 export const DOC_KINDS: Array<{ key: DocKind; label: string; file: string }> = [
   { key: "offer", label: "Offer letter", file: "Offer Letter" },
@@ -10,6 +10,7 @@ export const DOC_KINDS: Array<{ key: DocKind; label: string; file: string }> = [
   { key: "relieving", label: "Relieving letter", file: "Relieving Letter" },
   { key: "experience", label: "Experience certificate", file: "Experience Certificate" },
   { key: "internship", label: "Internship certificate", file: "Internship Certificate" },
+  { key: "contract", label: "Client contract", file: "Service Agreement" },
 ];
 
 export type PayRow = { label: string; annual: number };
