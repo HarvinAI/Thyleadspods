@@ -1069,33 +1069,40 @@ function gatePlaces(run: Run, accts: AcctDoc[], facts: Map<string, DomainFacts>)
   if (run.journey !== "generate") return [];
   const exc = excludedLocations(run.icp), x = geographyOf(exc);
   const out = x.countries.length || x.places.length ? gateExcludedPlaces(accts, facts, exc, x.countries, x.places) : [];
-  return [...out, ...gateIncludedPlaces(accts, facts, includedLocations(run.icp))];
+  return [...out, ...gateIncludedPlaces(run, accts, facts, includedLocations(run.icp))];
 }
 
-function gateIncludedPlaces(accts: AcctDoc[], facts: Map<string, DomainFacts>, names: string[]): string[] {
+function hqInside(a: AcctDoc, f: DomainFacts | undefined, countries: string[], places: ReturnType<typeof geographyOf>["places"]): boolean {
+  const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  if (f?.hq) return countries.includes(f.hq) || cityMatches(places, f.hq, f.city);
+  const text = ` ${norm(String(a.input.location || a.enriched.location || ""))} `;
+  const cc = countryCode(String(a.input.country || a.enriched.country || "").trim());
+  return (!!cc && countries.includes(cc)) || places.some((p) => p.cities.some((c) => norm(c) && text.includes(` ${norm(c)} `)));
+}
+
+function workforceIn(run: Run, a: AcctDoc, f: DomainFacts | undefined): boolean {
+  const codes = countryCodesOf(withoutAny(run.icp?.staffLocations));
+  if (!codes.length) return false;
+  const own = countryCode(String(a.input.country || a.enriched.country || a.input.location || a.enriched.location || "").split(",").pop()?.trim() || "");
+  const known: DomainFacts | { staff: string[]; hq: string } | undefined = f || (own ? { staff: [], hq: own } : undefined);
+  return staffMatches(codes, known, staffMinPct(run.icp?.staffMinPct), false);
+}
+
+function gateIncludedPlaces(run: Run, accts: AcctDoc[], facts: Map<string, DomainFacts>, names: string[]): string[] {
   const { countries, places } = geographyOf(names);
   if (places.length === 0) return [];
-  const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const out: string[] = [];
   for (const a of accts) {
     if (a.excluded) continue;
     const f = facts.get(a.domain);
-    if (f?.hq) {
-      if (countries.includes(f.hq) || cityMatches(places, f.hq, f.city)) continue;
-    } else {
-      const text = ` ${norm(String(a.input.location || a.enriched.location || ""))} `;
-      const cc = countryCode(String(a.input.country || a.enriched.country || "").trim());
-      if (cc && countries.includes(cc)) continue;
-      if (places.some((p) => p.cities.some((c) => norm(c) && text.includes(` ${norm(c)} `)))) continue;
-    }
-    a.excluded = `Company is not located in ${names.join(" or ")}`;
+    if (hqInside(a, f, countries, places) || workforceIn(run, a, f)) continue;
+    a.excluded = countryCodesOf(withoutAny(run.icp?.staffLocations)).length ? `Not located in ${names.join(" or ")}, and the workforce is not in ${withoutAny(run.icp?.staffLocations).join(" or ")}` : `Company is not located in ${names.join(" or ")}`;
     a.passed = false;
     out.push(a.domain);
   }
   return out;
 }
 
-// Exclude mode: drop companies headquartered in a chosen country or city. Unknown HQ passes.
 function gateExcludedPlaces(accts: AcctDoc[], facts: Map<string, DomainFacts>, names: string[], countries: string[], places: ReturnType<typeof geographyOf>["places"]): string[] {
   const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const out: string[] = [];
@@ -1124,7 +1131,7 @@ function gateWorkforce(run: Run, accts: AcctDoc[], facts: Map<string, DomainFact
   const outCodes = countryCodesOf(outNames);
   if (run.journey !== "generate" || (codes.length === 0 && outCodes.length === 0)) return [];
   const min = staffMinPct(run.icp?.staffMinPct);
-  // No Company Location chosen: a company headquartered in one of these countries passes too.
+  const inc = geographyOf(includedLocations(run.icp));
   const orHq = includedLocations(run.icp).length === 0;
   const out: string[] = [];
   for (const a of accts) {
@@ -1139,11 +1146,12 @@ function gateWorkforce(run: Run, accts: AcctDoc[], facts: Map<string, DomainFact
       continue;
     }
     if (!codes.length || staffMatches(codes, known, min, orHq)) continue;
+    if (!orHq && hqInside(a, f, inc.countries, inc.places)) continue;
     if (orHq && own && codes.includes(own)) continue;
     const where = names.join(" or ");
     a.excluded = orHq
       ? `Not headquartered in ${where}, and ${min > STAFF_PCT_FLOOR ? `less than ${min}% of the workforce is` : "the workforce is not"} there`
-      : min > STAFF_PCT_FLOOR ? `Less than ${min}% of the workforce is in ${where}` : `Workforce is not in ${where}`;
+      : `Not located in ${includedLocations(run.icp).join(" or ")}, and ${min > STAFF_PCT_FLOOR ? `less than ${min}% of the workforce is` : "the workforce is not"} in ${where}`;
     a.passed = false;
     out.push(a.domain);
   }

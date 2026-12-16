@@ -186,11 +186,6 @@ export function geoFilter(p: URLSearchParams, countries: string[], places: Array
   return `{!bool ${should.join(" ")}}`;
 }
 
-// Companies with at least minPct% of staff in one of the countries; companies without workforce data match on HQ.
-// orHq (no Company Location chosen): every company headquartered in those countries matches too.
-// staff_ss lists countries with 10%+ of staff, so 10% needs only that field. Above 10%, staff_pct_<CC>_i is used; a
-// company indexed before that field existed (staff_ss has the country, no percentage) still matches until reindexed.
-// Leave out companies headquartered in these countries or cities (Company Location set to Exclude).
 export function geoExclude(countries: string[] = [], places: Array<{ cc: string; cities: string[] }> = []): string[] {
   const out: string[] = [];
   const cc = countries.filter((x) => /^[A-Z]{2}$/.test(x));
@@ -211,6 +206,16 @@ export const staffFilter = (codes: string[], minPct = STAFF_PCT_FLOOR, orHq = fa
   const share = cc.map((x) => `staff_pct_${x}_i:[${Math.round(minPct)} TO *] OR (staff_ss:${x} AND -staff_pct_${x}_i:[* TO *])`).join(" OR ");
   return `${share} OR ${noData}`;
 };
+export function locationFilters(p: URLSearchParams, countries: string[], places: Array<{ cc: string; cities: string[] }>, staffIn: string[], minPct?: number, orHq = false): string[] {
+  const geo = geoFilter(p, countries, places);
+  const staff = staffFilter(staffIn, minPct, orHq);
+  if (geo && staff) {
+    p.set("loc_hq", geo);
+    p.set("loc_staff", staff);
+    return ["{!bool should=$loc_hq should=$loc_staff}"];
+  }
+  return [geo, staff].filter(Boolean);
+}
 export const staffAvoid = (codes: string[], minPct = STAFF_PCT_FLOOR) => {
   const cc = codes.filter((x) => /^[A-Z]{2}$/.test(x));
   if (!cc.length) return "";
@@ -240,8 +245,7 @@ export function solrParams(c: HarvestCriteria, offset: number, limit: number, le
   const textFields = (fs: string[]) => fs.filter((f) => !(legacy && f.startsWith("ind_"))).map((f) => { const [n, b] = f.split("^"); return b ? `${tx(n)}^${b}` : tx(n); }).join(" ");
   const fq: string[] = [];
   if (c.industries.length) fq.push(terms("industry_s", c.industries));
-  const geo = geoFilter(p, c.countries, c.places || []);
-  if (geo) fq.push(geo);
+  fq.push(...locationFilters(p, c.countries, c.places || [], c.staffIn || [], c.staffMinPct, c.staffOrHq));
   if (c.empMin !== null || c.empMax !== null) fq.push(range("emp_i", c.empMin, c.empMax));
   if (c.revMin !== null) fq.push(`rev_max_l:{${c.revMin} TO *]`);
   if (c.revMax !== null) fq.push(`rev_min_l:[* TO ${c.revMax}}`);
@@ -249,7 +253,6 @@ export function solrParams(c: HarvestCriteria, offset: number, limit: number, le
   const codes = (v?: string[]) => (v || []).filter((x) => /^[A-Z]{2}$/.test(x));
   fq.push(...geoExclude(c.excludeCountries, c.excludePlaces));
   if (staffAvoid(c.avoidStaffIn || [], c.avoidStaffMinPct)) fq.push(staffAvoid(c.avoidStaffIn || [], c.avoidStaffMinPct));
-  if (staffFilter(c.staffIn || [], c.staffMinPct, c.staffOrHq)) fq.push(staffFilter(c.staffIn || [], c.staffMinPct, c.staffOrHq));
   if (c.excludeJunk) fq.push("-junk_b:true");
   const ex = (c.excludeTerms || []).map(phrase).filter((x) => x !== '""');
   if (ex.length) fq.push(`-(${textFields(["ind_txtm", "name_txtm", "kw_txtm", "spec_txtm"]).split(" ").map((f) => `${f}:(${ex.join(" OR ")})`).join(" OR ")})`);

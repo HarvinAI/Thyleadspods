@@ -170,7 +170,7 @@ function NumSelect({ value, onChange, steps, money, placeholder }: { value: numb
 }
 
 // Minimum share of the company's staff that must be in the chosen workforce countries.
-function StaffShare({ value, onChange, places, orHq, excluded }: { value: number; onChange: (v: number) => void; places: string[]; orHq: boolean; excluded: string[] }) {
+function StaffShare({ value, onChange, places, orHq, hqIn, excluded }: { value: number; onChange: (v: number) => void; places: string[]; orHq: boolean; hqIn: string[]; excluded: string[] }) {
   const v = staffMinPct(value);
   const list = (xs: string[]) => (xs.length === 1 ? xs[0] : xs.length === 2 ? `${xs[0]} or ${xs[1]}` : "one of these countries");
   return (
@@ -182,7 +182,7 @@ function StaffShare({ value, onChange, places, orHq, excluded }: { value: number
       <input id="staff-min-pct" type="range" min={STAFF_PCT_FLOOR} max={STAFF_PCT_MAX} step={5} value={v}
         onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-[#8B2E3A] cursor-pointer" />
       <div className="flex justify-between text-[11px] text-slate-400 mt-0.5"><span>{STAFF_PCT_FLOOR}%</span><span>50%</span><span>{STAFF_PCT_MAX}%</span></div>
-      {places.length > 0 && <p className="text-[11.5px] text-slate-500 mt-1.5">Companies with at least {v}% of their team in {list(places)}{orHq ? ", or headquartered there" : ""}.</p>}
+      {places.length > 0 && <p className="text-[11.5px] text-slate-500 mt-1.5">Companies with at least {v}% of their team in {list(places)}{orHq ? ", or headquartered there" : hqIn.length ? `, or headquartered in ${hqIn.join(", ")}` : ""}.</p>}
       {excluded.length > 0 && <p className="text-[11.5px] text-slate-500 mt-1.5">Companies with {v}% or more of their team in {list(excluded)} are left out.</p>}
     </div>
   );
@@ -594,7 +594,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
           </div>}
         {key === "workforce" && (value.staffLocations.filter((x) => !isAny(x)).length > 0 || (value.excludeStaffLocations || []).length > 0) && (
           <StaffShare value={value.staffMinPct} onChange={(v) => set("staffMinPct", v)} places={value.staffLocations.filter((x) => !isAny(x))}
-            orHq={!on("geography") || value.locations.filter((x) => !isAny(x)).length === 0} excluded={value.excludeStaffLocations || []} />
+            orHq={!on("geography") || value.locations.filter((x) => !isAny(x)).length === 0} hqIn={on("geography") ? value.locations.filter((x) => !isAny(x)) : []} excluded={value.excludeStaffLocations || []} />
         )}
         {key === "technologies" && <TagInput value={value.technologies} onChange={(v) => set("technologies", v)} options={merge(options?.tech, [...TECH, ...KNOWN_TECHNOLOGIES])} placeholder="Add technologies" addLabel="Add technology" />}
         {key === "stores" && <RangeRow min={value.storesMin} max={value.storesMax} onMin={(v) => set("storesMin", v)} onMax={(v) => set("storesMax", v)} steps={STORE_STEPS} />}
