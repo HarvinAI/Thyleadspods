@@ -208,12 +208,23 @@ export const staffFilter = (codes: string[], minPct = STAFF_PCT_FLOOR, orHq = fa
   const share = cc.map((x) => `staff_pct_${x}_i:[${Math.round(minPct)} TO *] OR (staff_ss:${x} AND -staff_pct_${x}_i:[* TO *])`).join(" OR ");
   return `${share} OR ${noData}`;
 };
-export const staffAvoid = (codes: string[]) => {
+// Leave out companies with at least minPct% of staff in one of the countries (Workforce location set to Exclude);
+// companies without workforce data are left out when headquartered there. A company indexed before staff_pct_<CC>_i
+// existed (staff_ss has the country, no percentage) is left out until reindexed.
+export const staffAvoid = (codes: string[], minPct = STAFF_PCT_FLOOR) => {
   const cc = codes.filter((x) => /^[A-Z]{2}$/.test(x));
   if (!cc.length) return "";
   const c = cc.join(" OR ");
-  return `*:* -staff_ss:(${c}) -(hq_country_s:(${c}) AND -staff_ss:[* TO *])`;
+  const noData = `-(hq_country_s:(${c}) AND -staff_ss:[* TO *])`;
+  if (minPct <= STAFF_PCT_FLOOR) return `*:* -staff_ss:(${c}) ${noData}`;
+  const share = cc.map((x) => `staff_pct_${x}_i:[${Math.round(minPct)} TO *] OR (staff_ss:${x} AND -staff_pct_${x}_i:[* TO *])`).join(" OR ");
+  return `*:* -(${share}) ${noData}`;
 };
+// True when the company has at least minPct% of staff in one of the countries (or, with no workforce data, its HQ is there).
+export const staffAvoided = (codes: string[], f: Pick<DomainFacts, "staff" | "staffPct" | "hq"> | undefined, minPct = STAFF_PCT_FLOOR) =>
+  !!codes.length && !!f && (f.staff.length
+    ? codes.some((x) => f.staff.includes(x) && (minPct <= STAFF_PCT_FLOOR || f.staffPct?.[x] === undefined || f.staffPct[x] >= minPct))
+    : codes.includes(f.hq));
 export const staffMatches = (codes: string[], f: Pick<DomainFacts, "staff" | "staffPct" | "hq"> | undefined, minPct = STAFF_PCT_FLOOR, orHq = false) =>
   !codes.length || (!!f && ((orHq && codes.includes(f.hq)) || (f.staff.length
     ? codes.some((x) => f.staff.includes(x) && (minPct <= STAFF_PCT_FLOOR || f.staffPct?.[x] === undefined || f.staffPct[x] >= minPct))
@@ -238,7 +249,7 @@ export function solrParams(c: HarvestCriteria, offset: number, limit: number, le
   if (c.tech.length) fq.push(terms("tech_lc_ss", c.tech.map((t) => t.toLowerCase())));
   const codes = (v?: string[]) => (v || []).filter((x) => /^[A-Z]{2}$/.test(x));
   fq.push(...geoExclude(c.excludeCountries, c.excludePlaces));
-  if (staffAvoid(c.avoidStaffIn || [])) fq.push(staffAvoid(c.avoidStaffIn || []));
+  if (staffAvoid(c.avoidStaffIn || [], c.avoidStaffMinPct)) fq.push(staffAvoid(c.avoidStaffIn || [], c.avoidStaffMinPct));
   if (staffFilter(c.staffIn || [], c.staffMinPct, c.staffOrHq)) fq.push(staffFilter(c.staffIn || [], c.staffMinPct, c.staffOrHq));
   if (c.excludeJunk) fq.push("-junk_b:true");
   const ex = (c.excludeTerms || []).map(phrase).filter((x) => x !== '""');

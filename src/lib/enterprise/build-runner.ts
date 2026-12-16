@@ -29,7 +29,7 @@ import { findLookalikes } from "@/lib/search/lookalike";
 import type { FingerprintEdits } from "@/lib/search/lookalike-fingerprint";
 import { countryCodesOf, geographyOf } from "@/lib/search/harvest-criteria";
 import { cityMatches } from "@/lib/enterprise/place-resolve";
-import { solrConfigured, solrFactsByDomain, staffMatches, type DomainFacts } from "@/lib/search/solr";
+import { solrConfigured, solrFactsByDomain, staffAvoided, staffMatches, type DomainFacts } from "@/lib/search/solr";
 import { countryCode, countryName } from "@/lib/enterprise/countries";
 
 export type StageKey = "analyse" | "company" | "criteria" | "discover" | "enrich_accounts" | "extras" | "find_leads" | "enrich_leads" | "exclusions" | "fill" | "score" | "prepare";
@@ -860,7 +860,7 @@ async function lookalikeBatch(run: Run, t: Task, companyName: string) {
   t.attempts += 1;
   let found: Awaited<ReturnType<typeof findLookalikes>>;
   try {
-    found = await findLookalikes(seed, { offset, limit, companyId: run.companyId, ...lookalikeGeo(run.icp), staffIn: countryCodesOf(withoutAny(run.icp.staffLocations)), staffMinPct: staffMinPct(run.icp.staffMinPct), staffOrHq: includedLocations(run.icp).length === 0, avoidStaffIn: countryCodesOf(withoutAny(run.icp.excludeStaffLocations)), sizeMin: run.icp.sizeMin ?? null, sizeMax: run.icp.sizeMax ?? null });
+    found = await findLookalikes(seed, { offset, limit, companyId: run.companyId, ...lookalikeGeo(run.icp), staffIn: countryCodesOf(withoutAny(run.icp.staffLocations)), staffMinPct: staffMinPct(run.icp.staffMinPct), staffOrHq: includedLocations(run.icp).length === 0, avoidStaffIn: countryCodesOf(withoutAny(run.icp.excludeStaffLocations)), avoidStaffMinPct: staffMinPct(run.icp.staffMinPct), sizeMin: run.icp.sizeMin ?? null, sizeMax: run.icp.sizeMax ?? null });
   } catch (e) {
     t.error = e instanceof Error ? e.message : String(e);
     if (t.attempts >= 3) { t.status = "error"; t.endedAt = new Date(); run.errors.push(`fresh: ${t.error}`); }
@@ -1089,8 +1089,8 @@ function gateWorkforce(run: Run, accts: AcctDoc[], facts: Map<string, DomainFact
     const f = facts.get(a.domain);
     const own = countryCode(String(a.input.country || a.enriched.country || a.input.location || a.enriched.location || "").split(",").pop()?.trim() || "");
     const known: DomainFacts | { staff: string[]; hq: string } | undefined = f || (own ? { staff: [], hq: own } : undefined);
-    if (outCodes.length && known && (known.staff.length ? outCodes.some((x) => known.staff.includes(x)) : outCodes.includes(known.hq))) {
-      a.excluded = `At least 10% of the workforce is in ${outNames.join(" or ")}, which this list excludes`;
+    if (staffAvoided(outCodes, known, min)) {
+      a.excluded = `At least ${min}% of the workforce is in ${outNames.join(" or ")}, which this list excludes`;
       a.passed = false;
       out.push(a.domain);
       continue;
