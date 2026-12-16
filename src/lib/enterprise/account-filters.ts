@@ -472,9 +472,9 @@ function fitQuery(buckets: FitBucket[], o: NonNullable<FilterQueryOpts["fit"]>):
     const sp = scorePath || "score";
     const notRel: Q[] = statusPath ? [{ [statusPath]: "not_relevant" }] : [];
     for (const b of buckets) {
-      if (b === "strong") ors.push({ [passedPath]: true });
-      if (b === "medium") ors.push({ $and: [{ [passedPath]: { $ne: true } }, { $or: [{ [sp]: { $gte: 40 } }, { [sp]: null }] }, ...(statusPath ? [{ [statusPath]: { $ne: "not_relevant" } }] : [])] });
-      if (b === "low") ors.push({ $and: [{ [passedPath]: { $ne: true } }, { $or: [{ [sp]: { $lt: 40 } }, ...notRel] }] });
+      if (b === "strong") ors.push({ $and: [{ [passedPath]: true }, { $or: [{ [sp]: null }, { [sp]: { $gte: 60 } }] }] });
+      if (b === "medium") ors.push({ $and: [{ $or: [{ [passedPath]: { $ne: true }, $or: [{ [sp]: { $gte: 40 } }, { [sp]: null }] }, { [passedPath]: true, [sp]: { $gte: 40, $lt: 60 } }] }, ...(statusPath ? [{ [statusPath]: { $ne: "not_relevant" } }] : [])] });
+      if (b === "low") ors.push({ $or: [{ [sp]: { $lt: 40 } }, ...notRel] });
     }
   } else if (statusPath) {
     const sp = scorePath || "score";

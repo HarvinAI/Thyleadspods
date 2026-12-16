@@ -105,7 +105,7 @@ async function listLeadFilter(runId: string, sp: URLSearchParams, base: Record<s
   const rowBy = new Map<string, FilterRow>();
   for (const a of accts) {
     const score = typeof a.score === "number" ? a.score : null;
-    const fit = a.passed === true ? "strong" : score != null && score < 40 ? "low" : "medium";
+    const fit = score != null && score < 40 ? "low" : a.passed === true && (score == null || score >= 60) ? "strong" : "medium";
     rowBy.set(String(a.domain || ""), { ...effectiveRow(a, buildValuePaths), name: String(a.name || ""), domain: String(a.domain || ""), fit });
   }
   const v = (l: LiteLead, k: string) => String(l.input?.[k] || l.enriched?.[k] || "").trim();
@@ -207,9 +207,10 @@ const BUILD_ACCOUNT_META: Col[] = [
 ];
 
 function buildFit(a: Pick<CsvAccount, "passed" | "score">): string {
-  if (a.passed) return "High";
-  if (a.score === null || a.score === undefined) return "";
-  return a.score < 40 ? "Low" : "Medium";
+  const scored = a.score !== null && a.score !== undefined;
+  if (scored && (a.score as number) < 40) return "Low";
+  if (a.passed && (!scored || (a.score as number) >= 60)) return "High";
+  return scored ? "Medium" : "";
 }
 
 function buildAccountRec(a: CsvAccount | undefined, custom: Col[]): Rec {
@@ -407,13 +408,13 @@ export async function GET(req: NextRequest) {
     const fits = filter === "fit" ? ["strong"] : filter.split(",").filter((x) => x === "strong" || x === "medium" || x === "low");
     if (fits.length && fits.length < 3) {
       const fitClause: Record<string, Array<Record<string, unknown>>> = {
-        strong: [{ passed: true }],
-        medium: [{ passed: { $ne: true }, score: { $gte: 40 } }, { passed: { $ne: true }, score: null }],
-        low: [{ passed: { $ne: true }, score: { $lt: 40 } }],
+        strong: [{ passed: true, score: null }, { passed: true, score: { $gte: 60 } }],
+        medium: [{ passed: { $ne: true }, score: { $gte: 40 } }, { passed: { $ne: true }, score: null }, { passed: true, score: { $gte: 40, $lt: 60 } }],
+        low: [{ score: { $lt: 40 } }],
       };
       and.push({ $or: fits.flatMap((k) => fitClause[k]) });
     }
-    if (filter === "not_relevant") { base.passed = { $ne: true }; base.score = { $lt: 20 }; }
+    if (filter === "not_relevant") { base.score = { $lt: 20 }; }
     if (filter === "review") base.score = null;
     if (filter === "excluded") base.excluded = { $in: LIST_EXCLUDED };
     else base.excluded = "";
@@ -500,13 +501,14 @@ export async function GET(req: NextRequest) {
     const [counts, filteredLeads] = await Promise.all([
       BuildAccount.aggregate<{ _id: null; all: number; fit: number; medium: number; low: number; notRelevant: number; review: number; excluded: number; added: number }>([
         { $match: countClauses.length ? { runId: id, $and: countClauses } : { runId: id } },
-        { $addFields: { inList: { $eq: ["$excluded", ""] }, isPassed: { $eq: ["$passed", true] }, scored: { $ne: [{ $ifNull: ["$score", null] }, null] } } },
+        { $addFields: { inList: { $eq: ["$excluded", ""] }, scored: { $ne: [{ $ifNull: ["$score", null] }, null] } } },
+        { $addFields: { isLow: { $and: ["$scored", { $lt: ["$score", 40] }] }, isPassed: { $and: [{ $eq: ["$passed", true] }, { $or: [{ $not: ["$scored"] }, { $gte: ["$score", 60] }] }] } } },
         { $group: {
           _id: null,
           all: { $sum: { $cond: ["$inList", 1, 0] } },
           fit: { $sum: { $cond: [{ $and: ["$isPassed", "$inList"] }, 1, 0] } },
-          medium: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$isPassed"] }, { $or: [{ $not: ["$scored"] }, { $gte: ["$score", 40] }] }] }, 1, 0] } },
-          low: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$isPassed"] }, "$scored", { $lt: ["$score", 40] }] }, 1, 0] } },
+          medium: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$isPassed"] }, { $not: ["$isLow"] }] }, 1, 0] } },
+          low: { $sum: { $cond: [{ $and: ["$inList", "$isLow"] }, 1, 0] } },
           notRelevant: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$isPassed"] }, "$scored", { $lt: ["$score", 20] }] }, 1, 0] } },
           review: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$scored"] }] }, 1, 0] } },
           excluded: { $sum: { $cond: [{ $in: ["$excluded", LIST_EXCLUDED] }, 1, 0] } },

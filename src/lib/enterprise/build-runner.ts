@@ -272,9 +272,39 @@ function setStage(run: Run, key: StageKey, status: Stage["status"], detail?: str
 
 function clientCompanyName(name: string) { return name || "Our company"; }
 
+function lookalikeBody(run: Run, companyName: string, seed: NonNullable<Icp["lookalike"]>) {
+  const icp = run.icp;
+  const who = seed.name ? `${seed.name} (${seed.domain})` : seed.domain;
+  const profile = [
+    `Score each company from 0 to 100 only on how closely its main product matches the product of ${who}. This is a look-alike search, not a search for customers or prospects`,
+    icp.customerProfile ? `About ${who}: ${icp.customerProfile.replace(/^Companies like[^.]*\.\s*/i, "")}` : "",
+    seed.terms?.length ? `What ${seed.name || seed.domain} sells: ${seed.terms.join(", ")}` : "",
+    "85 to 100: sells the same kind of product in the same category and sub-category, a direct competitor or close substitute",
+    "60 to 84: same category but a different sub-category, or a product a buyer would compare against it",
+    "40 to 59: a related product in a neighbouring category, sold to the same buyers",
+    "Below 40: does not sell a product like this, even if it shares the business model (for example B2B SaaS), industry, customer type, tech stack, size, funding or growth stage. IT services, agencies and consultancies that do not sell such a product also score below 40",
+    "Never raise a score because the company would be a good customer, prospect or partner",
+    icp.revenueMin || icp.revenueMax ? `Annual revenue between ${icp.revenueMin ? `$${icp.revenueMin.toLocaleString()}` : "any"} and ${icp.revenueMax ? `$${icp.revenueMax.toLocaleString()}` : "any"}` : "",
+  ].filter(Boolean).join(". ");
+  const body: Record<string, unknown> = {
+    company_name: clientCompanyName(companyName),
+    customer_profile: profile,
+    target_industry: withoutAny(icp.industries).length ? expandIndustries(withoutAny(icp.industries)) : ["Any"],
+    role_groups: roleGroups(icp.titles),
+    pain_points: `Score on product similarity to ${who} only. Business model, industry or being a good prospect is not similarity`,
+  };
+  if (icp.sizeMin) body.headcount_min = icp.sizeMin;
+  if (icp.sizeMax) body.headcount_max = icp.sizeMax;
+  if (icp.fundingStages?.length) body.funding_stage = icp.fundingStages;
+  if (includedLocations(icp).length) body.region = includedLocations(icp).join(", ");
+  if (icp.leadLocations?.length) body.region = icp.leadLocations.join(", ");
+  return body;
+}
+
 function icpBody(run: Run, companyName: string) {
   const icp = run.icp;
   const ctx = run.context || {};
+  if (run.journey === "generate" && icp.lookalike?.domain) return lookalikeBody(run, companyName, icp.lookalike);
   const profile = [
     icp.customerProfile || icp.description || "Score each company on how good a customer it would be for us, using what we do, what we sell, who we sell to and the deals we have won and lost",
     sellsToSentence(ctx.sellsTo),
@@ -316,13 +346,14 @@ function applyCompany(a: AcctDoc, c: LeadgenCompany, run?: Run, scoreNow = false
   const has = (k: string) => (run ? !wantAcct(run, k) : false) || String(a.input[k] || a.enriched[k] || "").trim().length > 0;
   if (run && !run.scoring && !scoreNow && run.journey === "generate") {
     if (typeof c.score === "number") a.rank = Math.round(c.score);
+  } else if (/^not scored\b/i.test(String(c.reason || "").trim())) {
+    if (typeof a.score !== "number") { a.score = null; a.passed = null; a.confidence = ""; a.reason = ""; }
   } else if (!run || run.scoring || scoreNow) {
     if (typeof c.score === "number") a.score = Math.round(c.score);
     if (c.confidence) a.confidence = String(c.confidence);
     if (c.reason) a.reason = String(c.reason);
     if (typeof c.passed_threshold === "boolean") a.passed = c.passed_threshold;
     else if (typeof c.score === "number") a.passed = c.score >= MIN_SCORE;
-    if (run?.lookalikeAll && typeof c.score === "number") a.passed = true;
   }
   if (c.contact_status) a.contactStatus = c.contact_status;
   if (c.contact_status && c.contact_status !== "not_searched" && c.contact_status !== BLOCKED) a.leadSearched = true;
@@ -1007,6 +1038,18 @@ function revenueFrom(accts: AcctDoc[], facts: Map<string, DomainFacts>): number 
   return n;
 }
 
+function profileFrom(run: Run, accts: AcctDoc[], facts: Map<string, DomainFacts>) {
+  const empty = (a: AcctDoc, k: string) => !String(a.input[k] || a.enriched[k] || a.estimated[k] || "").trim();
+  for (const a of accts) {
+    const f = facts.get(a.domain);
+    if (!f) continue;
+    if (f.linkedin && empty(a, "company_linkedin_url")) a.enriched.company_linkedin_url = /^https?:\/\//i.test(f.linkedin) ? f.linkedin : `https://${f.linkedin.replace(/^\/+/, "")}`;
+    if (f.industry && wantAcct(run, "industry") && empty(a, "industry")) a.enriched.industry = f.industry;
+    if (f.employees && wantAcct(run, "employee_count") && empty(a, "employee_count")) a.estimated.employee_count = String(f.employees);
+    if (f.hq && wantAcct(run, "location") && empty(a, "location")) a.estimated.location = [f.city, countryName(f.hq)].filter(Boolean).join(", ");
+  }
+}
+
 function backendCountries(locations: string[]): string[] {
   return Array.from(new Set(locations.map((l) => { const p = geographyOf([l]).places[0]; return p ? countryName(p.cc) : l; }).filter(Boolean)));
 }
@@ -1152,6 +1195,7 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
     }
     const facts = await indexFacts(docs);
     revenueFrom(docs, facts);
+    profileFrom(run, docs, facts);
     const sold = await guardSellsTo(run, docs);
     const dropped = new Set([...gateRanges(run, docs), ...gateWorkforce(run, docs, facts), ...gatePlaces(run, docs, facts), ...sold]);
     if (docs.length) {

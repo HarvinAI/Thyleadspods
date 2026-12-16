@@ -140,13 +140,13 @@ export async function solrCount(): Promise<number> {
 }
 
 
-export type DomainFacts = { revenue: string; staff: string[]; staffPct?: Record<string, number>; hq: string; city: string };
+export type DomainFacts = { revenue: string; staff: string[]; staffPct?: Record<string, number>; hq: string; city: string; linkedin?: string; industry?: string; employees?: number };
 export async function solrFactsByDomain(domains: string[]): Promise<Map<string, DomainFacts>> {
   const out = new Map<string, DomainFacts>();
   const list = Array.from(new Set(domains.map((d) => String(d || "").trim().toLowerCase()).filter(Boolean)));
   for (let i = 0; i < list.length; i += 400) {
     const part = list.slice(i, i + 400);
-    const p = new URLSearchParams({ q: "*:*", fl: "domain_s,rev_s,staff_ss,staff_pct_*,hq_country_s,hq_city_s", rows: String(part.length), wt: "json" });
+    const p = new URLSearchParams({ q: "*:*", fl: "domain_s,rev_s,staff_ss,staff_pct_*,hq_country_s,hq_city_s,linkedin_s,industry_s,emp_i", rows: String(part.length), wt: "json" });
     p.append("fq", terms("domain_s", part));
     p.append("fq", "{!collapse field=domain_s nullPolicy=ignore sort='rev_min_l desc, emp_i desc'}");
     const j = await solrFetch(`/select`, { method: "POST", body: p.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" }, timeoutMs: 15_000 });
@@ -162,6 +162,9 @@ export async function solrFactsByDomain(domains: string[]): Promise<Map<string, 
         if (Object.keys(pct).length) cur.staffPct = pct;
       }
       if (!cur.hq && d.hq_country_s) { cur.hq = String(d.hq_country_s); cur.city = String(d.hq_city_s || ""); }
+      if (!cur.linkedin && typeof d.linkedin_s === "string" && d.linkedin_s.trim()) cur.linkedin = d.linkedin_s.trim();
+      if (!cur.industry && typeof d.industry_s === "string" && d.industry_s.trim()) cur.industry = d.industry_s.trim();
+      if (!cur.employees && typeof d.emp_i === "number" && d.emp_i > 0) cur.employees = d.emp_i;
       out.set(dom, cur);
     }
   }
