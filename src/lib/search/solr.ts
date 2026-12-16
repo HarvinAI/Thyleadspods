@@ -208,9 +208,6 @@ export const staffFilter = (codes: string[], minPct = STAFF_PCT_FLOOR, orHq = fa
   const share = cc.map((x) => `staff_pct_${x}_i:[${Math.round(minPct)} TO *] OR (staff_ss:${x} AND -staff_pct_${x}_i:[* TO *])`).join(" OR ");
   return `${share} OR ${noData}`;
 };
-// Leave out companies with at least minPct% of staff in one of the countries (Workforce location set to Exclude);
-// companies without workforce data are left out when headquartered there. A company indexed before staff_pct_<CC>_i
-// existed (staff_ss has the country, no percentage) is left out until reindexed.
 export const staffAvoid = (codes: string[], minPct = STAFF_PCT_FLOOR) => {
   const cc = codes.filter((x) => /^[A-Z]{2}$/.test(x));
   if (!cc.length) return "";
@@ -220,7 +217,6 @@ export const staffAvoid = (codes: string[], minPct = STAFF_PCT_FLOOR) => {
   const share = cc.map((x) => `staff_pct_${x}_i:[${Math.round(minPct)} TO *] OR (staff_ss:${x} AND -staff_pct_${x}_i:[* TO *])`).join(" OR ");
   return `*:* -(${share}) ${noData}`;
 };
-// True when the company has at least minPct% of staff in one of the countries (or, with no workforce data, its HQ is there).
 export const staffAvoided = (codes: string[], f: Pick<DomainFacts, "staff" | "staffPct" | "hq"> | undefined, minPct = STAFF_PCT_FLOOR) =>
   !!codes.length && !!f && (f.staff.length
     ? codes.some((x) => f.staff.includes(x) && (minPct <= STAFF_PCT_FLOOR || f.staffPct?.[x] === undefined || f.staffPct[x] >= minPct))
