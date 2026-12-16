@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronRight, FileSpreadsheet, Pencil, Plus, Search, Trash2, Wand2, X } from "lucide-react";
+import { ChevronRight, FileSpreadsheet, Pencil, Plus, Trash2, Wand2 } from "lucide-react";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { Modal, fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, EmptyState } from "@/components/enterprise/data-building/shared";
+import { ExpandSearch } from "@/components/ui/motion";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { FilterSelect, ViewTabs } from "@/components/enterprise/data-building/candidates";
 import type { Run } from "@/components/enterprise/data-building/build-view";
@@ -226,11 +227,7 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
           { key: "enrich", label: "Enrichments", count: runs ? counts.enrich : undefined },
         ]} />
         <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 min-h-[53px]">
-          <label className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-slate-200 bg-white w-[260px] max-w-full focus-within:border-slate-400">
-            <Search size={15} className="text-slate-400 shrink-0" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search lists" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
-            {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
-          </label>
+          <ExpandSearch value={q} onChange={setQ} placeholder="Search lists" />
           <FilterSelect label="Status" value={state} onChange={setState} allLabel="Any" width={170}
             options={STATE_FILTERS.map((o) => ({ ...o, count: all.filter((r) => stateOf(r) === o.value).length }))} />
           {owners.length > 1 && <FilterSelect label="Owner" value={owner} onChange={setOwner} allLabel="Anyone" width={190}

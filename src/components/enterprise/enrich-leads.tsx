@@ -1,5 +1,6 @@
 "use client";
 
+import { SquashSwitch } from "@/components/ui/motion";
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Check, Coins, Loader2, Mail, Phone, ScanSearch, X } from "lucide-react";
@@ -44,10 +45,7 @@ const fmtRange = ([a, b]: [number, number]) => (a === b ? a.toLocaleString() : `
 
 function Switch({ on, onChange, disabled, label }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean; label: string }) {
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
-      className={cx("relative w-11 h-6 rounded-full transition-colors shrink-0 disabled:opacity-40", on ? "bg-[#8B2E3A]" : "bg-slate-300")}>
-      <span className={cx("absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all", on ? "left-[22px]" : "left-0.5")} />
-    </button>
+    <SquashSwitch on={on} onChange={onChange} label={label} disabled={disabled} />
   );
 }
 

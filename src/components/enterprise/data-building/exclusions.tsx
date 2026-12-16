@@ -1,7 +1,7 @@
 "use client";
 
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Ban, FileUp, Loader2, Plus, RotateCcw, Search, Trash2, UploadCloud, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
@@ -13,7 +13,7 @@ import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
 type Item = { id: string; domain: string; name: string; source: string; note: string; at: string | null; removable: boolean; restorable?: boolean; projectId?: string; score?: number | null; logoDomain?: string };
 type Rule = { id: string; field: string; op: string; value: string; active: boolean; label: string; by: string; at: string | null };
-type Resp = Base & { counts: Record<string, number>; total?: number; page?: number; pages?: number; per?: number; items?: Item[]; rules?: Rule[]; fields?: string[]; ops?: string[] };
+type Resp = Base & { counts: Record<string, number>; total?: number; page?: number; pages?: number; per?: number; items?: Item[]; rules?: Rule[]; fields?: string[]; ops?: string[]; lists?: Record<string, Item[]>; truncated?: Record<string, boolean> };
 
 const TABS = [
   { key: "customers", label: "Active customers", kind: "customer", empty: "Active customers are never recommended. Add them here or list them in your Company Profile." },
@@ -175,8 +175,21 @@ export default function Exclusions({ ctx }: { ctx: Ctx }) {
   const [v, setV] = useState(0);
   const [cprofile, setCprofile] = useState("own");
   const companyProfiles = useCompanyContext(ctx.actor);
-  useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
-  const { data, loading, error } = useDb<Resp>(ctx.actor, { view: "exclusions", tab, q: debQ, page, per, cprofile }, ctx.version + v);
+  const whole = useDb<Resp>(ctx.actor, { view: "exclusions", all: 1, cprofile }, ctx.version + v);
+  const big = !!whole.data?.truncated?.[tab];
+  useEffect(() => { if (!big) return; const t = window.setTimeout(() => setDebQ(q), 250); return () => window.clearTimeout(t); }, [q, big]);
+  const paged = useDb<Resp>(big ? ctx.actor : "", { view: "exclusions", tab, q: debQ, page, per, cprofile }, ctx.version + v);
+  const local = useMemo(() => {
+    if (!whole.data || big) return null;
+    const ql = q.trim().toLowerCase();
+    const list = (whole.data.lists?.[tab] || []).filter((i) => !ql || i.name.toLowerCase().includes(ql) || i.domain.includes(ql));
+    const pages = Math.max(1, Math.ceil(list.length / per));
+    const p = Math.min(Math.max(1, page), pages);
+    return { ...whole.data, total: list.length, page: p, pages, per, items: list.slice((p - 1) * per, p * per) };
+  }, [whole.data, big, q, tab, page, per]);
+  const data: Resp | null = big ? (paged.data ? { ...paged.data, counts: whole.data?.counts || paged.data.counts } : null) : local;
+  const loading = big ? paged.loading : whole.loading;
+  const error = whole.error || (big ? paged.error : "");
   const meta = TABS.find((t) => t.key === tab)!;
   const rows = data?.items || [];
   const restorable = rows.filter((r) => r.restorable);
@@ -219,8 +232,8 @@ export default function Exclusions({ ctx }: { ctx: Ctx }) {
             {!(tab === "existing" && data && !(data.counts.existing || 0)) && <div className="flex flex-wrap items-center gap-2.5 px-4 py-3.5 border-b border-slate-100">
               <label className="flex items-center gap-2 h-11 px-3.5 rounded-xl border border-slate-200 bg-white flex-1 min-w-[220px] max-w-[400px] focus-within:border-[#8B2E3A]">
                 <Search size={16} className="text-slate-400 shrink-0" />
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${meta.label.toLowerCase()}…`} className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none" />
-                {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={15} /></button>}
+                <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder={`Search ${meta.label.toLowerCase()}…`} className="flex-1 min-w-0 text-[14px] bg-transparent focus:outline-none" />
+                {q && <button type="button" aria-label="Clear search" onClick={() => { setQ(""); setPage(1); }} className="text-slate-400 hover:text-slate-700"><X size={15} /></button>}
               </label>
               {selected.length > 0 && <Btn variant="primary" busy={busy} onClick={() => restore(selected)} icon={<RotateCcw size={15} />} className="ml-auto">Restore {selected.length}</Btn>}
             </div>}

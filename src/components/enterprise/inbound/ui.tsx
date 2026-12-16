@@ -1,5 +1,6 @@
 "use client";
 
+import { SquashSwitch } from "@/components/ui/motion";
 import { useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, Copy, Info, Loader2, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -83,10 +84,7 @@ export function Select({ value, onChange, options, placeholder, className, inval
 
 export function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label?: string; disabled?: boolean }) {
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
-      className={cx("relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-50", on ? "bg-[#8B2E3A]" : "bg-slate-300")}>
-      <span className={cx("absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform", on ? "translate-x-[18px]" : "translate-x-0.5")} />
-    </button>
+    <SquashSwitch on={on} onChange={onChange} label={label} disabled={disabled} size="sm" />
   );
 }
 

@@ -202,3 +202,17 @@ body {
 
 .ent-canvas { background-color: #F8F8F7; }
 html[data-theme="dark"] .ent-canvas { background-color: #16181d; }
+
+@keyframes moSquash { 0% { transform: scale(1, 1); } 35% { transform: scale(1.55, .82); } 70% { transform: scale(.94, 1.04); } 100% { transform: scale(1, 1); } }
+.mo-squash-r { transform-origin: left center; animation: moSquash 420ms cubic-bezier(.5,0,.2,1); }
+.mo-squash-l { transform-origin: right center; animation: moSquash 420ms cubic-bezier(.5,0,.2,1); }
+@keyframes moHandoffIn { from { mask-position: 100% 0; -webkit-mask-position: 100% 0; } to { mask-position: 0 0; -webkit-mask-position: 0 0; } }
+.mo-handoff-in, .mo-handoff-out { mask-size: 300% 100%; -webkit-mask-size: 300% 100%; mask-repeat: no-repeat; -webkit-mask-repeat: no-repeat; animation: moHandoffIn 700ms cubic-bezier(.4,0,.2,1) both; }
+.mo-handoff-in { mask-image: linear-gradient(90deg, #000 0 40%, transparent 60% 100%); -webkit-mask-image: linear-gradient(90deg, #000 0 40%, transparent 60% 100%); }
+.mo-handoff-out { mask-image: linear-gradient(90deg, transparent 0 40%, #000 60% 100%); -webkit-mask-image: linear-gradient(90deg, transparent 0 40%, #000 60% 100%); }
+@keyframes moOriginPop { from { opacity: 0; transform: scale(.86); } to { opacity: 1; transform: scale(1); } }
+.mo-origin-pop { animation: moOriginPop 200ms cubic-bezier(.2,.9,.3,1.15) both; }
+@media (prefers-reduced-motion: reduce) {
+  .mo-squash-r, .mo-squash-l, .mo-origin-pop, .mo-handoff-in, .mo-handoff-out { animation: none !important; }
+  .mo-handoff-out { display: none; }
+}

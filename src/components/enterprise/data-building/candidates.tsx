@@ -1,8 +1,9 @@
 "use client";
 
+import { GlideIndicator } from "@/components/ui/motion";
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Archive, Ban, Download, Eye, MoreVertical, Plus, RefreshCw, Search, ShieldBan, Target, UserCog, X,
@@ -96,13 +97,15 @@ export function FilterSelect({ label, value, onChange, options, allLabel, width 
 }
 
 export function ViewTabs<T extends string>({ value, onChange, tabs }: { value: T; onChange: (v: T) => void; tabs: Array<{ key: T; label: string; count?: number }> }) {
+  const bar = useRef<HTMLDivElement>(null);
   return (
-    <div className="flex items-end gap-5 px-4 border-b border-slate-200" role="tablist">
+    <div ref={bar} className="relative flex items-end gap-5 px-4 border-b border-slate-200" role="tablist">
+      <GlideIndicator containerRef={bar} activeKey={value} underline className="bg-slate-900" />
       {tabs.map((t) => {
         const on = value === t.key;
         return (
-          <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => onChange(t.key)}
-            className={cx("inline-flex items-center gap-1.5 h-11 -mb-px border-b-2 text-[13.5px] whitespace-nowrap transition-colors", on ? "border-slate-900 text-slate-900 font-semibold" : "border-transparent text-slate-500 font-medium hover:text-slate-800")}>
+          <button key={t.key} type="button" role="tab" aria-selected={on} data-glide-on={on} onClick={() => onChange(t.key)}
+            className={cx("inline-flex items-center gap-1.5 h-11 text-[13.5px] whitespace-nowrap transition-colors", on ? "text-slate-900 font-semibold" : "text-slate-500 font-medium hover:text-slate-800")}>
             {t.label}
             <span className={cx("tabular-nums text-[12.5px]", on ? "text-slate-500" : "text-slate-400")}>{t.count == null ? "" : t.count.toLocaleString()}</span>
           </button>

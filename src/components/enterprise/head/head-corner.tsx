@@ -9,6 +9,7 @@ import { Avatar } from "@/components/enterprise/head/kit";
 import NotificationBell from "@/components/enterprise/head/notification-bell";
 import { CreditsPill, DATA_PAGE } from "@/components/enterprise/reveal-contact";
 import { startTour } from "@/components/enterprise/product-tour";
+import { OriginPop, useClickOrigin } from "@/components/ui/motion";
 
 type CornerCtx = { claim: () => () => void };
 const Ctx = createContext<CornerCtx | null>(null);
@@ -18,6 +19,7 @@ function Cluster() {
   const { user, logout } = useAuth();
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const origin = useClickOrigin();
   useEffect(() => {
     const onDoc = (e: MouseEvent) => { if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenu(false); };
     document.addEventListener("mousedown", onDoc);
@@ -30,17 +32,17 @@ function Cluster() {
       <NotificationBell />
       <span className="w-px h-7 bg-slate-200" />
       <div ref={menuRef} className="relative">
-        <button type="button" onClick={() => setMenu((m) => !m)} className="flex items-center gap-1.5 rounded-xl pl-1 pr-1.5 py-1 hover:bg-slate-100 transition-colors" aria-label="Account menu">
+        <button type="button" onPointerDown={origin.capture} onClick={() => setMenu((m) => !m)} className="flex items-center gap-1.5 rounded-xl pl-1 pr-1.5 py-1 hover:bg-slate-100 transition-colors" aria-label="Account menu">
           <Avatar name={name} size={34} />
           <ChevronDown size={15} className="text-slate-500" />
         </button>
         {menu && (
-          <div className="absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-50">
+          <OriginPop origin={origin.point} className="absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-50">
             <Link href="/profile" onClick={() => setMenu(false)} className="flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50"><User size={15} /> My profile</Link>
             <Link href="/members" onClick={() => setMenu(false)} className="flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50"><Settings size={15} /> Team settings</Link>
             <button type="button" onClick={() => { setMenu(false); startTour(); }} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50"><MapIcon size={15} /> Take the tour</button>
             <button type="button" onClick={logout} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-rose-600 hover:bg-rose-50"><LogOut size={15} /> Sign out</button>
-          </div>
+          </OriginPop>
         )}
       </div>
     </div>

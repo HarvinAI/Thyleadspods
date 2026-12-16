@@ -1,5 +1,6 @@
 "use client";
 
+import { useVelocityTilt } from "@/components/ui/motion";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight, ArrowUp, CalendarClock, Check, ChevronLeft, ChevronRight, Headphones, House, Loader2, MessageSquare, MessageSquareText, Send, Ticket, TicketCheck, X } from "lucide-react";
@@ -89,6 +90,7 @@ export default function SupportWidget() {
   const [vw, setVw] = useState({ w: 0, h: 0 });
   const drag = useRef<{ x: number; y: number; right: number; bottom: number; moved: boolean } | null>(null);
   const dragged = useRef(false);
+  const tilt = useVelocityTilt();
   useEffect(() => {
     const measure = () => setVw({ w: window.innerWidth, h: window.innerHeight });
     const frame = requestAnimationFrame(() => {
@@ -111,6 +113,7 @@ export default function SupportWidget() {
     const r = e.currentTarget.getBoundingClientRect();
     drag.current = { x: e.clientX, y: e.clientY, right: window.innerWidth - r.right, bottom: window.innerHeight - r.bottom, moved: false };
     dragged.current = false;
+    tilt.start(e.clientX);
     e.currentTarget.setPointerCapture(e.pointerId);
   }
   function onFabMove(e: React.PointerEvent<HTMLButtonElement>) {
@@ -119,11 +122,13 @@ export default function SupportWidget() {
     const dx = e.clientX - d.x, dy = e.clientY - d.y;
     if (!d.moved && Math.hypot(dx, dy) < 5) return;
     d.moved = true;
+    tilt.move(e.clientX);
     setPos(clampPos({ right: d.right - dx, bottom: d.bottom - dy }));
   }
   function onFabUp(e: React.PointerEvent<HTMLButtonElement>) {
     const d = drag.current;
     drag.current = null;
+    tilt.end();
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     if (!d?.moved) return;
     dragged.current = true;
@@ -490,10 +495,10 @@ export default function SupportWidget() {
       )}
       <button type="button" onClick={() => { if (dragged.current) { dragged.current = false; return; } setOpen((o) => !o); if (!open) void loadHome(); }} aria-label={open ? "Close support" : "Open support"}
         title={open ? undefined : "Support. Drag to move"}
-        onPointerDown={onFabDown} onPointerMove={onFabMove} onPointerUp={onFabUp} onPointerCancel={() => { drag.current = null; }}
+        onPointerDown={onFabDown} onPointerMove={onFabMove} onPointerUp={onFabUp} onPointerCancel={() => { drag.current = null; tilt.end(); }}
         className={cx("print:hidden fixed z-[80] w-[52px] h-[52px] rounded-full bg-[#8B2E3A] text-white shadow-[0_10px_30px_rgba(0,0,0,0.25)] grid place-items-center hover:bg-[#70232E] transition-colors touch-none select-none cursor-grab active:cursor-grabbing", !fab && "bottom-5 right-5 sm:bottom-6 sm:right-6")}
         style={fab ? { right: fab.right, bottom: fab.bottom } : { marginBottom: "env(safe-area-inset-bottom, 0px)" }}>
-        {open ? <X size={22} /> : <MessageSquare size={21} />}
+        <span className="grid place-items-center" style={tilt.style}>{open ? <X size={22} /> : <MessageSquare size={21} />}</span>
         {!open && (unread > 0 || ticketDot) && <span className="absolute -top-0.5 -right-0.5 min-w-[19px] h-[19px] px-1 rounded-full bg-neutral-900 text-white ring-2 ring-[#8B2E3A] text-[10.5px] font-bold grid place-items-center">{unread || "•"}</span>}
       </button>
     </>

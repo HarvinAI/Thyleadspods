@@ -1065,6 +1065,19 @@ async function handleGet(req: NextRequest) {
     };
     const counts: Record<string, number> = Object.fromEntries(Object.entries(lists).map(([k, v]) => [k, v.length]));
     counts.rules = rules.length;
+    const ruleDtos = () => rules.map((r) => ({ id: r.id, field: r.field, op: r.op, value: r.value, active: r.active, label: describeRule(r), by: r.createdBy || "", at: iso(r.createdAt) }));
+    if (sp.get("all") === "1") {
+      const CAP = 3000;
+      const out: Record<string, X[]> = {};
+      const truncated: Record<string, boolean> = {};
+      for (const [k, v] of Object.entries(lists)) { out[k] = v.slice(0, CAP); truncated[k] = v.length > CAP; }
+      const nameless = Object.values(out).flat().filter((i) => !i.domain && i.name).slice(0, 2000);
+      if (nameless.length) {
+        const found = await domainsForNames(nameless.map((i) => i.name), me0.projectIds);
+        for (const i of nameless) i.logoDomain = found.get(nameKey(i.name)) || "";
+      }
+      return NextResponse.json({ ...base, counts, lists: out, truncated, rules: ruleDtos(), fields: RULE_FIELDS, ops: RULE_OPS });
+    }
     if (tab === "rules") return NextResponse.json({ ...base, counts, rules: rules.map((r) => ({ id: r.id, field: r.field, op: r.op, value: r.value, active: r.active, label: describeRule(r), by: r.createdBy || "", at: iso(r.createdAt) })), fields: RULE_FIELDS, ops: RULE_OPS });
     const ql = q.toLowerCase();
     const all = (lists[tab] || []).filter((i) => !ql || i.name.toLowerCase().includes(ql) || i.domain.includes(ql));

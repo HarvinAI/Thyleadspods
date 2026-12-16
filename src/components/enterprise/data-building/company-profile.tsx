@@ -1,5 +1,6 @@
 "use client";
 
+import { ProgressButton } from "@/components/ui/motion";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Briefcase, Building, Check, Globe, Loader2, Pencil, Plus, ShieldBan, Sparkles, Trash2, Trophy } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -308,10 +309,10 @@ function useAutofill(actor: string) {
 
 function FillButton({ fill, onClick }: { fill: Fill; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} disabled={fill.busy}
-      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:border-[#8B2E3A]/40 hover:text-[#8B2E3A] disabled:opacity-70">
-      {fill.busy ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}{fill.busy ? "Reading website…" : "Fill from website"}
-    </button>
+    <ProgressButton type="button" onClick={onClick} busy={fill.busy} title={fill.busy ? "Reading website…" : undefined}
+      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:border-[#8B2E3A]/40 hover:text-[#8B2E3A]">
+      <Sparkles size={13} />Fill from website
+    </ProgressButton>
   );
 }
 

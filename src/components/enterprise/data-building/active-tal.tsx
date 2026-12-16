@@ -1,5 +1,6 @@
 "use client";
 
+import { SquashSwitch } from "@/components/ui/motion";
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import WatchlistButton from "@/components/enterprise/data-building/watchlist-button";
 import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
@@ -73,12 +74,10 @@ const join = (v: string[]) => v.join("|");
 
 export function Toggle({ on, onChange, label, sub }: { on: boolean; onChange: (v: boolean) => void; label: string; sub?: string }) {
   return (
-    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex items-center gap-3 text-left">
-      <span className={cx("relative w-11 h-6 rounded-full transition-colors shrink-0", on ? "bg-[#8B2E3A]" : "bg-slate-300")}>
-        <span className={cx("absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all", on ? "left-[22px]" : "left-0.5")} />
-      </span>
-      <span><span className="block text-[13.5px] font-semibold text-slate-800">{label}</span>{sub && <span className="block text-[12px] text-slate-500">{sub}</span>}</span>
-    </button>
+    <div className="flex items-center gap-3 text-left">
+      <SquashSwitch on={on} onChange={onChange} label={label} />
+      <button type="button" onClick={() => onChange(!on)} className="text-left"><span className="block text-[13.5px] font-semibold text-slate-800">{label}</span>{sub && <span className="block text-[12px] text-slate-500">{sub}</span>}</button>
+    </div>
   );
 }
 

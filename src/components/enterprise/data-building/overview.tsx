@@ -2,12 +2,13 @@
 
 import type { ReactNode } from "react";
 import {
-  AlertTriangle, Archive, ArrowRight, ArrowUpRight, BadgeCheck, CheckCircle2, Clock, FileUp, ListChecks, Pencil,
+  Archive, ArrowRight, BadgeCheck, ChevronRight, Clock, FileUp, ListChecks,
   ShieldBan, Sparkles, Target, UserCheck, UserMinus, Users, XCircle,
 } from "lucide-react";
+import { SkeletonHandoff } from "@/components/ui/motion";
 import { cx } from "@/components/enterprise/head/kit";
 import { GhostBtn, Modal, fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
-import type { Base, ProfileOption, Summary } from "@/components/enterprise/data-building/shared";
+import type { Base, Summary } from "@/components/enterprise/data-building/shared";
 import { summary, useRuns } from "@/components/enterprise/data-building/builds-list";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
@@ -55,20 +56,23 @@ export function CapacityModal({ used, limit, onClose }: { used: number; limit: n
   );
 }
 
-function Heading({ title, sub, link }: { title: string; sub?: string; link?: { label: string; onClick: () => void } }) {
+function Panel({ title, sub, link, children, className }: { title: string; sub?: string; link?: { label: string; onClick: () => void }; children: ReactNode; className?: string }) {
   return (
-    <div className="flex items-end justify-between gap-4 mb-3">
-      <div className="min-w-0">
-        <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-slate-900">{title}</h2>
-        {sub && <p className="text-[12.5px] text-slate-500 mt-0.5">{sub}</p>}
-      </div>
-      {link && (
-        <button type="button" onClick={link.onClick}
-          className={cx("group inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#8B2E3A] hover:opacity-80 rounded shrink-0", RING)}>
-          {link.label}<ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
-        </button>
-      )}
-    </div>
+    <section className={cx(CARD, "overflow-hidden", className)}>
+      <header className="flex items-center justify-between gap-4 px-5 pt-4 pb-3">
+        <div className="min-w-0">
+          <h2 className="text-[14.5px] font-semibold tracking-[-0.01em] text-slate-900">{title}</h2>
+          {sub && <p className="text-[12.5px] text-slate-500 mt-0.5">{sub}</p>}
+        </div>
+        {link && (
+          <button type="button" onClick={link.onClick}
+            className={cx("group inline-flex items-center gap-1 text-[12.5px] font-semibold text-[#8B2E3A] hover:opacity-80 rounded shrink-0", RING)}>
+            {link.label}<ArrowRight size={13} className="transition-transform group-hover:translate-x-0.5" />
+          </button>
+        )}
+      </header>
+      {children}
+    </section>
   );
 }
 
@@ -118,35 +122,39 @@ function StartPanel({ onStart }: { onStart: (j: "enrich" | "generate") => void }
   );
 }
 
-function Pipeline({ stages }: { stages: Array<{ key: string; label: string; value: number | null; onClick: () => void }> }) {
-  const top = Math.max(1, ...stages.map((x) => x.value || 0));
+type Stage = { key: string; label: string; value: number | null; onClick: () => void };
+
+function Funnel({ stages }: { stages: Stage[] }) {
   return (
-    <section>
-      <Heading title="Data pipeline" sub="Conversion from total companies to contactable decision makers" />
-      <div className={cx(CARD, "grid grid-cols-2 @min-[760px]:grid-cols-3 overflow-hidden", stages.length > 3 && "@min-[1100px]:grid-cols-6")}>
+    <Panel title="Data pipeline" sub="From every company in your database to the ones worth reaching">
+      <div className="flex flex-col @min-[760px]:flex-row border-t border-slate-100">
         {stages.map((x, i) => {
           const prev = i > 0 ? stages[i - 1].value : null;
           const conv = prev && x.value !== null && x.value <= prev ? Math.round((x.value / prev) * 100) : null;
-          const w = x.value ? Math.max(2, Math.round((x.value / top) * 100)) : 0;
           return (
-            <button key={x.key} type="button" onClick={x.onClick}
-              className="group relative text-left px-5 py-4 border-b border-r border-slate-100 -mb-px -mr-px hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50 transition-colors">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11.5px] font-medium uppercase tracking-[0.06em] text-slate-500 truncate">{x.label}</p>
-                <ArrowUpRight size={13} className="text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
-              </div>
-              <p className="text-[24px] leading-none font-semibold tracking-[-0.02em] text-slate-900 tabular-nums mt-3">{x.value === null ? "–" : x.value.toLocaleString()}</p>
-              <div className="h-1 rounded-full bg-slate-100 mt-3.5 overflow-hidden">
-                <div className={cx("h-full rounded-full", i === 0 ? "bg-slate-400" : "bg-[#8B2E3A]")} style={{ width: `${w}%` }} />
-              </div>
-              <p className="text-[12px] text-slate-500 mt-2 tabular-nums">
-                {i === 0 ? "All companies" : conv === null ? "No change yet" : <><span className="font-semibold text-slate-700">{conv}%</span> of previous</>}
-              </p>
-            </button>
+            <div key={x.key} className="relative flex-1 min-w-0 flex">
+              {i > 0 && (
+                <span aria-hidden className="hidden @min-[760px]:grid absolute -left-3 top-1/2 -translate-y-1/2 z-10 place-items-center w-6 h-6 rounded-full bg-white ring-1 ring-slate-200 text-slate-400">
+                  <ChevronRight size={13} />
+                </span>
+              )}
+              <button type="button" onClick={x.onClick}
+                className={cx("group flex-1 min-w-0 text-left px-5 py-4 hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50 transition-colors",
+                  i > 0 && "border-t @min-[760px]:border-t-0 @min-[760px]:border-l border-slate-100")}>
+                <p className="text-[12px] font-medium text-slate-500 truncate group-hover:text-slate-800 transition-colors">{x.label}</p>
+                <p className="text-[26px] leading-none font-semibold tracking-[-0.02em] text-slate-900 tabular-nums mt-2.5">{x.value === null ? "–" : x.value.toLocaleString()}</p>
+                <p className="text-[12px] text-slate-500 mt-2 tabular-nums h-[18px]">
+                  {i === 0 ? "Total" : conv === null ? "" : (
+                    <span className={cx("inline-flex items-center h-[18px] px-1.5 rounded font-semibold",
+                      conv >= 100 ? "bg-slate-100 text-slate-600" : "bg-[#8B2E3A]/10 text-[#8B2E3A]")}>{conv}% kept</span>
+                  )}
+                </p>
+              </button>
+            </div>
           );
         })}
       </div>
-    </section>
+    </Panel>
   );
 }
 
@@ -168,177 +176,119 @@ function Pill({ cls, dot, pulse, children }: { cls: string; dot: string; pulse?:
   );
 }
 
-function ListsTable({ runs, ctx }: { runs: Run[] | null; ctx: Ctx }) {
-  const th = "px-4 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 whitespace-nowrap";
-  if (runs === null) return <div className={cx(CARD, "p-4 space-y-2")}>{[0, 1, 2].map((i) => <div key={i} className="h-10 rounded-md bg-slate-100 animate-pulse" />)}</div>;
-  if (runs.length === 0) {
-    return (
-      <div className={cx(CARD, "px-6 py-12 flex flex-col items-center text-center")}>
-        <span className="grid place-items-center w-10 h-10 rounded-lg bg-slate-50 ring-1 ring-slate-200 text-slate-400"><ListChecks size={18} /></span>
-        <p className="text-[14px] font-semibold text-slate-900 mt-3">No lists yet</p>
-        <p className="text-[13px] text-slate-500 mt-1 max-w-[46ch]">Enrich a file you already have, or create a list from your Target Profile.</p>
-      </div>
-    );
-  }
+function Empty({ icon: Icon, title, text }: { icon: React.ComponentType<{ size?: number }>; title?: string; text: string }) {
   return (
-    <div className={cx(CARD, "overflow-hidden")}>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left">
-          <thead className="bg-slate-50 border-b border-slate-200">
-            <tr>
-              <th className={th}>Name</th>
-              <th className={th}>Status</th>
-              <th className={cx(th, "hidden @min-[820px]:table-cell")}>Created</th>
-              <th className={cx(th, "text-right")}>Companies</th>
-              <th className={cx(th, "text-right hidden @min-[700px]:table-cell")}>People</th>
-              {!DATA_BUILDING_ONLY && <th className={cx(th, "text-right")}>In Target List</th>}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {runs.map((r) => {
-              const s = summary(r);
-              const st = STATE[r.status] || STATE.queued;
-              const open = () => ctx.go("builds", { build: r.id });
-              const Icon = r.journey === "enrich" ? FileUp : Sparkles;
-              return (
-                <tr key={r.id} onClick={open} onKeyDown={(e) => { if (e.key === "Enter") open(); }} tabIndex={0}
-                  className="group cursor-pointer hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50 transition-colors">
-                  <td className="px-4 py-3 max-w-0 w-[40%]">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="grid place-items-center w-8 h-8 rounded-lg bg-slate-50 ring-1 ring-slate-200 text-slate-500 shrink-0"><Icon size={15} /></span>
-                      <div className="min-w-0">
-                        <p className="text-[13.5px] font-medium text-slate-900 truncate group-hover:text-[#8B2E3A] transition-colors" title={r.name}>{r.name}</p>
-                        <p className="text-[12px] text-slate-500 truncate" title={s.criteria}>{r.journey === "enrich" ? "Enrichment" : "New list"}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    {s.live
-                      ? <Pill cls={STATE.running.pill} dot={STATE.running.dot} pulse>{s.step}, {s.pct}%</Pill>
-                      : <Pill cls={st.pill} dot={st.dot}>{st.label}</Pill>}
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap text-[13px] text-slate-600 hidden @min-[820px]:table-cell">
-                    {fmtAgo(r.createdAt)}{r.actorName ? <span className="text-slate-400"> by {r.actorName}</span> : null}
-                  </td>
-                  <td className="px-4 py-3 text-right text-[13.5px] font-medium text-slate-900 tabular-nums">{s.stats[0].value.toLocaleString()}</td>
-                  <td className="px-4 py-3 text-right text-[13.5px] text-slate-700 tabular-nums hidden @min-[700px]:table-cell">{s.stats[1].value.toLocaleString()}</td>
-                  {!DATA_BUILDING_ONLY && <td className="px-4 py-3 text-right text-[13.5px] text-slate-700 tabular-nums">{s.stats[2].value.toLocaleString()}</td>}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+    <div className="px-6 py-10 flex flex-col items-center text-center border-t border-slate-100">
+      <span className="grid place-items-center w-10 h-10 rounded-lg bg-slate-50 ring-1 ring-slate-200 text-slate-400"><Icon size={18} /></span>
+      {title && <p className="text-[14px] font-semibold text-slate-900 mt-3">{title}</p>}
+      <p className="text-[13px] text-slate-500 mt-1 max-w-[46ch]">{text}</p>
     </div>
   );
 }
 
-type AttentionItem = { key: string; count: number; text: string; none: string; action: string; icon: React.ComponentType<{ size?: number }>; onClick: () => void };
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
-function Attention({ items }: { items: AttentionItem[] }) {
-  const open = items.filter((x) => x.count > 0).length;
+function RecentLists({ runs, ctx }: { runs: Run[] | null; ctx: Ctx }) {
   return (
-    <section>
-      <Heading title="Needs your attention" sub={open ? `${open} ${open === 1 ? "item" : "items"} to act on` : "You're all caught up"} />
-      <ul className={cx(CARD, "divide-y divide-slate-100 overflow-hidden")}>
-        {items.map((x) => {
-          const Icon = x.count ? x.icon : CheckCircle2;
-          return (
-            <li key={x.key} className="flex items-center gap-4 px-4 py-3.5">
-              <span className={cx("grid place-items-center w-9 h-9 rounded-lg shrink-0 ring-1",
-                x.count ? "bg-amber-50 text-amber-700 ring-amber-200" : "bg-emerald-50 text-emerald-600 ring-emerald-200")}>
-                <Icon size={16} />
-              </span>
-              <div className="flex-1 min-w-0">
-                {x.count > 0
-                  ? <p className="text-[13.5px] text-slate-700"><span className="font-semibold text-slate-900 tabular-nums">{x.count.toLocaleString()}</span> {x.text}</p>
-                  : <p className="text-[13.5px] text-slate-500">{x.none}</p>}
-              </div>
-              {x.count > 0 && (
-                <button type="button" onClick={x.onClick}
-                  className={cx("inline-flex items-center gap-1 h-8 px-3 rounded-lg border border-slate-300 bg-white text-[12.5px] font-semibold text-slate-800 hover:bg-slate-50 whitespace-nowrap shrink-0 transition-colors", RING)}>
-                  {x.action}<ArrowRight size={13} />
-                </button>
-              )}
+    <Panel title="Recent lists" link={{ label: "View all lists", onClick: () => ctx.go("builds") }}>
+      <SkeletonHandoff ready={runs !== null} skeleton={
+        <ul className="divide-y divide-slate-100 border-t border-slate-100">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <li key={i} className="flex items-center gap-3.5 px-5 py-3">
+              <span className="w-9 h-9 rounded-lg skln shrink-0" />
+              <div className="flex-1 space-y-1.5"><div className="h-3.5 w-1/3 rounded skln" /><div className="h-3 w-1/2 rounded skln" /></div>
+              <span className="w-16 h-6 rounded-md skln" />
             </li>
-          );
-        })}
-      </ul>
-    </section>
+          ))}
+        </ul>}>
+      {runs === null ? null : runs.length === 0 ? (
+        <Empty icon={ListChecks} title="No lists yet" text="Create a list from your Target Profile, or enrich a file you already have." />
+      ) : (
+        <ul className="divide-y divide-slate-100 border-t border-slate-100">
+          {runs.map((r) => {
+            const s = summary(r);
+            const st = STATE[r.status] || STATE.queued;
+            const open = () => ctx.go("builds", { build: r.id });
+            const Icon = r.journey === "enrich" ? FileUp : Sparkles;
+            const companies = s.stats[0].value;
+            const people = s.stats[1].value;
+            const inTal = s.stats[2]?.value || 0;
+            return (
+              <li key={r.id}>
+                <button type="button" onClick={open}
+                  className="group w-full flex items-center gap-3.5 px-5 py-3 text-left hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50 transition-colors">
+                  <span className={cx("grid place-items-center w-9 h-9 rounded-lg ring-1 shrink-0",
+                    r.journey === "enrich" ? "bg-amber-50 text-amber-600 ring-amber-200" : "bg-[#8B2E3A]/10 text-[#8B2E3A] ring-[#8B2E3A]/20")}>
+                    <Icon size={15} />
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[13.5px] font-medium text-slate-900 truncate group-hover:text-[#8B2E3A] transition-colors" title={r.name}>{r.name}</p>
+                    <p className="text-[12px] text-slate-500 truncate mt-0.5">
+                      {r.journey === "enrich" ? "Enrichment" : "New list"} · {fmtAgo(r.createdAt)}{r.actorName ? ` by ${r.actorName}` : ""}
+                    </p>
+                  </div>
+                  <div className="hidden @min-[620px]:block text-right shrink-0">
+                    <p className="text-[13px] font-medium text-slate-900 tabular-nums">{plural(companies, "company", "companies")}</p>
+                    <p className="text-[12px] text-slate-500 tabular-nums mt-0.5">
+                      {plural(people, "person", "people")}{!DATA_BUILDING_ONLY && inTal ? ` · ${inTal.toLocaleString()} in Target List` : ""}
+                    </p>
+                  </div>
+                  <div className="w-[132px] flex justify-end shrink-0">
+                    {s.live
+                      ? <Pill cls={STATE.running.pill} dot={STATE.running.dot} pulse>{s.step}, {s.pct}%</Pill>
+                      : <Pill cls={st.pill} dot={st.dot}>{st.label}</Pill>}
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      </SkeletonHandoff>
+    </Panel>
   );
 }
 
-function Profiles({ profiles, loading, onEdit, onNew }: { profiles: ProfileOption[]; loading: boolean; onEdit: (id: string) => void; onNew: () => void }) {
-  return (
-    <section>
-      <Heading title="Target Profiles" link={{ label: "New profile", onClick: onNew }} />
-      <div className={cx(CARD, "overflow-hidden")}>
-        {loading ? <div className="p-4 space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-8 rounded-md bg-slate-100 animate-pulse" />)}</div>
-          : profiles.length === 0 ? (
-            <div className="px-5 py-8 text-center">
-              <span className="inline-grid place-items-center w-9 h-9 rounded-lg bg-slate-50 ring-1 ring-slate-200 text-slate-400"><Target size={16} /></span>
-              <p className="text-[13px] text-slate-500 mt-2.5">No Target Profiles yet. A profile describes the companies and people you sell to.</p>
-            </div>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {profiles.slice(0, 6).map((p) => {
-                const on = p.status === "active";
-                return (
-                  <li key={p.id}>
-                    <button type="button" onClick={() => onEdit(p.id)} className="group w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50 transition-colors">
-                      <span className="grid place-items-center w-7 h-7 rounded-md bg-orange-50 text-[#8B2E3A] ring-1 ring-orange-200 text-[12px] font-semibold shrink-0">
-                        {(p.name || "U").trim().charAt(0).toUpperCase()}
-                      </span>
-                      <p className="flex-1 min-w-0 text-[13.5px] font-medium text-slate-800 truncate">{p.name || "Untitled profile"}</p>
-                      <span className={cx("inline-flex items-center gap-1 text-[11.5px] font-medium shrink-0", on ? "text-emerald-700" : "text-slate-500")}>
-                        <span className={cx("w-1.5 h-1.5 rounded-full", on ? "bg-emerald-500" : "bg-slate-300")} />{on ? "Active" : "Paused"}
-                      </span>
-                      <Pencil size={13} className="text-slate-300 group-hover:text-slate-600 shrink-0 transition-colors" />
-                    </button>
-                  </li>
-                );
-              })}
-              {profiles.length > 6 && <li className="px-4 py-2.5 text-[12.5px] text-slate-500">+{profiles.length - 6} more</li>}
-            </ul>
-          )}
-      </div>
-    </section>
-  );
+function collapse(items: Activity[]) {
+  const out: Array<Activity & { times: number }> = [];
+  for (const x of items) {
+    const last = out[out.length - 1];
+    if (last && last.kind === x.kind && last.title === x.title) last.times++;
+    else out.push({ ...x, times: 1 });
+  }
+  return out;
 }
 
 function ActivityList({ items, onAll }: { items: Activity[]; onAll: () => void }) {
+  const list = collapse(items).slice(0, 5);
   return (
-    <section>
-      <Heading title="Recent activity" link={{ label: "View all", onClick: onAll }} />
-      <div className={CARD}>
-        {items.length === 0 ? (
-          <div className="px-5 py-8 text-center">
-            <span className="inline-grid place-items-center w-9 h-9 rounded-lg bg-slate-50 ring-1 ring-slate-200 text-slate-400"><Clock size={16} /></span>
-            <p className="text-[13px] text-slate-500 mt-2.5">No activity yet. Uploads, list builds and Target List changes appear here.</p>
-          </div>
-        ) : (
-          <ol className="px-4 py-3">
-            {items.slice(0, 6).map((x, i, all) => {
-              const ic = ACTIVITY_ICON[x.kind] || { icon: Clock, cls: "bg-slate-100 text-slate-600" };
-              const Icon = ic.icon;
-              return (
-                <li key={i} className="relative flex gap-3 pb-4 last:pb-0">
-                  {i < all.length - 1 && <span aria-hidden className="absolute left-[13px] top-8 bottom-1 w-px bg-slate-200" />}
-                  <span className={cx("relative grid place-items-center w-[27px] h-[27px] rounded-full shrink-0", ic.cls)}><Icon size={13} /></span>
-                  <div className="flex-1 min-w-0 pt-0.5">
-                    <div className="flex items-baseline gap-3">
-                      <p className="flex-1 min-w-0 text-[13px] font-medium text-slate-900 truncate">{x.title}</p>
-                      <span className="text-[11.5px] text-slate-400 whitespace-nowrap tabular-nums">{fmtAgo(x.at)}</span>
-                    </div>
-                    {(x.detail || x.actor) && <p className="text-[12.5px] text-slate-500 truncate mt-0.5">{x.detail || `by ${x.actor}`}</p>}
+    <Panel title="Recent activity" link={{ label: "View all", onClick: onAll }}>
+      {list.length === 0 ? (
+        <Empty icon={Clock} text="No activity yet. Uploads, list builds and Target List changes appear here." />
+      ) : (
+        <ol className="border-t border-slate-100 px-5 py-4">
+          {list.map((x, i) => {
+            const ic = ACTIVITY_ICON[x.kind] || { icon: Clock, cls: "bg-slate-100 text-slate-600" };
+            const Icon = ic.icon;
+            return (
+              <li key={i} className="relative flex gap-3 pb-4 last:pb-0">
+                {i < list.length - 1 && <span aria-hidden className="absolute left-[13px] top-8 bottom-1 w-px bg-slate-200" />}
+                <span className={cx("relative grid place-items-center w-[27px] h-[27px] rounded-full shrink-0", ic.cls)}><Icon size={13} /></span>
+                <div className="flex-1 min-w-0 pt-0.5">
+                  <div className="flex items-baseline gap-2">
+                    <p className="flex-1 min-w-0 text-[13px] font-medium text-slate-900 truncate">
+                      {x.title}{x.times > 1 && <span className="ml-1.5 text-[11.5px] font-medium text-slate-400 tabular-nums">×{x.times}</span>}
+                    </p>
+                    <span className="text-[11.5px] text-slate-400 whitespace-nowrap tabular-nums">{fmtAgo(x.at)}</span>
                   </div>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </div>
-    </section>
+                  {(x.detail || x.actor) && <p className="text-[12.5px] text-slate-500 truncate mt-0.5">{x.detail || `by ${x.actor}`}</p>}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </Panel>
   );
 }
 
@@ -346,11 +296,9 @@ export default function Overview({ ctx, data, error, onStart }: { ctx: Ctx; data
   const allRuns = useRuns(ctx.actor, ctx.version, 50);
   const runs = allRuns ? allRuns.slice(0, 6) : null;
   const m = data?.metrics;
-  const a = data?.attention;
   const sm = data?.summary;
-  const empty = !!m && m.active === 0;
 
-  const allStages = [
+  const allStages: Stage[] = [
     { key: "db", label: "In your database", value: sm ? sm.accounts : null, onClick: () => ctx.go("candidates") },
     { key: "scored", label: "Scored", value: sm ? sm.scored : null, onClick: () => ctx.go("candidates") },
     { key: "fit", label: "High fit", value: sm ? sm.relevant : null, onClick: () => ctx.go("candidates", { status: "relevant" }) },
@@ -360,33 +308,17 @@ export default function Overview({ ctx, data, error, onStart }: { ctx: Ctx; data
   ];
   const stages = DATA_BUILDING_ONLY ? allStages.filter((x) => x.key === "db" || x.key === "scored" || x.key === "fit") : allStages;
 
-  const allAttention: AttentionItem[] = [
-    { key: "recs", icon: Sparkles, count: a?.recommendations || 0, text: "new companies match your Target Profile and are ready for review", none: "No new matches to review", action: "Review matches", onClick: () => ctx.go("candidates", { status: "relevant" }) },
-    { key: "review", icon: AlertTriangle, count: a?.review || 0, text: "Target List companies no longer meet your criteria or are missing key data", none: empty ? "No companies in your Target List yet" : "Target List companies are up to date", action: "Review companies", onClick: () => ctx.go("tal", { card: "review" }) },
-    { key: "people", icon: Users, count: a?.noStakeholders || 0, text: "Target List companies have no relevant people mapped", none: empty ? "People are mapped once companies are in your Target List" : "Every Target List company has people mapped", action: "Find people", onClick: () => ctx.go("tal", { card: "nostake" }) },
-  ];
-  const attention = DATA_BUILDING_ONLY ? allAttention.filter((x) => x.key === "recs") : allAttention;
-
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {error && <p className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
 
       <StartPanel onStart={onStart} />
 
-      <Pipeline stages={stages} />
+      <Funnel stages={stages} />
 
-      <div className="grid grid-cols-1 @min-[1100px]:grid-cols-[minmax(0,1fr)_360px] gap-8 items-start">
-        <div className="space-y-8 min-w-0">
-          <section>
-            <Heading title="Recent lists" link={{ label: "View all lists", onClick: () => ctx.go("builds") }} />
-            <ListsTable runs={runs} ctx={ctx} />
-          </section>
-          <Attention items={attention} />
-        </div>
-        <div className="space-y-8 min-w-0">
-          <Profiles profiles={data?.profileOptions || []} loading={!data} onEdit={ctx.editProfile} onNew={() => ctx.createProfile()} />
-          <ActivityList items={data?.activity || []} onAll={() => ctx.go("activity")} />
-        </div>
+      <div className="grid grid-cols-1 @min-[1100px]:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
+        <RecentLists runs={runs} ctx={ctx} />
+        <ActivityList items={data?.activity || []} onAll={() => ctx.go("activity")} />
       </div>
     </div>
   );
