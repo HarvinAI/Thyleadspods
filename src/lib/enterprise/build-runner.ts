@@ -1464,7 +1464,7 @@ async function finish(run: Run) {
     : waiting > 0 ? `Lead search for ${waiting.toLocaleString()} account${waiting === 1 ? "" : "s"} could not run because the lead provider's limit was reached. Run the build again to find them.` : "";
   const premiumShort = (run.counts.premiumShort || 0) + (run.counts.creditsShort || 0);
   const credits = premiumShort ? await shortMessageFor(run, premiumShort) : "";
-  const full = run.counts.sheetFull ? "Everything is saved in this list, but your workspace's account sheet has reached its size limit, so these companies weren't copied to the Accounts tab." : "";
+  const full = run.counts.sheetFull ? "Everything is saved in this list, but it couldn't all be copied to your workspace's Accounts and Leads tabs yet. It will be copied automatically shortly." : "";
   await save(run, { followUp: [], finishedAt: new Date(), leadRetryAt: retryAt, message: credits || paused || full || (failed ? `${failed.toLocaleString()} research step${failed === 1 ? "" : "s"} could not finish, so some values are still empty. Everything else is ready. Click Retry to run them again.` : empty) });
   await DataBuildingActivity.create({
     companyId: run.companyId, projectIds: [run.projectId], kind: "generate", actor: run.actor, actorName: run.actorName,
@@ -1923,7 +1923,7 @@ async function recopyFullSheets() {
     try {
       await fill(run);
       if (run.counts.sheetFull) continue;
-      const message = /account sheet has reached its size limit/.test(run.message || "") ? "" : run.message || "";
+      const message = /account sheet has reached its size limit|couldn't all be copied to your workspace/.test(run.message || "") ? "" : run.message || "";
       await BuildRun.updateOne({ id: run.id, status: { $nin: ["queued", "running"] } }, { $set: { "counts.sheetFull": 0, "counts.fieldsFilled": run.counts.fieldsFilled || 0, message } });
     } catch {}
   }

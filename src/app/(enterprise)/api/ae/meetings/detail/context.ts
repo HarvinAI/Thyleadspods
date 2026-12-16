@@ -114,16 +114,16 @@ async function settled<T>(p: Promise<T>, fallback: T, ms = 6000): Promise<T> {
 
 async function findLeadRow(projectIds: string[], email: string): Promise<Record<string, unknown> | null> {
   if (!projectIds.length || !email) return null;
-  const rx = { $regex: `^${escapeRx(email)}$`, $options: "i" };
+  const want = email.trim().toLowerCase();
   const keys = ["email", "Email", "Email Address", "email address", "emailAddress", "work_email", "Work Email", "Business Email", "Contact Email", "contactEmail", "E-mail"];
-  const rows = await LeadsSheet.aggregate([
-    { $match: { projectId: { $in: projectIds } } },
-    { $project: { rows: 1 } },
-    { $unwind: "$rows" },
-    { $match: { $or: keys.map((k) => ({ [`rows.extras.${k}`]: rx })) } },
-    { $limit: 1 },
-  ]).catch(() => []) as Array<{ rows?: { extras?: Record<string, unknown> } }>;
-  return rows[0]?.rows?.extras || null;
+  for (const projectId of projectIds) {
+    const sheet = await LeadsSheet.findOne({ projectId }).select("rows.extras").lean<{ rows?: Array<{ extras?: Record<string, unknown> }> } | null>().catch(() => null);
+    for (const r of sheet?.rows || []) {
+      const x = r.extras || {};
+      if (keys.some((k) => String(x[k] ?? "").trim().toLowerCase() === want)) return x;
+    }
+  }
+  return null;
 }
 
 async function campaignIds(me: AeIdentity): Promise<number[]> {

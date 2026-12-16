@@ -97,7 +97,7 @@ type SheetLite = { projectId: string; rows?: Array<{ id: string; extras?: Record
 async function leadProjectsInScope(actor: string, onlyProjectId: string): Promise<Array<{ id: string; clientName: string }>> {
   const projects = await Project.find(onlyProjectId ? { id: onlyProjectId } : await scopeFor(actor)).select("id clientName").lean<Array<{ id: string; clientName?: string }>>();
   if (projects.length === 0) return [];
-  const sheets = await LeadsSheet.find({ projectId: { $in: projects.map((p) => p.id) }, "rows.0": { $exists: true } })
+  const sheets = await LeadsSheet.find({ projectId: { $in: projects.map((p) => p.id) }, $or: [{ "rows.0": { $exists: true } }, { "ext.rows.n": { $gt: 0 } }] })
     .select("projectId columns").lean<SheetLite[]>();
   const withPhone = new Set(sheets.filter((sh) => (sh.columns || []).some((c) => PHONE_KEY.test(c.key) || PHONE_KEY.test(c.label || ""))).map((sh) => sh.projectId));
   return projects.filter((p) => withPhone.has(p.id)).map((p) => ({ id: p.id, clientName: p.clientName || p.id }));

@@ -1,4 +1,5 @@
 import mongoose, { Schema } from "mongoose";
+import { attachChunking } from "@/lib/models/sheet-chunks";
 
 const modelName = "LeadsSheet";
 
@@ -54,7 +55,10 @@ const LeadsSheetSchema = new Schema({
   },
   updatedAt: { type: Date, default: null },
   templateCustomLeadsCols: { type: Array, default: undefined },
+  ext: { type: Schema.Types.Mixed, default: undefined },
 }, { strict: false, timestamps: true });
+
+attachChunking(LeadsSheetSchema, "leads", ["rows", "rejectedRows"]);
 
 if (mongoose.models[modelName]) delete mongoose.models[modelName];
 const schemas = mongoose as unknown as { modelSchemas?: Record<string, unknown> };

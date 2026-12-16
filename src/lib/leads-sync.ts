@@ -223,10 +223,7 @@ export async function syncLeadsFromGoogleSheet(args: {
   if (existing) {
     await LeadsSheet.updateOne({ _id: existing._id }, { $set });
   } else {
-    await LeadsSheet.create({
-      projectId: args.projectId,
-      ...$set,
-    });
+    await LeadsSheet.updateOne({ projectId: args.projectId }, { $set: { projectId: args.projectId, ...$set } }, { upsert: true });
   }
 
   return {

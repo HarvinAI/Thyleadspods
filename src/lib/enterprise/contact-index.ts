@@ -51,9 +51,11 @@ export async function indexContacts(opts: { full?: boolean } = {}): Promise<{ sh
   await connectDB();
   const startedAt = new Date();
   const since = opts.full ? null : await stateOf();
-  const cursor = LeadsSheet.find(since ? { updatedAt: { $gte: since } } : {}).select("projectId rows").lean().cursor();
+  const list = await LeadsSheet.collection.find(since ? { updatedAt: { $gte: since } } : {}, { projection: { projectId: 1 } }).toArray();
   let sheets = 0, contacts = 0;
-  for await (const sheet of cursor as AsyncIterable<{ projectId: string; rows?: Array<{ extras?: Record<string, unknown> }> }>) {
+  for (const ref of list) {
+    const sheet = await LeadsSheet.findOne({ projectId: String(ref.projectId || "") }).select("projectId rows").lean<{ projectId: string; rows?: Array<{ extras?: Record<string, unknown> }> } | null>().catch(() => null);
+    if (!sheet) continue;
     sheets += 1;
     const ops: Array<Record<string, unknown>> = [];
     for (const r of sheet.rows || []) {

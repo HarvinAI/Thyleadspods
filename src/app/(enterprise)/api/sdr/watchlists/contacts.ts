@@ -108,11 +108,9 @@ export async function loadContactSet(me: SdrIdentity, id: string, override?: unk
     const rowIds = links.map((l) => l.leadRowId).filter(Boolean) as string[];
     const extrasByRow = new Map<string, Record<string, string>>();
     if (rowIds.length > 0) {
-      const agg = await LeadsSheet.aggregate<{ rows?: Array<{ id: string; extras?: Record<string, string> }> }>([
-        { $match: { projectId } },
-        { $project: { rows: { $filter: { input: "$rows", as: "r", cond: { $in: ["$$r.id", rowIds] } } } } },
-      ]).catch(() => []);
-      for (const r of agg[0]?.rows || []) extrasByRow.set(r.id, r.extras || {});
+      const want = new Set(rowIds);
+      const sheet = await LeadsSheet.findOne({ projectId }).select("rows.id rows.extras").lean<{ rows?: Array<{ id: string; extras?: Record<string, string> }> } | null>().catch(() => null);
+      for (const r of sheet?.rows || []) if (want.has(r.id)) extrasByRow.set(r.id, r.extras || {});
     }
     const newsByDomain = new Map<string, Set<string>>();
     for (const n of news) {
