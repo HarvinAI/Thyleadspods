@@ -311,9 +311,6 @@ function icpBody(run: Run, companyName: string) {
     ctx.overview ? `About us: ${ctx.overview}` : "",
     ctx.products ? `What we sell: ${ctx.products}` : "",
     ctx.won ? `Companies we have won as customers: ${ctx.won}` : "",
-    ctx.leadTargets ? `People we sell to: ${ctx.leadTargets}` : "",
-    ctx.topTitles ? `Titles that reply and book meetings most: ${ctx.topTitles}` : "",
-    ctx.pitch ? `What resonates with them: ${ctx.pitch}` : "",
     icp.technologies?.length ? `Ideally they use: ${icp.technologies.join(", ")}` : "",
     icp.categories?.length ? `Category: ${icp.categories.join(" or ")}` : "",
     icp.storesMin || icp.storesMax ? `Offline stores between ${icp.storesMin ?? "any"} and ${icp.storesMax ?? "any"}` : "",
@@ -329,7 +326,7 @@ function icpBody(run: Run, companyName: string) {
   if (icp.sizeMin) body.headcount_min = icp.sizeMin;
   if (icp.sizeMax) body.headcount_max = icp.sizeMax;
   if (icp.fundingStages?.length) body.funding_stage = icp.fundingStages;
-  const avoid = [sellsToSentence(ctx.sellsTo) ? `Avoid companies that are not ${sellsToList(ctx.sellsTo).join(" or ")}` : "", ctx.lost ? `Avoid companies like the deals we lost: ${ctx.lost}` : "", ctx.leadAvoid ? `People who never convert: ${ctx.leadAvoid}` : ""].filter(Boolean).join(". ");
+  const avoid = [sellsToSentence(ctx.sellsTo) ? `Avoid companies that are not ${sellsToList(ctx.sellsTo).join(" or ")}` : "", ctx.lost ? `Avoid companies like the deals we lost: ${ctx.lost}` : ""].filter(Boolean).join(". ");
   if (avoid) body.pain_points = avoid;
   if (includedLocations(icp).length) body.region = includedLocations(icp).join(", ");
   if (icp.leadLocations?.length) body.region = icp.leadLocations.join(", ");

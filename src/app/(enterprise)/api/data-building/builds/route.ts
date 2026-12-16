@@ -35,6 +35,7 @@ import { FACET_FILTER_KEYS, accountFilterQuery, placeOf, stateOf, countActive, e
 import { KIND_LABEL, LIST_EXCLUDED, entryKey } from "@/lib/enterprise/exclusions";
 import { EXCLUSION_KINDS, Exclusion, type ExclusionKind } from "@/lib/models/exclusion";
 import { editsIn, type FingerprintEdits } from "@/lib/search/lookalike-fingerprint";
+import { autofillProfile } from "@/lib/enterprise/profile-autofill";
 
 const lookalikeIn = (v: unknown): { domain: string; name: string; terms: string[]; edits: FingerprintEdits; removed: string[] } | null => {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
@@ -606,6 +607,15 @@ async function handlePost(req: NextRequest) {
     const rows = (await BuildLead.find({ runId: id, key: { $in: keys } }).sort({ accountDomain: 1, key: 1 }).lean<CsvLead[]>()).filter((l) => want.has(`${l.accountDomain}:${l.key}`));
     const accounts = new Map((await BuildAccount.find({ runId: id, domain: { $in: Array.from(new Set(rows.map((l) => l.accountDomain))) } }).select(CSV_ACCOUNT_SELECT).lean<CsvAccount[]>()).map((a) => [a.domain, a]));
     return buildLeadsCsv(run, m.email, rows, accounts, body.partial === true, `${(run.name || "build").replace(/[^\w.-]+/g, "_")}-leads-selected.csv`);
+  }
+
+  if (action === "autofillContext") {
+    let domain = normDomain(str(body.domain, 300));
+    if (!domain && (str(body.profileId, 60) || "own") === "own") domain = normDomain((await EnterpriseCompany.findOne({ companyId: m.companyId }).select("domain").lean<{ domain?: string } | null>())?.domain || "");
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(domain)) return bad("Add the company's website domain first, e.g. acme.com.");
+    const filled = await autofillProfile(domain);
+    if (!filled) return NextResponse.json({ error: `Couldn't read enough about ${domain}. Fill in the details yourself.` }, { status: 422 });
+    return NextResponse.json({ ok: true, domain, ...filled });
   }
 
   if (action === "saveContext") {
