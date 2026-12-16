@@ -432,7 +432,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
               <Dropdown variant="custom" value={fitVals.length ? fitVals.join(",") : "all"} onChange={pick} ariaLabel="Fit" searchable={false}
                 multi={{ values: fitVals, allValue: "all", onChange: (v) => pick(v.length ? v.join(",") : "all") }}
                 prefix={<span className="pr-1 font-normal text-slate-500 whitespace-nowrap">Fit:</span>}
-                className={cx("h-10 w-[230px] pl-3 rounded-xl text-[13px] font-semibold", fitVals.length ? "!border-[#DDB5BB] !bg-[#FDF8F9] text-[#8B2E3A]" : "")}
+                className={cx("h-10 w-[230px] pl-3 rounded-xl text-[13px] font-semibold", fitVals.length ? "!border-[#DDB5BB] !bg-[#FDF8F9] text-[#8B2E3A] [html[data-theme=dark]_&]:!border-[#4A222A] [html[data-theme=dark]_&]:!bg-[#1F1A1F]" : "")}
                 options={FIT_OPTIONS.map(([k, l]) => ({ value: k, label: l, count: count[k] ?? null }))} />
             );
           })()}

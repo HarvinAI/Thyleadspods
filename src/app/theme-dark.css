@@ -653,5 +653,3 @@ html[data-theme="dark"] #client-scroll-root, html[data-theme="dark"] .invoice-sh
   --warm-muted: #8A7E70;
   --warm-wash: #FBF8F3;
 }
-.\!bg-\[\#FDF8F9\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { background-color: color-mix(in oklab, #8B2E3A 8%, #16181d) !important; }
-.\!border-\[\#DDB5BB\]:where(html[data-theme="dark"] *):where(:not(.theme-static, .theme-static *)) { border-color: color-mix(in oklab, #8B2E3A 44%, #16181d) !important; }
