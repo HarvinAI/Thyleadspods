@@ -5,7 +5,7 @@ import { mask, seal, unseal } from "@/lib/payroll/crypto";
 
 export const SEALED_FIELDS = ["pan", "aadhaar", "uan", "esiNumber", "bankAccount"] as const;
 export type SealedField = (typeof SEALED_FIELDS)[number];
-export const PLAIN_FIELDS = ["code", "name", "fatherName", "email", "phone", "designation", "department", "gender", "dateOfJoining", "dateOfBirth", "workState", "status", "exitDate", "pfNumber", "pfJoinDate", "epsMember", "esiJoinDate", "bankHolder", "bankName", "ifsc", "notes"] as const;
+export const PLAIN_FIELDS = ["code", "name", "fatherName", "email", "phone", "designation", "department", "gender", "dateOfJoining", "dateOfBirth", "workState", "status", "exitDate", "pfNumber", "pfAccount", "zohoCode", "pfJoinDate", "epsMember", "esiJoinDate", "bankHolder", "bankName", "ifsc", "notes"] as const;
 export type PlainField = (typeof PLAIN_FIELDS)[number];
 
 export type EmployeeInput = Partial<Record<PlainField | SealedField, string>>;
@@ -13,14 +13,14 @@ export type EmployeeInput = Partial<Record<PlainField | SealedField, string>>;
 export const LABELS: Record<PlainField | SealedField, string> = {
   code: "Employee code", name: "Legal name", fatherName: "Father's name", email: "Work email", phone: "Phone", designation: "Designation", department: "Department",
   gender: "Gender", dateOfJoining: "Date of joining", dateOfBirth: "Date of birth", workState: "Work state", status: "Status", exitDate: "Exit date",
-  bankHolder: "Account holder", bankName: "Bank", ifsc: "IFSC", notes: "Notes", pan: "PAN", aadhaar: "Aadhaar", pfNumber: "PF member number", pfJoinDate: "PF joining date", epsMember: "Pension (EPS) member", esiJoinDate: "ESI joining date", uan: "UAN", esiNumber: "ESI number", bankAccount: "Bank account",
+  bankHolder: "Account holder", bankName: "Bank", ifsc: "IFSC", notes: "Notes", pan: "PAN", aadhaar: "Aadhaar", pfNumber: "PF member number", pfAccount: "PF account number", zohoCode: "Zoho employee ID", pfJoinDate: "PF joining date", epsMember: "Pension (EPS) member", esiJoinDate: "ESI joining date", uan: "UAN", esiNumber: "ESI number", bankAccount: "Bank account",
 };
 
 const ymd = /^\d{4}-\d{2}-\d{2}$/;
 
 export function clean(field: PlainField | SealedField, v: unknown): string {
   let s = String(v ?? "").trim();
-  if (["pan", "ifsc", "code"].includes(field)) s = s.toUpperCase().replace(/\s+/g, "");
+  if (["pan", "ifsc", "code", "zohoCode"].includes(field)) s = s.toUpperCase().replace(/\s+/g, "");
   if (["uan", "aadhaar", "esiNumber", "bankAccount"].includes(field)) s = s.replace(/[\s-]/g, "");
   if (field === "email") s = s.toLowerCase();
   if (field === "epsMember") s = /^(y|yes|true|1)$/i.test(s) ? "yes" : /^(n|no|false|0)$/i.test(s) ? "no" : "";
@@ -86,7 +86,7 @@ export function serialize(e: EmployeeDoc, versions: SalaryVersionDoc[]) {
     code: e.code, name: e.name, fatherName: e.fatherName || "", email: e.email, phone: e.phone, designation: e.designation, department: e.department, gender: e.gender,
     dateOfJoining: e.dateOfJoining, dateOfBirth: e.dateOfBirth, workState: e.workState, status: e.status, exitDate: e.exitDate,
     bankHolder: e.bankHolder, bankName: e.bankName, ifsc: e.ifsc, notes: e.notes,
-    pfNumber: e.pfNumber || "", pfJoinDate: e.pfJoinDate || "", epsMember: e.epsMember || "", esiJoinDate: e.esiJoinDate || "",
+    pfNumber: e.pfNumber || "", pfAccount: e.pfAccount || "", zohoCode: e.zohoCode || "", pfJoinDate: e.pfJoinDate || "", epsMember: e.epsMember || "", esiJoinDate: e.esiJoinDate || "",
     pan: mask(e.pan), aadhaar: mask(e.aadhaar || null), uan: mask(e.uan), esiNumber: mask(e.esiNumber), bankAccount: mask(e.bankAccount),
     monthlyCTC: ctc,
     salaryFrom: now?.effectiveFrom || "",

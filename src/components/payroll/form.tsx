@@ -12,7 +12,7 @@ export function initialValues(e?: Employee | null): FormValues {
     name: e?.name || "", fatherName: e?.fatherName || "", code: e?.code || "", email: e?.email || "", phone: e?.phone || "", designation: e?.designation || "", department: e?.department || "",
     gender: e?.gender || "", dateOfJoining: e?.dateOfJoining || "", dateOfBirth: e?.dateOfBirth || "", workState: e?.workState || "Karnataka",
     status: e?.status || "active", exitDate: e?.exitDate || "", bankHolder: e?.bankHolder || "", bankName: e?.bankName || "IDFC First Bank", ifsc: e?.ifsc || "",
-    notes: e?.notes || "", pfNumber: e?.pfNumber || "", pfJoinDate: e?.pfJoinDate || "", epsMember: e?.epsMember || "", esiJoinDate: e?.esiJoinDate || "", pan: "", aadhaar: "", uan: "", esiNumber: "", bankAccount: "",
+    notes: e?.notes || "", pfNumber: e?.pfNumber || "", pfAccount: e?.pfAccount || "", zohoCode: e?.zohoCode || "", pfJoinDate: e?.pfJoinDate || "", epsMember: e?.epsMember || "", esiJoinDate: e?.esiJoinDate || "", pan: "", aadhaar: "", uan: "", esiNumber: "", bankAccount: "",
   };
 }
 
@@ -51,6 +51,7 @@ export default function EmployeeForm({ v, set, e, errors }: { v: FormValues; set
         {text("name", "Legal name (as on PAN)")}
         {text("code", "Employee code", { placeholder: e ? "" : "Auto: TL001, TL002…" })}
         {text("fatherName", "Father's name", { hint: "Needed for PF and Form 16." })}
+        {text("zohoCode", "Zoho employee ID", { placeholder: "TPL001" })}
         {text("email", "Work email", { type: "email" })}
         {text("phone", "Phone")}
         {text("designation", "Designation")}
@@ -75,6 +76,7 @@ export default function EmployeeForm({ v, set, e, errors }: { v: FormValues; set
         {secret("aadhaar", "Aadhaar", "12 digits")}
         {secret("uan", "UAN (PF)", "12 digits")}
         {text("pfNumber", "PF member number")}
+        {text("pfAccount", "PF account number", { placeholder: "PY/BOM/…" })}
         {text("pfJoinDate", "PF joining date", { type: "date" })}
         <Field label="Pension (EPS) member">
           <select value={v.epsMember} onChange={(ev) => set("epsMember", ev.target.value)} className={inputCls}>

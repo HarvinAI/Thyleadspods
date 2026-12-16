@@ -21,6 +21,8 @@ export type EmployeeDoc = {
   status: "active" | "exited";
   exitDate: string;
   pfNumber?: string;
+  pfAccount?: string;
+  zohoCode?: string;
   pfJoinDate?: string;
   epsMember?: string;
   esiJoinDate?: string;
@@ -60,11 +62,35 @@ export type RegisterRowDoc = {
   importedAt: Date;
 };
 
+export type PayslipLine = { label: string; amount: number | null; ytd: number | null };
+
+export type PayslipDoc = {
+  _id?: ObjectId;
+  employeeId: ObjectId;
+  month: string;
+  source: string;
+  file: string;
+  zohoCode: string;
+  name: string;
+  designation: string;
+  payDate: string;
+  paidDays: number | null;
+  lopDays: number | null;
+  earnings: PayslipLine[];
+  deductions: PayslipLine[];
+  gross: number | null;
+  totalDeductions: number | null;
+  net: number | null;
+  pdf: Sealed | null;
+  importedBy: string;
+  importedAt: Date;
+};
+
 export type AuditDoc = {
   _id?: ObjectId;
   at: Date;
   actor: string;
-  entity: "employee" | "salary" | "session" | "import";
+  entity: "employee" | "salary" | "session" | "import" | "payslip";
   entityId: string;
   action: string;
   changes: Array<{ field: string; from: string; to: string }>;
@@ -88,6 +114,7 @@ export async function payrollDb(): Promise<Db> {
     holder.__payrollIndexes = Promise.all([
       db.collection("employees").createIndex({ code: 1 }, { unique: true }),
       db.collection("salary_versions").createIndex({ employeeId: 1, effectiveFrom: 1 }, { unique: true }),
+      db.collection("payslips").createIndex({ employeeId: 1, month: 1 }, { unique: true }),
       db.collection("register_rows").createIndex({ employeeId: 1, month: 1 }, { unique: true }),
       db.collection("audit").createIndex({ entityId: 1, at: -1 }),
       db.collection("codes").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),

@@ -4,6 +4,7 @@ import { auditCol, employeesCol, salaryCol } from "@/lib/payroll/db";
 import { findDuplicate, saveEmployee, serialize, validate, type EmployeeInput } from "@/lib/payroll/employees";
 import { bad, requirePayroll } from "@/lib/payroll/session";
 import { REGISTER_COLUMNS, registerCol, serializeRegister } from "@/lib/payroll/register";
+import { payslipsCol, serializePayslips } from "@/lib/payroll/payslips";
 
 const oid = (id: string) => (ObjectId.isValid(id) ? new ObjectId(id) : null);
 
@@ -13,15 +14,17 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   const id = oid((await ctx.params).id);
   const e = id ? await (await employeesCol()).findOne({ _id: id }) : null;
   if (!e || !id) return bad("Employee not found", 404);
-  const [versions, log, reg] = await Promise.all([
+  const [versions, log, reg, slips] = await Promise.all([
     (await salaryCol()).find({ employeeId: id }).toArray(),
     (await auditCol()).find({ entityId: String(id) }).sort({ at: -1 }).limit(100).toArray(),
     (await registerCol()).find({ employeeId: id }).toArray(),
+    (await payslipsCol()).find({ employeeId: id }, { projection: { "pdf.enc": 0 } }).toArray(),
   ]);
   return NextResponse.json({
     employee: serialize(e, versions),
     register: serializeRegister(reg),
     registerColumns: REGISTER_COLUMNS,
+    payslips: serializePayslips(slips.map((x) => ({ ...x, pdf: x.pdf ?? null }))),
     history: log.map((a) => ({ at: a.at.toISOString(), actor: a.actor, action: a.action, entity: a.entity, changes: a.changes })),
   });
 }

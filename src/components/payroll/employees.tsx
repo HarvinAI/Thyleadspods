@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Plus, Upload, Users } from "lucide-react";
+import { AlertTriangle, FileText, Plus, Upload, Users } from "lucide-react";
 import { Btn, Card, Empty, ErrorNote, Field, Loading, Modal, SearchBox, Segmented, Stat, Toolbar, inputCls, inr, thCls, useToast } from "@/components/subtrack/ui";
 import type { Employee } from "@/components/payroll/api";
 import { PayrollHeader, usePayroll } from "@/components/payroll/shell";
 import EmployeeForm, { changedValues, initialValues } from "@/components/payroll/form";
 import ImportModal from "@/components/payroll/import";
+import ImportPayslips from "@/components/payroll/import-payslips";
 
 export default function Employees() {
   const api = usePayroll();
@@ -18,6 +19,7 @@ export default function Employees() {
   const [view, setView] = useState<"active" | "exited" | "all">("active");
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [slipping, setSlipping] = useState(false);
 
   const load = useCallback(async () => {
     try { setRows((await api.get<{ employees: Employee[] }>("/employees")).employees); setErr(""); }
@@ -33,7 +35,7 @@ export default function Employees() {
   return (
     <>
       <PayrollHeader title="Employees" subtitle="Everyone on Thyleads payroll, their salary and the details payroll needs."
-        actions={<><Btn kind="secondary" onClick={() => setImporting(true)}><Upload size={14} /> Import</Btn><Btn onClick={() => setAdding(true)}><Plus size={14} /> Add employee</Btn></>} />
+        actions={<><Btn kind="secondary" onClick={() => setSlipping(true)}><FileText size={14} /> Import payslips</Btn><Btn kind="secondary" onClick={() => setImporting(true)}><Upload size={14} /> Import</Btn><Btn onClick={() => setAdding(true)}><Plus size={14} /> Add employee</Btn></>} />
       {toast.node}
       {err && <ErrorNote>{err}</ErrorNote>}
       <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -71,6 +73,7 @@ export default function Employees() {
         )}
       </Card>
       {adding && <AddEmployee onClose={() => setAdding(false)} onSaved={() => { setAdding(false); toast.say("Employee added"); load(); }} />}
+      {slipping && <ImportPayslips onClose={() => setSlipping(false)} onDone={(m) => { setSlipping(false); toast.say(m); load(); }} />}
       {importing && <ImportModal onClose={() => setImporting(false)} onDone={(m) => { setImporting(false); toast.say(m); load(); }} />}
     </>
   );

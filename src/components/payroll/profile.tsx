@@ -2,10 +2,10 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, FileText, Plus, Trash2 } from "lucide-react";
 import { COMPONENT_KEYS, COMPONENT_LABELS, structureOf, suggestSplit, type Components } from "@/lib/payroll/structure";
 import { Btn, Card, CardHeader, ErrorNote, Field, Loading, Modal, inputCls, inr, useToast } from "@/components/subtrack/ui";
-import type { Employee, HistoryItem, RegisterColumn, RegisterRow } from "@/components/payroll/api";
+import type { Employee, HistoryItem, Payslip, RegisterColumn, RegisterRow } from "@/components/payroll/api";
 import { PayrollHeader, usePayroll } from "@/components/payroll/shell";
 import EmployeeForm, { changedValues, initialValues } from "@/components/payroll/form";
 
@@ -17,6 +17,7 @@ export default function Profile({ id }: { id: string }) {
   const [e, setE] = useState<Employee | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [register, setRegister] = useState<{ rows: RegisterRow[]; columns: RegisterColumn[] }>({ rows: [], columns: [] });
+  const [slips, setSlips] = useState<Payslip[]>([]);
   const [v, setV] = useState(initialValues());
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -24,8 +25,8 @@ export default function Profile({ id }: { id: string }) {
 
   const load = useCallback(async () => {
     try {
-      const r = await api.get<{ employee: Employee; history: HistoryItem[]; register: RegisterRow[]; registerColumns: RegisterColumn[] }>(`/employees/${id}`);
-      setE(r.employee); setHistory(r.history); setRegister({ rows: r.register || [], columns: r.registerColumns || [] }); setV(initialValues(r.employee)); setErr("");
+      const r = await api.get<{ employee: Employee; history: HistoryItem[]; register: RegisterRow[]; registerColumns: RegisterColumn[]; payslips: Payslip[] }>(`/employees/${id}`);
+      setSlips(r.payslips || []); setE(r.employee); setHistory(r.history); setRegister({ rows: r.register || [], columns: r.registerColumns || [] }); setV(initialValues(r.employee)); setErr("");
     } catch (x) { setErr(x instanceof Error ? x.message : "Couldn't load."); }
   }, [api, id]);
   useEffect(() => { void load(); }, [load]);
@@ -99,6 +100,7 @@ export default function Profile({ id }: { id: string }) {
           </Card>
         </div>
       </div>
+      {slips.length > 0 && <Payslips id={id} slips={slips} />}
       {register.rows.length > 0 && <Register rows={register.rows} columns={register.columns} />}
       {revising && <Revise id={id} current={e} onClose={() => setRevising(false)} onSaved={() => { setRevising(false); toast.say("Salary saved"); load(); }} />}
     </>
@@ -182,6 +184,37 @@ function Register({ rows, columns }: { rows: RegisterRow[]; columns: RegisterCol
           );
         })}
       </div>
+    </Card>
+  );
+}
+
+function Payslips({ id, slips }: { id: string; slips: Payslip[] }) {
+  const [month, setMonth] = useState(slips[0].month);
+  const p = slips.find((x) => x.month === month) || slips[0];
+  const amt = (n: number | null) => (n == null ? "—" : inr(n));
+  const table = (title: string, lines: Payslip["earnings"], total: number | null, totalLabel: string) => (
+    <div>
+      <div className="mb-1.5 grid grid-cols-[1fr_auto_auto] gap-x-6 text-[11px] font-semibold uppercase tracking-wider text-slate-400"><span>{title}</span><span className="text-right">Amount</span><span className="w-24 text-right">Year to date</span></div>
+      <dl className="space-y-1 text-sm">
+        {lines.map((l, i) => (
+          <div key={i} className="grid grid-cols-[1fr_auto_auto] gap-x-6"><dt className="text-slate-600">{l.label}</dt><dd className="text-right tabular-nums text-slate-800">{amt(l.amount)}</dd><dd className="w-24 text-right tabular-nums text-slate-500">{amt(l.ytd)}</dd></div>
+        ))}
+        <div className="grid grid-cols-[1fr_auto_auto] gap-x-6 border-t border-slate-100 pt-1"><dt className="font-medium text-slate-700">{totalLabel}</dt><dd className="text-right font-medium tabular-nums">{amt(total)}</dd><dd className="w-24" /></div>
+      </dl>
+    </div>
+  );
+  return (
+    <Card className="mt-5">
+      <CardHeader title="Payslips" subtitle={`${p.source}${p.payDate ? ` · paid ${p.payDate}` : ""}${p.paidDays != null ? ` · ${p.paidDays} days paid, ${p.lopDays ?? 0} unpaid` : ""}`}
+        right={<div className="flex items-center gap-2">
+          {p.hasPdf && <a href={`/dashboard/api/payroll/employees/${id}/payslips/${p.month}`} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 hover:border-slate-300"><FileText size={13} /> PDF</a>}
+          <select value={month} onChange={(ev) => setMonth(ev.target.value)} className={`${inputCls} h-8 w-36`}>{slips.map((s) => <option key={s.month} value={s.month}>{monthLabel(s.month)}</option>)}</select>
+        </div>} />
+      <div className="grid grid-cols-1 gap-x-10 gap-y-5 px-5 py-4 md:grid-cols-2">
+        {table("Earnings", p.earnings, p.gross, "Gross earnings")}
+        {table("Deductions", p.deductions, p.totalDeductions, "Total deductions")}
+      </div>
+      <div className="flex items-center justify-between border-t border-slate-100 px-5 py-3 text-sm"><span className="font-medium text-slate-700">Net pay</span><span className="text-base font-semibold tabular-nums">{amt(p.net)}</span></div>
     </Card>
   );
 }

@@ -47,7 +47,7 @@ export type Employee = {
   dateOfJoining: string; dateOfBirth: string; workState: string; status: "active" | "exited"; exitDate: string;
   bankHolder: string; bankName: string; ifsc: string; notes: string;
   pan: string; aadhaar: string; uan: string; esiNumber: string; bankAccount: string;
-  pfNumber: string; pfJoinDate: string; epsMember: string; esiJoinDate: string;
+  pfNumber: string; pfAccount: string; zohoCode: string; pfJoinDate: string; epsMember: string; esiJoinDate: string;
   monthlyCTC: number; salaryFrom: string; structure: Structure | null; componentsEstimated: boolean; missing: string[]; salaryVersions: SalaryVersion[];
 };
 export type HistoryItem = { at: string; actor: string; action: string; entity: string; changes: Array<{ field: string; from: string; to: string }> };
@@ -61,3 +61,5 @@ export async function finishUnlock(email: string, code: string) {
 
 export type RegisterColumn = { key: string; label: string; meaning: string; group: string };
 export type RegisterRow = { month: string; source: string; values: Record<string, string> };
+export type PayslipLine = { label: string; amount: number | null; ytd: number | null };
+export type Payslip = { month: string; source: string; file: string; payDate: string; paidDays: number | null; lopDays: number | null; earnings: PayslipLine[]; deductions: PayslipLine[]; gross: number | null; totalDeductions: number | null; net: number | null; hasPdf: boolean };
