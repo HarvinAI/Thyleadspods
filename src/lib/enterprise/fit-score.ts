@@ -1,115 +1,123 @@
 import { rangeOf } from "@/lib/enterprise/account-filters";
-import { buyerModelOf, businessModels, sellsToList, sellsToMismatch } from "@/lib/enterprise/data-building-rules";
-import { countryCode } from "@/lib/enterprise/countries";
-import { geographyOf } from "@/lib/search/harvest-criteria";
+import { buyerModelOf, businessModels, sellsToList, sellsToMismatch, withoutAny } from "@/lib/enterprise/data-building-rules";
+import { expandIndustries } from "@/lib/enterprise/industries";
+import model from "@/lib/enterprise/fit-model.json";
 
 export type FitIcp = {
   industries?: string[]; categories?: string[]; locations?: string[]; excludeLocations?: string[];
   sizeMin?: number | null; sizeMax?: number | null; customerProfile?: string; description?: string;
   lookalike?: { name?: string; terms?: string[] } | null;
 };
-export type FitContext = { sellsTo?: string; clients?: string; won?: string; products?: string; overview?: string; pitch?: string; leadTargets?: string };
+export type FitContext = { sellsTo?: string; clients?: string; won?: string; lost?: string; products?: string; overview?: string; pitch?: string; leadTargets?: string };
 export type FitAccount = { input?: Record<string, string>; enriched?: Record<string, string>; estimated?: Record<string, string>; buyer?: string; hqCountry?: string };
 export type Fit = { score: number; confidence: "high" | "medium" | "low"; reason: string; passed: boolean };
 
-const STOP = new Set(["and", "the", "for", "with", "from", "that", "this", "our", "your", "their", "are", "who", "what", "which", "into", "over", "across", "company", "companies", "services", "service", "solutions", "solution", "business", "businesses", "india", "global", "other", "based", "provider", "providers", "platform", "brands", "brand", "products", "product", "industry", "sector", "teams", "team", "large", "small", "mid", "size", "sized"]);
-const norm = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
-const stem = (w: string) => (w.length > 4 ? w.replace(/(ies|es|s|ing|ed)$/, "") : w);
-const words = (s: unknown) => norm(s).split(" ").filter((w) => w.length > 2 && !STOP.has(w)).map(stem);
+const BASE = model.base as Record<string, number>;
+const WORDS = model.words as Record<string, number>;
+const IDF = model.idf as Record<string, number>;
+const IDF_MAX = model.idfMax as number;
+
+const STOP = new Set("and the for with from that this our your their are who what which into over across also more than all its they them has have been will can such was were not but one two via using use used new best top leading largest based help helps helping offer offers provide provides providing including include world worlds global company companies business businesses service services solution solutions product products platform team teams india indian private limited ltd pvt inc llc".split(" "));
+const norm = (s: unknown) => String(s ?? "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
+const stem = (w: string) => (w.length > 4 ? w.replace(/(ies|es|s|ing|ed|ment|ers|er|al|ly)$/, "") : w);
+const toks = (s: unknown) => norm(s).split(" ").filter((w) => w.length > 2 && !STOP.has(w)).map(stem);
 const field = (a: FitAccount, k: string) => String(a.input?.[k] || a.enriched?.[k] || a.estimated?.[k] || "").trim();
+const num = (x: string) => { const n = Number(String(x).replace(/[^0-9.]/g, "")); return Number.isFinite(n) ? n : 0; };
+const idf = (w: string) => IDF[w] ?? IDF_MAX;
 
-function overlap(a: string[], b: Set<string>): number {
-  if (a.length === 0 || b.size === 0) return 0;
-  const uniq = Array.from(new Set(a));
-  return uniq.filter((w) => b.has(w)).length / uniq.length;
+type Vec = Map<string, number>;
+function vec(ws: string[]): Vec {
+  const m: Vec = new Map();
+  for (const w of ws) m.set(w, (m.get(w) || 0) + 1);
+  let n = 0;
+  for (const [w, c] of m) { const v = (1 + Math.log(c)) * idf(w); m.set(w, v); n += v * v; }
+  n = Math.sqrt(n) || 1;
+  for (const [w, v] of m) m.set(w, v / n);
+  return m;
+}
+function cos(x: Vec, y: Vec): number {
+  let s = 0;
+  for (const [w, v] of x) { const u = y.get(w); if (u) s += u * v; }
+  return s;
 }
 
-function industryFit(icp: FitIcp, a: FitAccount): { pts: number; known: boolean; note: string } {
-  const targets = [...(icp.industries || []), ...(icp.categories || [])].map(norm).filter(Boolean);
-  const mine = [field(a, "industry"), field(a, "category")].map(norm).filter(Boolean);
-  if (targets.length === 0) return { pts: 26, known: mine.length > 0, note: "" };
-  if (mine.length === 0) return { pts: 14, known: false, note: "industry unknown" };
-  if (mine.some((m) => targets.some((t) => m === t || m.includes(t) || t.includes(m)))) return { pts: 35, known: true, note: `in ${field(a, "industry") || field(a, "category")}, a target industry` };
-  const tw = new Set(targets.flatMap(words));
-  const share = Math.max(...mine.map((m) => overlap(words(m), tw)));
-  if (share >= 0.5) return { pts: 28, known: true, note: `in ${field(a, "industry") || field(a, "category")}, close to your target industries` };
-  if (share > 0) return { pts: 18, known: true, note: `in ${field(a, "industry") || field(a, "category")}, loosely related to your target industries` };
-  return { pts: 4, known: true, note: `in ${field(a, "industry") || field(a, "category")}, outside your target industries` };
-}
-
-function sizeFit(icp: FitIcp, a: FitAccount): { pts: number; known: boolean; note: string } {
-  const min = icp.sizeMin ?? null, max = icp.sizeMax ?? null;
-  const text = field(a, "employee_count");
-  const r = text ? rangeOf(text, "employees") : null;
-  if (min == null && max == null) return { pts: 16, known: !!r, note: "" };
-  if (!r) return { pts: 10, known: false, note: "size unknown" };
-  const lo = min ?? 0, hi = max ?? Infinity, mid = (r.lo + r.hi) / 2;
-  if (r.hi >= lo && r.lo <= hi) return { pts: 20, known: true, note: `${text} employees, inside your size range` };
-  const off = mid < lo ? lo / Math.max(1, mid) : mid / Math.max(1, hi);
-  if (off <= 2) return { pts: 10, known: true, note: `${text} employees, just outside your size range` };
-  return { pts: 0, known: true, note: `${text} employees, outside your size range` };
-}
-
-function placeFit(icp: FitIcp, a: FitAccount): { pts: number; known: boolean; note: string } {
-  const inc = (icp.locations || []).filter((l) => !/^any(where)?$/i.test(String(l).trim()));
-  const exc = icp.excludeLocations || [];
-  const loc = field(a, "location"), country = field(a, "country");
-  const where = country && !norm(loc).includes(norm(country)) ? [loc, country].filter(Boolean).join(", ") : loc || country;
-  const cc = a.hqCountry || countryCode(field(a, "country")) || countryCode(where.split(",").pop()?.trim() || "");
-  const text = ` ${norm(where)} `;
-  const hit = (names: string[]) => {
-    if (names.length === 0) return false;
-    const g = geographyOf(names);
-    if (cc && g.countries.includes(cc)) return true;
-    return g.places.some((p) => (p.cities || []).some((c) => norm(c) && text.includes(` ${norm(c)} `))) || names.some((n) => norm(n) && text.includes(` ${norm(n)} `));
+type Profile = { ctx: FitContext; inds: string[]; exp: string[]; expTok: Set<string>; want: Vec; offer: Vec; won: Vec; lost: Vec };
+const profiles = new WeakMap<object, Profile>();
+function profileOf(icp: FitIcp, ctx: FitContext): Profile {
+  const hit = profiles.get(icp);
+  if (hit && hit.ctx === ctx) return hit;
+  const inds = withoutAny(icp.industries || []);
+  const exp = inds.length ? expandIndustries(inds).map(norm) : [];
+  const p: Profile = {
+    ctx, inds: inds.map(norm), exp, expTok: new Set(exp.flatMap(toks)),
+    want: vec(toks([icp.customerProfile, icp.description, (icp.categories || []).join(" "), inds.join(" "), ctx.leadTargets].join(" "))),
+    offer: vec(toks([ctx.overview, ctx.products, ctx.pitch].join(" "))),
+    won: vec(toks([ctx.won, ctx.clients].join(" "))),
+    lost: vec(toks(ctx.lost || "")),
   };
-  if (!where && !cc) return { pts: inc.length ? 7 : 12, known: false, note: inc.length ? "location unknown" : "" };
-  if (hit(exc)) return { pts: 0, known: true, note: `based in ${where || cc}, which you exclude` };
-  if (inc.length === 0) return { pts: 12, known: true, note: "" };
-  if (hit(inc)) return { pts: 15, known: true, note: `based in ${where || cc}` };
-  return { pts: 2, known: true, note: `based in ${where || cc}, outside your target locations` };
+  profiles.set(icp, p);
+  return p;
 }
 
-function modelFit(ctx: FitContext, a: FitAccount): { pts: number; known: boolean; note: string } {
-  const wanted = sellsToList(ctx.sellsTo);
+const B2B = /\b(b2b|enterprises?|businesses|saas|software|api|platform|corporates?|clients|workflow|automation|analytics|infrastructure|compliance|procurement|logistics)\b/;
+const B2C = /\b(consumers?|shoppers?|students?|patients?|families|parents|personal loans?|home loans?|retail investors|shop|stores?|outlets?|restaurants?)\b/;
+const AGENCY = /\b(agency|consult\w*|outsourc\w*|staffing|recruit\w*|freelanc\w*)\b/;
+
+export function fitScore(icpIn: FitIcp, ctxIn: FitContext, a: FitAccount, passAt = 60): Fit {
+  const icp = icpIn || {}, ctx = ctxIn || {};
+  const p = profileOf(icp, ctx);
+  const ind = norm(field(a, "industry"));
+  const indAny = p.inds.length === 0 ? 1 : 0;
+  const indExact = !indAny && ind && p.inds.some((t) => ind === t || ind.includes(t) || t.includes(ind)) ? 1 : 0;
+  const indExp = !indAny && ind && p.exp.some((t) => ind === t || ind.includes(t) || t.includes(ind)) ? 1 : 0;
+  const indTok = !indAny && ind ? toks(ind).filter((w) => p.expTok.has(w)).length / Math.max(1, new Set(toks(ind)).size) : 0;
+  const sizeText = field(a, "employee_count");
+  const rr = sizeText ? rangeOf(sizeText, "employees") : null;
+  const hasSize = icp.sizeMin != null || icp.sizeMax != null;
+  const inSize = hasSize && rr ? (rr.hi >= (icp.sizeMin ?? 0) && rr.lo <= (icp.sizeMax ?? Infinity) ? 1 : 0) : 0;
+  const outSize = hasSize && rr && !inSize ? 1 : 0;
   const researched = businessModels(field(a, "business_type"));
-  const model = researched.length ? buyerModelOf(researched.join(",")) : buyerModelOf(a.buyer);
-  if (wanted.length === 0) return { pts: 12, known: !!model, note: "" };
-  if (!model) return { pts: 8, known: false, note: "" };
-  if (sellsToMismatch(ctx.sellsTo, model)) return { pts: 0, known: true, note: `a ${model} company while you sell to ${wanted.join(" and ")}` };
-  return { pts: 15, known: true, note: `sells ${model}, like your buyers` };
-}
-
-const B2B_WORDS = /\b(b2b|enterprises?|businesses|saas|software|api|platform|corporates?|clients|teams|workflow|automation|analytics|infrastructure|compliance|payroll|procurement|logistics|manufactur\w*|distribut\w*|wholesale)\b/;
-const B2C_WORDS = /\b(consumers?|shoppers?|students?|patients?|families|parents|personal loans?|home loans?|gold loans?|insurance policies|retail investors|buy now|shop now|our stores?|outlets?|restaurants?)\b/;
-
-function textFit(icp: FitIcp, ctx: FitContext, a: FitAccount): { pts: number; known: boolean; note: string } {
-  const desc = [field(a, "description"), field(a, "specialties"), field(a, "category")].join(" ");
-  const about = new Set(words([desc, field(a, "industry")].join(" ")));
-  if (!desc.trim()) return { pts: 8, known: false, note: "" };
-  const buyers = new Set([icp.customerProfile, icp.description, ...(icp.lookalike?.terms || []), ctx.leadTargets, ctx.clients, ctx.won].flatMap(words));
-  const offer = new Set([ctx.overview, ctx.products, ctx.pitch].flatMap(words));
-  const hitBuyers = Array.from(about).filter((w) => buyers.has(w)).length;
-  const hitOffer = Array.from(about).filter((w) => offer.has(w)).length;
+  const buyer = researched.length ? buyerModelOf(researched.join(",")) : buyerModelOf(a.buyer);
+  const restrict = sellsToList(ctx.sellsTo).length > 0;
+  const mBad = restrict && buyer && sellsToMismatch(ctx.sellsTo, buyer) ? 1 : 0;
+  const mGood = restrict && buyer && !mBad ? 1 : 0;
+  const desc = [field(a, "description"), field(a, "specialties")].join(" ");
+  const dv = vec(toks([desc, field(a, "industry"), field(a, "category")].join(" ")));
+  const hasDesc = desc.trim() ? 1 : 0;
   const text = ` ${norm(desc)} `;
-  const wantsB2B = sellsToList(ctx.sellsTo).includes("B2B");
-  const b2b = B2B_WORDS.test(text), b2c = B2C_WORDS.test(text);
-  let pts = 6 + Math.min(10, hitBuyers * 2.5) + Math.min(6, hitOffer * 1.5);
-  if (wantsB2B) pts += b2b && !b2c ? 8 : b2c && !b2b ? -6 : 2;
-  const note = hitBuyers >= 2 ? "what they do matches the customers you target" : "";
-  return { pts: Math.max(0, Math.min(30, Math.round(pts))), known: true, note };
+  const emp = rr ? Math.log10(1 + (Number.isFinite(rr.hi) ? (rr.lo + rr.hi) / 2 : rr.lo)) / 5 : 0.3;
+  const yr = num(field(a, "founded_year"));
+  const ct = norm(field(a, "company_type"));
+  const simWant = cos(dv, p.want), simOffer = cos(dv, p.offer), simWon = cos(dv, p.won), simLost = cos(dv, p.lost);
+  const x: Record<string, number> = {
+    bias: 1, indAny, indExact, indExp, indTok, inSize, outSize, mGood, mBad, simWant, simOffer, simWon, simLost, hasDesc,
+    b2b: B2B.test(text) ? 1 : 0, b2c: B2C.test(text) ? 1 : 0, emp, fol: Math.log10(1 + num(field(a, "linkedin_followers"))) / 7,
+    public: /public/.test(ct) ? 1 : 0, selfEmp: /self|sole|partner/.test(ct) ? 1 : 0, age: yr > 1800 ? Math.min(60, 2026 - yr) / 60 : 0.25,
+    agency: AGENCY.test(text) ? 1 : 0, excluded: 0,
+  };
+  let raw = Object.entries(BASE).reduce((s, [k, w]) => s + w * (x[k] || 0), 0);
+  for (const w of new Set(toks([desc, field(a, "industry")].join(" ")))) raw += WORDS[w] || 0;
+  const score = Math.max(0, Math.min(100, Math.round(raw)));
+
+  const known = [ind, rr, buyer, hasDesc].filter(Boolean).length;
+  const confidence = known >= 4 ? "high" : known >= 2 ? "medium" : "low";
+  const good: string[] = [], bad: string[] = [];
+  const indLabel = field(a, "industry");
+  if (!indAny && indLabel) { if (indExact || indExp) good.push(`in ${indLabel}, a target industry`); else bad.push(`in ${indLabel}, outside your target industries`); }
+  if (hasSize && rr) (inSize ? good : bad).push(`${sizeText} employees, ${inSize ? "inside" : "outside"} your size range`);
+  if (mBad) bad.push(`a ${buyer} company while you sell to ${sellsToList(ctx.sellsTo).join(" and ")}`);
+  else if (mGood) good.push(`sells ${buyer}, like your buyers`);
+  if (simWant >= 0.12 || simOffer >= 0.12) good.push("what they do matches the customers you target");
+  else if (hasDesc && simLost >= 0.15) bad.push("looks like deals you have lost");
+  else if (!hasDesc) bad.push("little is known about what they do");
+  const lead = score >= 80 ? "Strong fit" : score >= passAt ? "Good fit" : score >= 40 ? "Partial fit" : "Weak fit";
+  const parts = score >= passAt ? [...good, ...bad] : [...bad, ...good];
+  return { score, confidence, reason: `${lead}: ${parts.join("; ") || "little is known about this company yet"}.`, passed: score >= passAt };
 }
 
-export function fitScore(icp: FitIcp, ctx: FitContext, a: FitAccount, passAt = 60): Fit {
-  const parts = [industryFit(icp, a), sizeFit(icp, a), placeFit(icp, a), modelFit(ctx, a), textFit(icp, ctx, a)];
-  const raw = parts.reduce((n, p) => n + p.pts, 0);
-  const score = Math.max(0, Math.min(100, Math.round((raw * (100 / 115) - 64) * 2 + passAt)));
-  const known = parts.filter((p) => p.known).length;
-  const confidence = known >= 5 ? "high" : known >= 3 ? "medium" : "low";
-  const good = parts.filter((p) => p.note && p.pts >= 15).map((p) => p.note);
-  const bad = parts.filter((p) => p.note && p.pts < 15).map((p) => p.note);
-  const lead = score >= 80 ? "Strong fit" : score >= passAt ? "Good fit" : score >= 40 ? "Partial fit" : "Weak fit";
-  const ordered = score >= passAt ? [...good, ...bad] : [...bad, ...good];
-  const reason = [`${lead}:`, ordered.join("; ") || "little is known about this company yet"].join(" ").replace(/\s+/g, " ").trim();
-  return { score, confidence, reason: reason.endsWith(".") ? reason : `${reason}.`, passed: score >= passAt };
+export function profileSimilarity(icpA: FitIcp, ctxA: FitContext, icpB: FitIcp, ctxB: FitContext): number {
+  const join = (p: Profile) => { const m: Vec = new Map(p.want); for (const [w, v] of p.offer) m.set(w, (m.get(w) || 0) + v); return m; };
+  const a = join(profileOf(icpA || {}, ctxA || {})), b = join(profileOf(icpB || {}, ctxB || {}));
+  const len = (m: Vec) => Math.sqrt(Array.from(m.values()).reduce((s, v) => s + v * v, 0)) || 1;
+  return cos(a, b) / (len(a) * len(b));
 }

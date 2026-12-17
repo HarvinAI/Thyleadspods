@@ -31,7 +31,7 @@ import { countryCodesOf, geographyOf } from "@/lib/search/harvest-criteria";
 import { cityMatches } from "@/lib/enterprise/place-resolve";
 import { solrConfigured, solrFactsByDomain, staffAvoided, staffMatches, type DomainFacts } from "@/lib/search/solr";
 import { countryCode, countryName } from "@/lib/enterprise/countries";
-import { fitScore } from "@/lib/enterprise/fit-score";
+import { fitScore, profileSimilarity } from "@/lib/enterprise/fit-score";
 
 export type StageKey = "analyse" | "company" | "criteria" | "discover" | "enrich_accounts" | "extras" | "find_leads" | "enrich_leads" | "exclusions" | "fill" | "score" | "prepare";
 
@@ -1026,10 +1026,38 @@ function revenueFrom(accts: AcctDoc[], facts: Map<string, DomainFacts>): number 
   return n;
 }
 
-function scoreDocs(run: Run, accts: AcctDoc[], facts: Map<string, DomainFacts>, scoreNow = false) {
+const GEMINI_SCORED_BEFORE = new Date("2026-12-17T12:00:00Z");
+type PriorFit = { score: number; confidence: "high" | "medium" | "low"; reason: string; passed: boolean };
+
+async function geminiScores(run: Run, domains: string[]): Promise<Map<string, PriorFit>> {
+  const out = new Map<string, PriorFit>();
+  if (domains.length === 0) return out;
+  const rows = await BuildAccount.find({ projectId: run.projectId, domain: { $in: domains }, runId: { $ne: run.id }, score: { $type: "number" } })
+    .select("runId domain score confidence reason").lean<Array<{ runId: string; domain: string; score: number; confidence?: string; reason?: string }>>().catch(() => []);
+  if (rows.length === 0) return out;
+  const prev = await BuildRun.find({ id: { $in: Array.from(new Set(rows.map((r) => r.runId))) }, companyId: run.companyId, createdAt: { $lt: GEMINI_SCORED_BEFORE } })
+    .select("id icp context").lean<Array<{ id: string; icp?: Icp; context?: Ctx }>>().catch(() => []);
+  const similar = new Set(prev.filter((r) => profileSimilarity(run.icp, run.context || {}, r.icp || {}, r.context || {}) >= 0.5).map((r) => r.id));
+  const sums = new Map<string, { n: number; total: number; reason: string; confidence: string }>();
+  for (const r of rows) {
+    if (!similar.has(r.runId) || /^not scored\b/i.test(String(r.reason || ""))) continue;
+    const e = sums.get(r.domain) || { n: 0, total: 0, reason: "", confidence: "" };
+    e.n += 1; e.total += r.score; e.reason = e.reason || String(r.reason || ""); e.confidence = e.confidence || String(r.confidence || "");
+    sums.set(r.domain, e);
+  }
+  for (const [d, e] of sums) {
+    const score = Math.round(e.total / e.n);
+    const confidence = e.confidence === "high" || e.confidence === "medium" || e.confidence === "low" ? e.confidence : "medium";
+    out.set(d, { score, confidence, reason: e.reason || `Scored ${score} for a similar Target Profile.`, passed: score >= MIN_SCORE });
+  }
+  return out;
+}
+
+async function scoreDocs(run: Run, accts: AcctDoc[], facts: Map<string, DomainFacts>, scoreNow = false) {
+  const prior = await geminiScores(run, accts.filter((a) => !a.excluded).map((a) => a.domain));
   for (const a of accts) {
     if (a.excluded) continue;
-    const f = fitScore(run.icp, run.context || {}, { ...a, hqCountry: facts.get(a.domain)?.hq || "" }, MIN_SCORE);
+    const f = prior.get(a.domain) || fitScore(run.icp, run.context || {}, { ...a, hqCountry: facts.get(a.domain)?.hq || "" }, MIN_SCORE);
     if (run.scoring || scoreNow) { a.score = f.score; a.passed = f.passed; a.confidence = f.confidence; a.reason = f.reason; }
     else a.rank = f.score;
   }
@@ -1042,8 +1070,9 @@ async function scoreLocal(run: Run, t: Task) {
   if (wantAcct(run, "annual_revenue")) revenueFrom(accts, facts);
   profileFrom(run, accts, facts);
   await saveAccts(run.id, accts);
+  const prior = await geminiScores(run, accts.map((a) => a.domain));
   const rows: LeadgenCompany[] = accts.map((a) => {
-    const f = fitScore(run.icp, run.context || {}, { ...a, hqCountry: facts.get(a.domain)?.hq || "" }, MIN_SCORE);
+    const f = prior.get(a.domain) || fitScore(run.icp, run.context || {}, { ...a, hqCountry: facts.get(a.domain)?.hq || "" }, MIN_SCORE);
     return { domain: a.domain, company_name: a.name, score: f.score, confidence: f.confidence, reason: f.reason, passed_threshold: f.passed };
   });
   await applyResults(run, t, rows, []);
@@ -1215,7 +1244,7 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
     const facts = await indexFacts(docs);
     if (wantAcct(run, "annual_revenue")) revenueFrom(docs, facts);
     profileFrom(run, docs, facts);
-    scoreDocs(run, docs, facts);
+    await scoreDocs(run, docs, facts);
     const sold = await guardSellsTo(run, docs);
     const dropped = new Set([...gateRanges(run, docs), ...gateWorkforce(run, docs, facts), ...gatePlaces(run, docs, facts), ...sold]);
     if (docs.length) {
