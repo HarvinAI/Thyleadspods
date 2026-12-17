@@ -28,8 +28,21 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   if (!hydrated) {
     return (
-      <div className="fixed inset-0 z-50 bg-slate-950 flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-[#8B2E3A] border-t-transparent rounded-full animate-spin" />
+      <div className="fixed inset-0 z-50 flex bg-[#F8F8F7]" aria-busy="true" aria-label="Loading">
+        <aside className="theme-static hidden md:flex shrink-0 h-full w-[232px] bg-[#15171C] border-r border-black/20 flex-col gap-3 px-4 py-5">
+          <div className="h-6 w-28 rounded bg-white/10" />
+          <div className="mt-4 space-y-2.5">
+            {Array.from({ length: 9 }, (_, i) => <div key={i} className="h-7 rounded-lg bg-white/[0.06]" style={{ width: `${62 + ((i * 17) % 30)}%` }} />)}
+          </div>
+        </aside>
+        <div className="flex-1 min-w-0 px-8 py-7">
+          <div className="skln h-7 w-56 rounded mb-2" />
+          <div className="skln h-3.5 w-80 rounded mb-8" />
+          <div className="grid grid-cols-3 gap-4 mb-6">
+            {Array.from({ length: 3 }, (_, i) => <div key={i} className="skln h-24 rounded-xl" />)}
+          </div>
+          <div className="skln h-[45vh] rounded-xl" />
+        </div>
       </div>
     );
   }

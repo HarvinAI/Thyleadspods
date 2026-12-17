@@ -68,10 +68,12 @@ const BuildRunSchema = new Schema({
   discoverExhausted: { type: Boolean, default: false },
   discoverTotal: { type: Number, default: 0 },
   lookalikeAll: { type: Boolean, default: false },
+  revenuePaid: { type: Boolean, default: false },
   queuedLeads: { type: [String], default: [] },
 }, { timestamps: true, minimize: false });
 
 BuildRunSchema.index({ companyId: 1, createdAt: -1 });
+BuildRunSchema.index({ projectId: 1, createdAt: -1 });
 BuildRunSchema.index({ status: 1, leaseUntil: 1 });
 
 const BuildAccountSchema = new Schema({
@@ -92,6 +94,7 @@ const BuildAccountSchema = new Schema({
   contactStatus: { type: String, default: "" },
   leadSearched: { type: Boolean, default: false },
   excluded: { type: String, default: "" },
+  late: { type: Boolean, default: false },
   addedToTal: { type: Boolean, default: false },
   chargedAccount: { type: Boolean, default: false },
   chargedLeads: { type: Boolean, default: false },
@@ -102,6 +105,7 @@ const BuildAccountSchema = new Schema({
 }, { timestamps: true, minimize: false });
 
 BuildAccountSchema.index({ runId: 1, domain: 1 }, { unique: true });
+BuildAccountSchema.index({ projectId: 1, domain: 1, updatedAt: -1 });
 BuildAccountSchema.index({ runId: 1, score: -1 });
 BuildAccountSchema.index({ runId: 1, score: -1, rank: -1 });
 BuildAccountSchema.index({ runId: 1, excluded: 1 });
@@ -124,6 +128,7 @@ const BuildLeadSchema = new Schema({
 
 BuildLeadSchema.index({ runId: 1, key: 1 }, { unique: true });
 BuildLeadSchema.index({ runId: 1, accountDomain: 1 });
+BuildLeadSchema.index({ projectId: 1, accountDomain: 1 });
 
 const BuildContextSchema = new Schema({
   companyId: { type: String, required: true, unique: true },

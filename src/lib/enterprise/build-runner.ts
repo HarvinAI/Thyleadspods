@@ -194,7 +194,7 @@ type Run = {
   startedAt: Date | null; uploads: Record<string, unknown>; leadsBlocked?: boolean; leadRetries?: number; leadMode?: "" | "all" | "selected" | "none";
   fields?: { accounts?: string[]; leads?: string[] }; customFields?: Array<{ key: string; label: string }>; leadCustomFields?: Array<{ key: string; label: string }>;
   profileFields?: { leads?: string[]; accounts?: string[] };
-  batches?: number; batchesRequested?: number; discoverState?: Record<string, unknown> | null; discoverExhausted?: boolean; discoverTotal?: number; lookalikeAll?: boolean;
+  batches?: number; batchesRequested?: number; discoverState?: Record<string, unknown> | null; discoverExhausted?: boolean; discoverTotal?: number; lookalikeAll?: boolean; revenuePaid?: boolean;
 };
 
 const PREMIUM = new Set<string>(PREMIUM_KEYS);
@@ -266,6 +266,7 @@ function setStage(run: Run, key: StageKey, status: Stage["status"], detail?: str
   if (!s) return;
   if (status === "running" && !s.startedAt) s.startedAt = new Date();
   if ((status === "done" || status === "skipped" || status === "error") && !s.endedAt) s.endedAt = new Date();
+  if (status === "done" && !s.startedAt) s.startedAt = s.endedAt;
   s.status = status;
   if (detail !== undefined) s.detail = detail;
 }
@@ -395,6 +396,8 @@ async function loadAccts(runId: string, domains?: string[]) {
 
 async function saveAccts(runId: string, list: AcctDoc[]) {
   if (list.length === 0) return;
+  const dropping = list.filter((a) => a.excluded && !LIST_EXCLUDED.includes(a.excluded)).map((a) => a.domain);
+  if (dropping.length) await BuildAccount.updateMany({ runId, domain: { $in: dropping }, excluded: "" }, { $set: { late: true } });
   await BuildAccount.bulkWrite(list.map((a) => ({
     updateOne: {
       filter: { runId, domain: a.domain },
@@ -440,6 +443,7 @@ export async function chargePremium(run: Run, accts: AcctDoc[]) {
       else newlyScored.push(a);
     }
     for (const key of PREMIUM_KEYS) {
+      if (key === "annual_revenue" && !run.revenuePaid) continue;
       if (paid.has(key) || String(a.input[key] || "").trim()) continue;
       if (String(a.enriched[key] || a.estimated[key] || "").trim()) due.push({ a, key, price: premiumPrice(key) });
     }
@@ -551,7 +555,7 @@ async function research(run: Run, t: Task) {
       if (c?.company_linkedin_url && !a.input.company_linkedin_url && !a.enriched.company_linkedin_url) a.enriched.company_linkedin_url = c.company_linkedin_url;
     });
     gateRanges(run, accts);
-    if (got) { await saveAccts(run.id, accts); run.counts.researched = (run.counts.researched || 0) + got; }
+    if (got) { await chargePremium(run, accts); await saveAccts(run.id, accts); run.counts.researched = (run.counts.researched || 0) + got; }
     await markTried(run.id, accts.filter((a) => !a.excluded).map((a) => a.domain), ["annual_revenue"]);
   }
   const fields = researchFields(run).filter((f) => f.key !== "technologies" && want(f.key));
@@ -1199,7 +1203,7 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
       docs.push(a);
     }
     const facts = await indexFacts(docs);
-    revenueFrom(docs, facts);
+    if (wantAcct(run, "annual_revenue")) revenueFrom(docs, facts);
     profileFrom(run, docs, facts);
     const sold = await guardSellsTo(run, docs);
     const dropped = new Set([...gateRanges(run, docs), ...gateWorkforce(run, docs, facts), ...gatePlaces(run, docs, facts), ...sold]);
@@ -1372,7 +1376,7 @@ async function applyExclusions(run: Run) {
   const clientDomains = new Set(clients.map(normalizeDomain).filter((d) => d.includes(".")));
   const nameSet = (list: string[]) => new Set(list.filter((x) => !x.includes(".")).map(nameKey).filter(Boolean));
   const clientNames = nameSet(clients), dncNames = nameSet(dnc);
-  const accts = (await BuildAccount.find({ runId: run.id }).select("domain name input enriched estimated buyer").lean<AcctDoc[]>()).map(fixAcct);
+  const accts = (await BuildAccount.find({ runId: run.id }).select("domain name input enriched estimated buyer excluded").lean<AcctDoc[]>()).map(fixAcct);
   const lists = await loadExclusions(run.companyId, { profileLists: false });
   const ops: Array<Record<string, unknown>> = [];
   let n = 0;
@@ -1384,9 +1388,13 @@ async function applyExclusions(run: Run) {
         : dncDomains.has(a.domain) || dncNames.has(nk) ? "Do Not Contact"
           : lists.reasonFor({ domain: a.domain, name: a.name || f("company_name"), industry: f("industry"), country: f("country") || f("location"), employees: f("employee_count"), revenue: f("annual_revenue") })
             || (run.journey === "generate" ? outOfRange(run.icp, a, run.context?.sellsTo) : "");
-    if (reason) { if (LIST_EXCLUDED.includes(reason)) n += 1; ops.push({ updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $set: { excluded: reason, ...(/outside your Target Profile|does not match your Company Profile/.test(reason) ? { passed: false } : {}) } } } }); }
+    if (reason) {
+      const late = !a.excluded && !LIST_EXCLUDED.includes(reason);
+      ops.push({ updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $set: { excluded: reason, ...(late ? { late: true } : {}), ...(/outside your Target Profile|does not match your Company Profile/.test(reason) ? { passed: false } : {}) } } } });
+    }
   }
   if (ops.length) await BuildAccount.bulkWrite(ops as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
+  n = await BuildAccount.countDocuments(excludedFilter(run.id));
   run.counts.excluded = n;
   return n;
 }
@@ -1443,12 +1451,16 @@ async function recordScores(run: Run) {
   return accts.length;
 }
 
+export function excludedFilter(runId: string): Record<string, unknown> {
+  return { runId, $or: [{ excluded: { $in: LIST_EXCLUDED } }, { late: true, excluded: { $ne: "" } }] };
+}
+
 async function finish(run: Run) {
   const [accounts, leads, found, excluded] = await Promise.all([
     BuildAccount.countDocuments({ runId: run.id, excluded: "" }),
     BuildLead.countDocuments({ runId: run.id }),
     BuildLead.countDocuments({ runId: run.id, source: "found" }),
-    BuildAccount.countDocuments({ runId: run.id, excluded: { $in: LIST_EXCLUDED } }),
+    BuildAccount.countDocuments(excludedFilter(run.id)),
   ]);
   run.counts.resultAccounts = accounts;
   run.counts.resultLeads = leads;
@@ -1877,6 +1889,11 @@ export async function requestColumns(runId: string, keys: string[], only: string
   const stages = settled.stages.map((s) => (rerun.has(s.key) ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
   await BuildAccount.updateMany({ runId, tried: { $exists: false } }, { $set: { tried: current.filter((k) => ENRICH_COLUMN_KEYS.includes(k)) } });
   if (only) await BuildAccount.updateMany({ runId, domain: { $in: domains } }, { $pull: { tried: { $in: fresh } } });
+  if (fresh.includes("annual_revenue") && !doc.revenuePaid) {
+    const has = { $nin: ["", null] };
+    await BuildAccount.updateMany({ runId, premiumCharged: { $ne: "annual_revenue" }, $or: [{ "enriched.annual_revenue": has }, { "estimated.annual_revenue": has }] }, { $addToSet: { premiumCharged: "annual_revenue" } });
+    await BuildRun.updateOne({ id: runId }, { $set: { revenuePaid: true } });
+  }
   const r = await BuildRun.updateOne({ id: runId, status: { $nin: ["queued", "running"] } }, {
     $set: { "fields.accounts": Array.from(new Set([...current, ...fresh])), stages, tasks: [...settled.tasks, ...tasks], status: "running", message: "", finishedAt: null, leaseUntil: null, "counts.creditsShort": 0, "counts.premiumShort": 0 },
   });
@@ -1905,7 +1922,7 @@ export async function sweepRanges(runId: string): Promise<number> {
   if (!RANGE_CRITERIA.some((c) => c.min(run.icp) != null || c.max(run.icp) != null) && !restrictsModel(run.context?.sellsTo)) return 0;
   const accts = (await BuildAccount.find({ runId, excluded: "" }).select("domain input enriched estimated buyer").lean<AcctDoc[]>()).map(fixAcct);
   const ops = accts.map((a) => ({ a, why: outOfRange(run.icp, a, run.context?.sellsTo) })).filter((x) => x.why)
-    .map(({ a, why }) => ({ updateOne: { filter: { runId, domain: a.domain, excluded: "" }, update: { $set: { excluded: why, passed: false } } } }));
+    .map(({ a, why }) => ({ updateOne: { filter: { runId, domain: a.domain, excluded: "" }, update: { $set: { excluded: why, passed: false, late: true } } } }));
   if (ops.length === 0) return 0;
   await BuildAccount.bulkWrite(ops as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
   const passed = await BuildAccount.countDocuments({ runId, excluded: "", passed: true });

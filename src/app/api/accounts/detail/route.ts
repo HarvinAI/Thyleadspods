@@ -15,6 +15,7 @@ import { accountDemoScore, isMeaningfulValue } from "@/lib/account-score";
 import { ensureProjectAccounts } from "@/lib/accounts-collection";
 import { isDemoProject, demoAccountsList, demoNewsForDomain, demoAccountCampaigns } from "@/lib/thyleads/demo-data";
 import { normalizeDomain } from "@/lib/accounts-domain";
+import { mergeSamePeople } from "@/lib/enterprise/merge-people";
 import { BuildAccount, BuildRun } from "@/lib/models/build-run";
 import TalAccount from "@/lib/models/tal-account";
 import Watchlist from "@/lib/models/watchlist";
@@ -159,6 +160,18 @@ async function capturedFacts(projectId: string, domain: string): Promise<Record<
   return Object.keys(out).length ? out : null;
 }
 
+function capturedExtras(cap: Record<string, unknown> | null): Record<string, string> {
+  if (!cap) return {};
+  const out: Record<string, string> = {};
+  const pairs: Array<[string, unknown]> = [
+    ["Industry", [textOf(cap.category), textOf(cap.subCategory)].filter(Boolean).join(" / ")], ["Location", cap.region],
+    ["Business Model", cap.businessModel], ["Known For", cap.knownFor], ["App Presence", cap.appPresence], ["Offline Stores", cap.offlineStores],
+    ["Technologies", Array.isArray(cap.tech) ? (cap.tech as unknown[]).map(textOf).filter(Boolean).join(", ") : ""],
+  ];
+  for (const [k, v] of pairs) { const t = textOf(v); if (t) out[k] = t; }
+  return out;
+}
+
 async function databaseAccount(domain: string, name: string, projectId: string) {
   const d = normalizeDomain(domain);
   if (!d) return null;
@@ -170,19 +183,16 @@ async function databaseAccount(domain: string, name: string, projectId: string) 
   const c = solr[0];
   const facts = factsMap.get(d);
   const extras: Record<string, string> = {};
-  const capIndustry = [textOf(cap?.category), textOf(cap?.subCategory)].filter(Boolean).join(" / ");
-  const industry = c?.industry || facts?.industry || capIndustry;
+  const fromCap = capturedExtras(cap);
+  const industry = c?.industry || facts?.industry || fromCap.Industry || "";
   const employees = c?.employees || facts?.employees || 0;
-  const location = [facts?.city, c?.country || facts?.hq].filter(Boolean).join(", ") || textOf(cap?.region);
+  const location = [facts?.city, c?.country || facts?.hq].filter(Boolean).join(", ") || fromCap.Location || "";
   if (industry) extras.Industry = industry;
   if (employees) extras.Employees = employees.toLocaleString("en-US");
   else if (c?.size) extras.Employees = c.size;
   if (location) extras.Location = location;
   if (c?.revenue || facts?.revenue) extras["Annual Revenue"] = c?.revenue || facts?.revenue || "";
-  if (cap) {
-    const more: Array<[string, unknown]> = [["Business Model", cap.businessModel], ["Known For", cap.knownFor], ["App Presence", cap.appPresence], ["Offline Stores", cap.offlineStores], ["Technologies", Array.isArray(cap.tech) ? (cap.tech as unknown[]).map(textOf).filter(Boolean).join(", ") : ""]];
-    for (const [k, v] of more) { const t = textOf(v); if (t && !extras[k]) extras[k] = t; }
-  }
+  for (const [k, v] of Object.entries(fromCap)) if (!extras[k]) extras[k] = v;
   extras["Data Source"] = "Harvin database";
   return { domain: d, company: c?.name || textOf(cap?.name) || name.trim() || d, tags: [], leadCount: 0, leadList: [], score: null, extras };
 }
@@ -231,9 +241,21 @@ export async function GET(req: NextRequest) {
   if (!account && req.nextUrl.searchParams.get("db") === "1") account = await databaseAccount(domain, req.nextUrl.searchParams.get("name") || "", projectId);
   if (!account) return NextResponse.json({ error: "account not found" }, { status: 404 });
 
-  const extras = account.extras || {};
+  const extras: Record<string, string> = { ...(account.extras || {}) };
   const columns = sheet?.columns || [];
-  const keys = detectKeys(columns, extras);
+  let keys = detectKeys(columns, extras);
+  const missing = (k: string | undefined) => !k || !String(extras[k] ?? "").trim();
+  if (missing(keys.industry) || missing(keys.location)) {
+    const fromCap = capturedExtras(await capturedFacts(projectId, normalizeDomain(domain)).catch(() => null));
+    for (const [k, v] of Object.entries(fromCap)) {
+      if (k === "Industry" && !missing(keys.industry)) continue;
+      if (k === "Location" && !missing(keys.location)) continue;
+      if (k === "Industry" && keys.industry) { extras[keys.industry] = v; continue; }
+      if (k === "Location" && keys.location) { extras[keys.location] = v; continue; }
+      if (!String(extras[k] ?? "").trim()) extras[k] = v;
+    }
+    keys = detectKeys(columns, extras);
+  }
   const leads = Array.isArray(account.leadList) ? account.leadList : [];
 
   const isDemo = !keys.finalScore;
@@ -257,7 +279,7 @@ export async function GET(req: NextRequest) {
   const scoreReasons: Array<{ label: string; detail: string }> = [];
   if (isDemo) {
     if (parseScore(keys.mau ? extras[keys.mau] : undefined)) scoreReasons.push({ label: "Large user base", detail: `${extras[keys.mau!]} monthly active users` });
-    if (leads.length > 0) scoreReasons.push({ label: "Contacts mapped", detail: `${leads.length} decision-makers identified` });
+    if (leads.length > 0) scoreReasons.push({ label: "Contacts mapped", detail: "" });
     if (keys.category && isMeaningfulValue(extras[keys.category])) scoreReasons.push({ label: "Clear category fit", detail: extras[keys.category] });
     if (keys.subCategory && isMeaningfulValue(extras[keys.subCategory])) scoreReasons.push({ label: "Sub-segment match", detail: extras[keys.subCategory] });
   }
@@ -320,6 +342,11 @@ export async function GET(req: NextRequest) {
     });
   } else {
     accountLeads = campaignLeads;
+  }
+  const mapped = scoreReasons.find((r) => r.label === "Contacts mapped");
+  if (mapped) {
+    const n = mergeSamePeople(accountLeads.length > leads.length ? accountLeads : leads).length;
+    mapped.detail = `${n} decision-maker${n === 1 ? "" : "s"} identified`;
   }
 
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");

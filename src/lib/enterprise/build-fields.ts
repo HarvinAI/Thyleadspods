@@ -9,7 +9,7 @@ export const ACCOUNT_FIELDS: BuildField[] = [
   { key: "category", label: "Category", enrichable: true, optional: true, premium: true, aliases: ["category", "segment", "category or segment", "sub category", "subcategory"] },
   { key: "business_type", label: "Business Model", enrichable: true, optional: true, premium: true, aliases: ["business model", "business type", "b2b b2c", "model", "type"] },
   { key: "employee_count", label: "Employee Count", enrichable: true, aliases: ["employees", "employee count", "headcount", "company size", "size", "no of employees", "employee size"] },
-  { key: "annual_revenue", label: "Annual Revenue", enrichable: true, aliases: ["revenue", "annual revenue", "turnover", "arr"] },
+  { key: "annual_revenue", label: "Annual Revenue", enrichable: true, optional: true, premium: true, aliases: ["revenue", "annual revenue", "turnover", "arr"] },
   { key: "location", label: "Headquarters", enrichable: true, aliases: ["location", "headquarters", "hq", "city", "address", "hq location"] },
   { key: "country", label: "Country", enrichable: true, aliases: ["country", "geo", "geography", "region"] },
   { key: "company_linkedin_url", label: "Company LinkedIn URL", enrichable: true, aliases: ["company linkedin", "linkedin", "company linkedin url", "linkedin url", "linkedin page"] },
@@ -27,7 +27,7 @@ export const ACCOUNT_FIELDS: BuildField[] = [
   { key: "specialties", label: "Specialties", enrichable: true, optional: true, profile: true, aliases: ["specialties", "specialities"] },
 ];
 
-export const STANDARD_KEYS = ["category", "business_type", "funding_stage", "technologies"] as const;
+export const STANDARD_KEYS = ["category", "business_type", "funding_stage", "technologies", "annual_revenue"] as const;
 export const DEEP_KEYS = ["store_count", "mau", "location_count", "countries_served"] as const;
 export const PREMIUM_KEYS = [...STANDARD_KEYS, ...DEEP_KEYS] as const;
 export const PREMIUM_CREDIT = CREDIT_RATES.standardField;

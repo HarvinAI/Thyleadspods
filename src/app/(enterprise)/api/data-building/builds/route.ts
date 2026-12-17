@@ -13,7 +13,7 @@ import { businessModels, rulesFromBasics, sellsToOf, splitLocations, staffMinPct
 import { hasUnlimitedLookalikes } from "@/lib/enterprise/unlimited-lookalike";
 import { ACCOUNT_FIELDS, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, ENRICH_MENU_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumCreditsNeeded } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
-import { DISCOVER_BATCH, advance, currentStages, leadsPerAccount, requestColumns, requestLeads, requestMoreAccounts, requestProfiles, resumeRun, retryFailed, scoreRun, stagesFor } from "@/lib/enterprise/build-runner";
+import { DISCOVER_BATCH, advance, currentStages, excludedFilter, leadsPerAccount, requestColumns, requestLeads, requestMoreAccounts, requestProfiles, resumeRun, retryFailed, scoreRun, stagesFor } from "@/lib/enterprise/build-runner";
 import { health } from "@/lib/enterprise/leadgen";
 import { bumpResponses } from "@/lib/enterprise/db-response-cache";
 import { runOnce } from "@/lib/background-sync";
@@ -33,6 +33,7 @@ import { ensurePoolProject, ensureSdrProject } from "@/lib/enterprise/enterprise
 import type { BuildField } from "@/lib/enterprise/build-fields";
 import { FACET_FILTER_KEYS, accountFilterQuery, placeOf, stateOf, countActive, effectiveRow, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, projectionFor, withoutKeys, type FieldKey, type FilterRow, type NumKind } from "@/lib/enterprise/account-filters";
 import { KIND_LABEL, LIST_EXCLUDED, entryKey } from "@/lib/enterprise/exclusions";
+import { fillRevealed } from "@/lib/enterprise/revealed-fill";
 import { EXCLUSION_KINDS, Exclusion, type ExclusionKind } from "@/lib/models/exclusion";
 import { editsIn, type FingerprintEdits } from "@/lib/search/lookalike-fingerprint";
 import { autofillProfile } from "@/lib/enterprise/profile-autofill";
@@ -353,8 +354,8 @@ export async function GET(req: NextRequest) {
     const pages = Math.max(1, Math.ceil(total / per));
     const p = Math.min(page, pages);
     if (gate) base.$and = [...((base.$and as Array<Record<string, unknown>> | undefined) || []), { accountDomain: { $in: Array.from(gate.domains) } }];
-    const rows = await BuildLead.find(base).sort({ accountDomain: 1, key: 1 }).skip(gate ? 0 : (p - 1) * per).limit(gate ? 500 : per)
-      .lean<Array<{ key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string>; matchedTier?: string }>>();
+    const rows = await fillRevealed(m.companyId, await BuildLead.find(base).sort({ accountDomain: 1, key: 1 }).skip(gate ? 0 : (p - 1) * per).limit(gate ? 500 : per)
+      .lean<Array<{ key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string>; matchedTier?: string }>>());
     const accts = await BuildAccount.find({ runId: id, domain: { $in: Array.from(new Set(rows.map((r) => r.accountDomain))) } }).select("domain name input enriched")
       .lean<Array<{ domain: string; name?: string; input?: Record<string, string>; enriched?: Record<string, string> }>>();
     const acctBy = new Map(accts.map((a) => [a.domain, a]));
@@ -417,7 +418,7 @@ export async function GET(req: NextRequest) {
     }
     if (filter === "not_relevant") { base.score = { $lt: 20 }; }
     if (filter === "review") base.score = null;
-    if (filter === "excluded") base.excluded = { $in: LIST_EXCLUDED };
+    if (filter === "excluded") and.push({ $or: [{ excluded: { $in: LIST_EXCLUDED } }, { late: true, excluded: { $ne: "" } }] });
     else base.excluded = "";
     if (filter === "pending") base.addedToTal = false;
     if (filter === "leads") and.push({ domain: { $in: leadDomains || [] } });
@@ -476,7 +477,7 @@ export async function GET(req: NextRequest) {
     } else {
       accts = await BuildAccount.find(base).sort({ score: sortKey === "score" ? sortDir : -1, rank: sortKey === "score" ? sortDir : -1, name: 1 }).skip((p - 1) * per).limit(per).lean<AcctDoc[]>();
     }
-    const leads = await BuildLead.find({ runId: id, accountDomain: { $in: accts.map((a) => a.domain) } }).lean<Array<{ key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string>; matchedTier?: string }>>();
+    const leads = await fillRevealed(m.companyId, await BuildLead.find({ runId: id, accountDomain: { $in: accts.map((a) => a.domain) } }).lean<Array<{ key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string>; matchedTier?: string }>>());
     const leadPhotos = await photosFor(leads.map((l) => String(l.input?.linkedin_url || l.enriched?.linkedin_url || "")));
     const tal = await TalAccount.find({ companyId: m.companyId, projectId: run.projectId, domain: { $in: accts.map((a) => a.domain) } }).select("domain state").lean<Array<{ domain: string; state?: string }>>();
     const stateBy = new Map(tal.map((t) => [t.domain, t.state || "candidate"]));
@@ -512,7 +513,7 @@ export async function GET(req: NextRequest) {
           low: { $sum: { $cond: [{ $and: ["$inList", "$isLow"] }, 1, 0] } },
           notRelevant: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$isPassed"] }, "$scored", { $lt: ["$score", 20] }] }, 1, 0] } },
           review: { $sum: { $cond: [{ $and: ["$inList", { $not: ["$scored"] }] }, 1, 0] } },
-          excluded: { $sum: { $cond: [{ $in: ["$excluded", LIST_EXCLUDED] }, 1, 0] } },
+          excluded: { $sum: { $cond: [{ $or: [{ $in: ["$excluded", LIST_EXCLUDED] }, { $and: [{ $eq: ["$late", true] }, { $ne: ["$excluded", ""] }] }] }, 1, 0] } },
           added: { $sum: { $cond: ["$addedToTal", 1, 0] } },
         } },
       ]),
@@ -794,7 +795,7 @@ async function handlePost(req: NextRequest) {
     const planCredits = 0;
     const lookalikeAll = journey === "generate" && !!icp.lookalike?.domain && (await hasUnlimitedLookalikes(m.companyId));
     await BuildRun.create({
-      id, companyId: m.companyId, planCredits, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, profileId, icp, context: lookalikeAll ? { ...context, sellsTo: "" } : context, lookalikeAll, scoring, leadMode, fields, customFields, leadCustomFields, profileFields: collect,
+      id, companyId: m.companyId, planCredits, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, profileId, icp, context: lookalikeAll ? { ...context, sellsTo: "" } : context, lookalikeAll, revenuePaid: fields.accounts.includes("annual_revenue"), scoring, leadMode, fields, customFields, leadCustomFields, profileFields: collect,
       uploads: {
         accounts: accounts.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.fileName, 200), rows: accounts.length, kept: acctDocs.length, invalid, duplicates: dupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.missing) } : null,
         leads: leads.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.fileName, 200), rows: leads.length, kept: leadDocs.length, invalid: leadInvalid, duplicates: leadDupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.missing) } : null,
@@ -1014,7 +1015,7 @@ async function handlePost(req: NextRequest) {
     await Exclusion.bulkWrite(ops as Parameters<typeof Exclusion.bulkWrite>[0], { ordered: false });
     const label = KIND_LABEL[kind];
     const moved = await BuildAccount.updateMany({ runId: id, domain: { $in: domains }, addedToTal: { $ne: true } }, { $set: { excluded: label } });
-    const counted = await BuildAccount.countDocuments({ runId: id, excluded: { $in: LIST_EXCLUDED } });
+    const counted = await BuildAccount.countDocuments(excludedFilter(id));
     await BuildRun.updateOne({ id }, { $set: { "counts.excluded": counted } });
     const where = { customer: "Active customers", existing: "Existing domains", opportunity: "Active opportunities", dnc: "DNC", competitor: "Competitors", rejected: "Rejected companies" }[kind];
     const n = domains.length;

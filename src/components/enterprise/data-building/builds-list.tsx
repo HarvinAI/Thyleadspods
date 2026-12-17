@@ -9,6 +9,7 @@ import { ExpandSearch } from "@/components/ui/motion";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { FilterSelect, ViewTabs } from "@/components/enterprise/data-building/candidates";
 import type { Run } from "@/components/enterprise/data-building/build-view";
+import { stagesOf } from "@/components/enterprise/data-building/build-stages";
 import { fmtCompact, splitLocations } from "@/lib/enterprise/data-building-rules";
 import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 
@@ -107,11 +108,12 @@ export function summary(run: Run) {
   const titles = arr(icp.titles);
   const loc = splitLocations(icp);
   const criteria = [arr(icp.industries).join(", "), loc.locations.join(", "), loc.excludeLocations.length ? `Excluding ${loc.excludeLocations.join(", ")}` : "", sizeText(num(icp.sizeMin), num(icp.sizeMax)), revenueText(num(icp.revenueMin), num(icp.revenueMax))].filter(Boolean).join(" · ");
-  const done = run.stages.filter((x) => x.status === "done" || x.status === "skipped" || x.status === "paused").length;
+  const stages = stagesOf(run);
+  const done = stages.filter((x) => x.status === "done" || x.status === "skipped" || x.status === "paused").length;
   return {
     st, titles, criteria: criteria || "Any company",
     live: run.status === "queued" || run.status === "running",
-    pct: Math.round((done / Math.max(1, run.stages.length)) * 100),
+    pct: Math.round((done / Math.max(1, stages.length)) * 100),
     step: run.stages.find((x) => x.status === "running")?.label || "Queued",
     meta: [run.journey === "enrich" ? "Enriched data" : "From scratch", run.workspace, `${fmtAgo(run.createdAt)}${run.actorName ? ` by ${run.actorName}` : ""}`].filter(Boolean).join(" · "),
     stats: [

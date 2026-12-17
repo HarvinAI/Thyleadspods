@@ -43,7 +43,7 @@ const lookalikeReady = (l: LookalikePick | null | undefined) => !!l && (!!l.indu
 
 export const PREMIUM_CRITERIA = new Set<CriterionKey>(["mau", "stores", "funding", "business", "category"]);
 export const CRITERION_ADDON: Partial<Record<CriterionKey, string>> = { category: "category", business: "business_type", mau: "mau", stores: "store_count", funding: "funding_stage" };
-export const FREE_CRITERIA: CriterionKey[] = ["size", "geography", "workforce", "revenue"];
+export const FREE_CRITERIA: CriterionKey[] = ["size", "geography", "workforce"];
 export const withFreeCriteria = (d: IcpDraft): IcpDraft => ({ ...d, criteria: Array.from(new Set([...FREE_CRITERIA, ...d.criteria.filter((k) => PREMIUM_CRITERIA.has(k))])) });
 const priceLabel = (k: CriterionKey) => { const n = premiumPrice(CRITERION_ADDON[k] || ""); return `${n} credit${n === 1 ? "" : "s"} / account`; };
 

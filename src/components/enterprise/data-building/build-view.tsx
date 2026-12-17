@@ -1,7 +1,7 @@
 "use client";
 
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
-import { FREE_LEADS_PER_COMPANY, creditsLabel, scoringCredits } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, creditsLabel, scoringCredits } from "@/lib/enterprise/pricing";
 import { PeoplePerCompany, peopleCap } from "@/components/enterprise/data-building/people-per-company";
 import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import { countriesFromProfile, titlesFromProfile } from "@/components/enterprise/data-building/build-wizard";
@@ -12,11 +12,12 @@ import {
   ArrowLeft, Ban, CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Clock, Download, Gauge, Loader2, RotateCw, Play, Search, Square, UserCog, Users, X,
 } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
+import { stagesOf } from "@/components/enterprise/data-building/build-stages";
 import { CellLoading } from "@/components/enterprise/cell-loading";
 import AssignModal, { type AssignRow } from "@/components/enterprise/data-building/assign-modal";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { Logo } from "@/components/enterprise/head/accounts/data";
-import { LinkedInGlyph, Pager } from "@/components/enterprise/sdr/accounts/ui";
+import { LinkedInGlyph, Modal, Pager } from "@/components/enterprise/sdr/accounts/ui";
 import { useCreditExport } from "@/components/enterprise/data-building/export-gate";
 import WatchlistButton from "@/components/enterprise/data-building/watchlist-button";
 import { Btn, Checkbox, ColResizer, EnrichColumnsButton, SortLabel, EnrichCompanies, CompanyLinks, LinkedInLink, PersonAvatar, ScorePill, SelectAllBar, useColumnWidths } from "@/components/enterprise/data-building/shared";
@@ -81,16 +82,18 @@ const STATUS_TEXT: Record<Stage["status"], { label: string; cls: string }> = {
 
 const clock = (t: number) => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
+
 function ProgressStrip({ run, onCancel, cancelling, showSteps, onToggleSteps }: { run: Run; onCancel: () => void; cancelling: boolean; showSteps: boolean; onToggleSteps: () => void }) {
-  const done = run.stages.filter((s) => s.status === "done" || s.status === "skipped" || s.status === "paused").length;
-  const pct = Math.round((done / Math.max(1, run.stages.length)) * 100);
-  const current = run.stages.find((s) => s.status === "running") || run.stages.find((s) => s.status === "pending");
+  const stages = stagesOf(run);
+  const done = stages.filter((s) => s.status === "done" || s.status === "skipped" || s.status === "paused").length;
+  const pct = Math.round((done / Math.max(1, stages.length)) * 100);
+  const current = stages.find((s) => s.status === "running") || stages.find((s) => s.status === "pending");
   return (
     <section className="mb-4 bg-white rounded-xl border border-slate-200 px-4 py-3">
       <div className="flex flex-wrap items-center gap-3">
         <Loader2 size={15} className="animate-spin text-[#8B2E3A] shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="text-[13.5px] font-semibold text-slate-900 truncate">{run.status === "queued" ? "Queued" : current ? `Step ${Math.min(run.stages.length, done + 1)} of ${run.stages.length}: ${current.label}` : "Finishing up"}<span className="ml-2 font-medium text-slate-500 tabular-nums">{pct}%</span></p>
+          <p className="text-[13.5px] font-semibold text-slate-900 truncate">{run.status === "queued" ? "Queued" : current ? `Step ${Math.min(stages.length, done + 1)} of ${stages.length}: ${current.label}` : "Finishing up"}<span className="ml-2 font-medium text-slate-500 tabular-nums">{pct}%</span></p>
           {current?.detail && <p className="text-[12px] text-slate-500 truncate">{current.detail}</p>}
         </div>
         <span className="text-[12px] text-slate-500">{current?.key === "find_leads" || current?.key === "enrich_leads" ? "People appear below as they're found" : "Accounts appear below when ready"}</span>
@@ -107,10 +110,11 @@ export function Progress({ run, onCancel, cancelling }: { run: Run; onCancel: ()
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t); }, []);
   const started = run.startedAt ? new Date(run.startedAt).getTime() : run.createdAt ? new Date(run.createdAt).getTime() : now;
   const elapsed = now - started;
-  const done = run.stages.filter((s) => s.status === "done" || s.status === "skipped" || s.status === "paused").length;
-  const pct = Math.round((done / Math.max(1, run.stages.length)) * 100);
+  const stages = stagesOf(run);
+  const done = stages.filter((s) => s.status === "done" || s.status === "skipped" || s.status === "paused").length;
+  const pct = Math.round((done / Math.max(1, stages.length)) * 100);
   const eta = started + Math.max(run.estimateMinutes * 60000, elapsed + 30000);
-  const current = run.stages.find((s) => s.status === "running") || run.stages.find((s) => s.status === "pending");
+  const current = stages.find((s) => s.status === "running") || stages.find((s) => s.status === "pending");
   const stat = (k: string, v: string) => <div className="min-w-0"><p className="text-[12px] text-slate-500">{k}</p><p className="text-[14.5px] font-semibold text-slate-900 mt-0.5 truncate">{v}</p></div>;
   return (
     <div className="space-y-5">
@@ -118,7 +122,7 @@ export function Progress({ run, onCancel, cancelling }: { run: Run; onCancel: ()
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">{run.status === "queued" ? "Queued" : "Running"}</p>
-            <p className="text-[17px] font-semibold text-slate-900 mt-1">{current ? `Step ${Math.min(run.stages.length, done + 1)} of ${run.stages.length}: ${current.label}` : "Finishing up"}</p>
+            <p className="text-[17px] font-semibold text-slate-900 mt-1">{current ? `Step ${Math.min(stages.length, done + 1)} of ${stages.length}: ${current.label}` : "Finishing up"}</p>
             {current?.detail && <p className="text-[13px] text-slate-500 mt-1">{current.detail}</p>}
           </div>
           <button type="button" onClick={onCancel} disabled={cancelling} className="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg border border-slate-300 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Square size={13} />Stop</button>
@@ -140,17 +144,18 @@ export function Progress({ run, onCancel, cancelling }: { run: Run; onCancel: ()
               <th className="px-5 py-3 w-12">#</th><th className="px-5 py-3">Step</th><th className="px-5 py-3 w-36">Status</th><th className="px-5 py-3">Details</th><th className="px-5 py-3 w-28">Started</th><th className="px-5 py-3 w-28">Duration</th>
             </tr></thead>
             <tbody>
-              {run.stages.map((s, i) => {
+              {stagesOf(run).map((s, i) => {
                 const st = STATUS_TEXT[s.status];
-                const dur = s.startedAt ? (s.endedAt ? new Date(s.endedAt).getTime() : now) - new Date(s.startedAt).getTime() : 0;
+                const began = s.startedAt || (s.status === "done" ? s.endedAt : null);
+                const dur = began ? (s.endedAt ? new Date(s.endedAt).getTime() : now) - new Date(began).getTime() : 0;
                 return (
                   <tr key={s.key} className="border-t border-slate-100 text-[13.5px]">
                     <td className="px-5 py-3 text-slate-400 tabular-nums">{i + 1}</td>
                     <td className={cx("px-5 py-3 font-medium", s.status === "pending" ? "text-slate-400" : "text-slate-900")}>{s.label}</td>
                     <td className="px-5 py-3"><span className={cx("inline-flex items-center gap-1.5 h-6 px-2 rounded-md text-[12px] font-medium", st.cls)}>{s.status === "running" && <Loader2 size={12} className="animate-spin" />}{st.label}</span></td>
                     <td className="px-5 py-3 text-slate-600">{s.detail || ""}</td>
-                    <td className="px-5 py-3 text-slate-500 tabular-nums">{s.startedAt ? clock(new Date(s.startedAt).getTime()) : "Not started"}</td>
-                    <td className="px-5 py-3 text-slate-500 tabular-nums">{s.startedAt ? fmtDur(dur) : ""}</td>
+                    <td className="px-5 py-3 text-slate-500 tabular-nums">{began ? clock(new Date(began).getTime()) : "Not started"}</td>
+                    <td className="px-5 py-3 text-slate-500 tabular-nums">{began ? fmtDur(dur) : ""}</td>
                   </tr>
                 );
               })}
@@ -220,24 +225,35 @@ function PeopleStack({ leads }: { leads: Lead[] }) {
   );
 }
 
+type ListView = { sort?: string; leadF?: LeadFilters; leadAf?: AccountFilters; q?: string; filter?: string; page?: number; per?: number; filters?: AccountFilters };
+const viewKey = (id: string) => `db.list.view.${id}`;
+function readView(id: string): ListView {
+  if (typeof window === "undefined") return {};
+  try { const v = JSON.parse(sessionStorage.getItem(viewKey(id)) || "null"); return v && typeof v === "object" ? v as ListView : {}; } catch { return {}; }
+}
+
 function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx; id: string; run: Run; onReopened: () => void; finding?: Set<string> | null; refresh?: number }) {
   const companyCtx = useCompanyContext(ctx.actor);
   const cw = useColumnWidths("list-companies");
-  const [sort, setSort] = useState("");
+  const [saved] = useState(() => readView(id));
+  const [sort, setSort] = useState(saved.sort || "");
   const sortBy = (next: string) => { setSort(next); setPage(1); };
-  const [leadF, setLeadF] = useState<LeadFilters>({});
-  const [leadAf, setLeadAf] = useState<AccountFilters>({});
+  const [leadF, setLeadF] = useState<LeadFilters>(saved.leadF || {});
+  const [leadAf, setLeadAf] = useState<AccountFilters>(saved.leadAf || {});
   const [leadMeta, setLeadMeta] = useState<LeadMeta>({});
   const leadAfParam = serializeFilters(leadAf);
   const leadParams = useMemo(() => ({ ...leadF, ...(leadAfParam ? { f: leadAfParam } : {}) }), [leadF, leadAfParam]);
   const [leadForm, setLeadForm] = useState(false);
-  const [q, setQ] = useState("");
-  const [debQ, setDebQ] = useState("");
-  const [filter, setFilter] = useState("all");
-  const [page, setPage] = useState(1);
-  const [per, setPer] = useState(25);
+  const [q, setQ] = useState(saved.q || "");
+  const [debQ, setDebQ] = useState(saved.q || "");
+  const [filter, setFilter] = useState(saved.filter || "all");
+  const [page, setPage] = useState(saved.page || 1);
+  const [per, setPer] = useState(saved.per || 25);
   const [data, setData] = useState<Results | null>(null);
-  const [filters, setFilters] = useState<AccountFilters>({});
+  const [filters, setFilters] = useState<AccountFilters>(saved.filters || {});
+  useEffect(() => {
+    try { sessionStorage.setItem(viewKey(id), JSON.stringify({ sort, leadF, leadAf, q: debQ, filter, page, per, filters } satisfies ListView)); } catch {}
+  }, [id, sort, leadF, leadAf, debQ, filter, page, per, filters]);
   const [sideOpen, setSideOpen] = useState(true);
   const [loadedKey, setLoadedKey] = useState("");
   const [picked, setPicked] = useState<Map<string, number>>(new Map());
@@ -259,7 +275,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
     return () => window.clearTimeout(t);
   }, []);
   const saveColPrefs = (next: { on: string[]; off: string[] }) => { setColPrefs(next); try { localStorage.setItem(colPrefKey, JSON.stringify(next)); } catch {} };
-  useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
+  useEffect(() => { if (q === debQ) return; const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q, debQ]);
   const fParam = serializeFilters(filters);
   const chips = chipsFor(filters);
   const applyFilters = (next: AccountFilters) => { setFilters(next); setPage(1); };
@@ -322,7 +338,9 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   const missingTitles = (leads: Lead[]) => (leads.some((l) => l.source === "uploaded") ? [] : wantTitles.filter((_, i) => !leads.some((l) => titleSlot(l.fields.job_title?.value || "", wantTitles)?.index === i)));
   const unscored = c?.review || 0;
   const [scoring, setScoring] = useState(false);
+  const [askScore, setAskScore] = useState<{ domains: string[] | null; n: number } | null>(null);
   async function scoreAccounts(domains: string[] | null) {
+    setAskScore(null);
     setScoring(true);
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "score", id, ...(domains ? { domains } : {}) }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
@@ -443,7 +461,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
           )}
           <div className="ml-auto flex items-center gap-2 text-[12px] text-slate-500">
             {filter !== "leads" && canScore && unscored > 0 && unscored >= (c?.all || 0) && !(run.counts.scored > 0) && (
-              <Btn onClick={() => void scoreAccounts(null)} busy={scoring} icon={<Gauge size={15} />} className="h-10 px-4 text-[13px]"
+              <Btn onClick={() => setAskScore({ domains: null, n: unscored })} busy={scoring} icon={<Gauge size={15} />} className="h-10 px-4 text-[13px]"
                 title="Give every unscored account in this list a 0–100 fit score and the reason it fits.">
                 Score
               </Btn>
@@ -595,6 +613,12 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
 
       {creditExport.modal}
       {assign && <AssignModal ctx={ctx} rows={assign} onClose={() => setAssign(null)} onDone={() => { setAssign(null); setPicked(new Map()); onReopened(); }} />}
+      {askScore && (
+        <Modal title={`Score ${askScore.n.toLocaleString()} account${askScore.n === 1 ? "" : "s"}?`} subtitle="Each account gets a 0–100 fit score and the reason it fits." onClose={() => setAskScore(null)}
+          footer={<><Btn onClick={() => setAskScore(null)}>Cancel</Btn><Btn variant="primary" icon={<Gauge size={15} />} onClick={() => void scoreAccounts(askScore.domains)}>Score for up to {creditsLabel(scoringCredits(askScore.n))}</Btn></>}>
+          <p className="text-[13.5px] text-slate-700">This uses up to <b>{creditsLabel(scoringCredits(askScore.n))}</b> (1 credit per {CREDIT_RATES.companiesPerScoringCredit} accounts). Accounts already scored are skipped and not charged. Companies that turn out to be outside your Target Profile move to Excluded.</p>
+        </Modal>
+      )}
       {leadForm && <LeadDetailsModal run={run} count={picked.size} free={!!companyCtx.plan.free} profile={companyCtx.profiles.find((p) => p.id === (run.forCompanyId || "own"))?.context} onClose={() => setLeadForm(false)} onSubmit={(lead) => void findLeads(lead)} />}
       {filter !== "leads" && picked.size > 0 && (
         <div className="sticky bottom-4 z-30 mt-5 flex justify-center" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
@@ -610,7 +634,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
               <EnrichCompanies actor={ctx.actor} label="Monitor signals" companies={Array.from(picked.keys()).map((d) => ({ domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d }))} className="h-10 px-4 text-[13px]" />
               <WatchlistButton actor={ctx.actor} size="md" className="h-10 px-4 text-[13px] rounded-md" rows={Array.from(picked.keys()).map((d) => ({ projectId: run.projectId || "", domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d }))} onDone={(text) => { setPicked(new Map()); ctx.say(true, text); }} />
               {DATA_BUILDING_ONLY && <Btn onClick={() => setAssign(Array.from(picked.keys()).map((d) => ({ projectId: run.projectId || "", domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d })))} icon={<UserCog size={15} />} className="h-10 px-4 text-[13px]">Assign</Btn>}
-              {canScore && <Btn onClick={() => void scoreAccounts(Array.from(picked.keys()))} busy={scoring} icon={<Gauge size={15} />} className="h-10 px-4 text-[13px]"
+              {canScore && <Btn onClick={() => setAskScore({ domains: Array.from(picked.keys()), n: picked.size })} busy={scoring} icon={<Gauge size={15} />} className="h-10 px-4 text-[13px]"
                 title={`Score the selected accounts: ${creditsLabel(scoringCredits(picked.size))} at most. Accounts already scored are skipped.`}>Score ({picked.size.toLocaleString()})</Btn>}
               <Btn variant="primary" title="Finding leads is free" onClick={() => void findLeads()} busy={busy} icon={<Users size={15} />} className="h-10 px-4 text-[13px]">Find leads ({picked.size.toLocaleString()})</Btn>
             </div>
@@ -878,7 +902,7 @@ function StepsList({ run }: { run: Run }) {
   return (
     <section className="bg-white rounded-2xl border border-slate-200/80 p-5">
       <ol className="grid grid-cols-1 @min-[900px]:grid-cols-2 gap-x-6 gap-y-2">
-        {run.stages.map((s) => (
+        {stagesOf(run).map((s) => (
           <li key={s.key} className="flex items-start gap-3 text-[13.5px]">
             {s.status === "done" ? <CheckCircle2 size={17} className="text-emerald-500 mt-0.5 shrink-0" /> : s.status === "error" ? <CircleAlert size={17} className="text-rose-500 mt-0.5 shrink-0" /> : <CircleAlert size={17} className="text-slate-300 mt-0.5 shrink-0" />}
             <span><b className="text-slate-800">{s.label}</b>{s.detail ? <span className="text-slate-500"> · {s.detail}</span> : null}</span>

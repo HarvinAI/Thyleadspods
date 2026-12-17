@@ -202,12 +202,12 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
           <span className="w-9 h-9 rounded-lg bg-amber-50 grid place-items-center shrink-0"><Users size={16} className="text-[#8B2E3A]" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-[14px] font-semibold text-slate-900">{picked.size ? `${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} selected` : "Select accounts to find leads for"}</p>
-            <p className="text-[12.5px] text-slate-500">{picked.size ? (onPicked ? "Next, set job titles, people per company and location." : `Harvin finds people at ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} · 0.5 credit per lead found.`) : "Select accounts in the list, or use Select high fit or Top N above."}</p>
+            <p className="text-[12.5px] text-slate-500">{stillRunning ? "You can pick accounts now. Finding leads unlocks when Harvin finishes finding companies." : picked.size ? (onPicked ? "Next, set job titles, people per company and location." : `Harvin finds people at ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"} · 0.5 credit per lead found.`) : "Select accounts in the list, or use Select high fit or Top N above."}</p>
           </div>
           <button type="button" onClick={onDone} className="h-10 px-4 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold text-slate-700 hover:bg-slate-50">{onPicked ? "Open list" : "Skip for now"}</button>
-          <button type="button" onClick={() => void go()} disabled={busy || picked.size === 0}
-            className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#70232E] disabled:opacity-50">
-            {busy && <Loader2 size={15} className="animate-spin" />}{onPicked ? "Next: lead details" : "Find leads"}{picked.size ? ` for ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"}` : ""}
+          <button type="button" onClick={() => void go()} disabled={busy || picked.size === 0 || stillRunning} title={stillRunning ? "Available when Harvin finishes finding companies" : undefined}
+            className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-[#8B2E3A] text-white text-[13.5px] font-semibold hover:bg-[#70232E] disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#8B2E3A]">
+            {(busy || stillRunning) && <Loader2 size={15} className="animate-spin" />}{onPicked ? "Next: lead details" : "Find leads"}{picked.size ? ` for ${picked.size.toLocaleString()} account${picked.size === 1 ? "" : "s"}` : ""}
           </button>
         </div>
       </div>

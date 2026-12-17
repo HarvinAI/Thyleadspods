@@ -4,6 +4,7 @@ import WatchlistButton from "@/components/enterprise/data-building/watchlist-but
 import { RevealSignalsPanel } from "@/components/enterprise/reveal-signals";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { mergeSamePeople } from "@/lib/enterprise/merge-people";
 import { useRouter, useSearchParams } from "next/navigation";
 import IcpBadge from "@/components/enterprise/data-building/tal-panel";
 import { Logo } from "@/components/enterprise/head/accounts/data";
@@ -96,26 +97,6 @@ function ago(iso: string | null | undefined): string {
 
 function cap(s: string): string { return s ? s[0].toUpperCase() + s.slice(1) : s; }
 
-function mergeSamePeople<T extends { name?: string; title?: string; email?: string }>(list: T[]): T[] {
-  const norm = (v?: string) => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  const out: T[] = [];
-  const at = new Map<string, number>();
-  for (const l of list) {
-    const email = norm(l.email);
-    const person = norm(l.name) ? `${norm(l.name)}|${norm(l.title)}` : "";
-    const i = (email ? at.get(`e:${email}`) : undefined) ?? (person ? at.get(`p:${person}`) : undefined);
-    if (i == null) {
-      if (email) at.set(`e:${email}`, out.length);
-      if (person) at.set(`p:${person}`, out.length);
-      out.push({ ...l });
-      continue;
-    }
-    const cur = out[i] as Record<string, unknown>;
-    for (const [k, v] of Object.entries(l as Record<string, unknown>)) if ((cur[k] == null || cur[k] === "") && v != null && v !== "") cur[k] = v;
-    if (email) at.set(`e:${email}`, i);
-  }
-  return out;
-}
 
 function toView(d: Detail): View {
   const fit = d.scores.fit ?? d.scores.final;
@@ -379,15 +360,16 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           const pr = await fetch(`/api/projects?actor=${encodeURIComponent(user.email)}`, { cache: "no-store" });
           const pj = await pr.json().catch(() => ({}));
           const ids: string[] = (Array.isArray(pj.projects) ? pj.projects : []).map((x: { id?: string }) => String(x.id || "")).filter(Boolean).slice(0, 30);
+          const fromDb = dbLookup && ids[0] ? fetch(`${detailUrl(ids[0])}&db=1&name=${encodeURIComponent(dbName)}`, { cache: "no-store" }).catch(() => null) : Promise.resolve(null);
           const hits = await Promise.all(ids.map(async (id) => {
             const res = await fetch(detailUrl(id), { cache: "no-store" }).catch(() => null);
             return res && res.ok ? { id, res } : null;
           }));
           const hit = hits.find(Boolean) || null;
           if (hit) { projectId = hit.id; r = hit.res; if (!cancelled) setPid(hit.id); }
-          else if (dbLookup && ids[0]) {
-            const res = await fetch(`${detailUrl(ids[0])}&db=1&name=${encodeURIComponent(dbName)}`, { cache: "no-store" }).catch(() => null);
-            if (res && res.ok) { projectId = ids[0]; r = res; if (!cancelled) setPid(ids[0]); }
+          else {
+            const res = await fromDb;
+            if (res && res.ok && ids[0]) { projectId = ids[0]; r = res; if (!cancelled) setPid(ids[0]); }
           }
         }
         if (!r || !r.ok) {
