@@ -55,19 +55,35 @@ export async function requireFeature(companyId: string, f: Feature): Promise<Nex
   return hasFeature(tier, f) ? null : featureLocked(f, tier);
 }
 
+async function loadGate(companyId: string): Promise<FreeGate> {
+  const runs = await BuildRun.find({ companyId }).sort({ createdAt: -1 }).limit(MAX_PREVIEW_RUNS).select("id").lean<Array<{ id: string }>>();
+  const tops = await Promise.all(runs.map((r) => BuildAccount.find({ runId: r.id, excluded: "" }).sort({ score: -1, name: 1 }).limit(FREE_PLAN.previewAccounts).select("domain").lean<Array<{ domain: string }>>()));
+  const domains = new Set<string>();
+  for (const top of tops) for (const a of top) domains.add(a.domain);
+  return { runIds: runs.map((r) => r.id), domains, per: FREE_PLAN.previewAccounts };
+}
+
+const gateLoads = new Map<string, Promise<FreeGate>>();
+
+function refreshGate(companyId: string): Promise<FreeGate> {
+  const running = gateLoads.get(companyId);
+  if (running) return running;
+  const p = loadGate(companyId).then((gate) => { gates.set(companyId, { at: Date.now(), gate }); return gate; }).finally(() => gateLoads.delete(companyId));
+  gateLoads.set(companyId, p);
+  return p;
+}
+
 export async function freeGate(companyId: string): Promise<FreeGate | null> {
   if (!(await isFreePlan(companyId))) return null;
   const hit = gates.get(companyId);
-  if (hit && Date.now() - hit.at < TTL) return hit.gate;
-  const runs = await BuildRun.find({ companyId }).sort({ createdAt: -1 }).limit(MAX_PREVIEW_RUNS).select("id").lean<Array<{ id: string }>>();
-  const domains = new Set<string>();
-  for (const r of runs) {
-    const top = await BuildAccount.find({ runId: r.id, excluded: "" }).sort({ score: -1, name: 1 }).limit(FREE_PLAN.previewAccounts).select("domain").lean<Array<{ domain: string }>>();
-    for (const a of top) domains.add(a.domain);
+  if (hit?.gate) {
+    if (Date.now() - hit.at < TTL) return hit.gate;
+    const latest = await BuildRun.findOne({ companyId }).sort({ createdAt: -1 }).select("id").lean<{ id: string } | null>();
+    if (latest && hit.gate.runIds[0] !== latest.id) return refreshGate(companyId);
+    refreshGate(companyId).catch(() => undefined);
+    return hit.gate;
   }
-  const gate: FreeGate = { runIds: runs.map((r) => r.id), domains, per: FREE_PLAN.previewAccounts };
-  gates.set(companyId, { at: Date.now(), gate });
-  return gate;
+  return refreshGate(companyId);
 }
 
 export function upgradeRequired(message = `You're on the free plan, which shows the first ${FREE_PLAN.previewAccounts} companies of each search and their leads. Upgrade your plan to see and export everything.`) {

@@ -157,8 +157,11 @@ async function loadScope(projectId: string | null, clientNameFilter: string | nu
     ? projects.filter((p) => (p.clientName || "").toLowerCase().includes(clientNameFilter.toLowerCase()))
     : projects;
   const scope: ProjectScope[] = [];
+  const allLocal = filtered.length ? await ClientCampaign.find({ projectId: { $in: filtered.map((p) => p.id) }, archived: { $ne: true } }).lean<Array<LocalCampaignLite & { projectId?: string }>>() : [];
+  const localBy = new Map<string, LocalCampaignLite[]>();
+  for (const c of allLocal) { const k = String(c.projectId || ""); const list = localBy.get(k); if (list) list.push(c); else localBy.set(k, [c]); }
   for (const p of filtered) {
-    const local = await ClientCampaign.find({ projectId: p.id, archived: { $ne: true } }).lean<LocalCampaignLite[]>();
+    const local = localBy.get(p.id) || [];
     const localIds = local.map((c) => c.smartleadCampaignId ? String(c.smartleadCampaignId) : "").filter(Boolean);
     const ids = Array.from(new Set([...(p.smartleadCampaignIds || []).map(String), ...localIds]));
     scope.push({ id: p.id, clientName: p.clientName || "", smartleadCampaignIds: ids, localCampaigns: local });

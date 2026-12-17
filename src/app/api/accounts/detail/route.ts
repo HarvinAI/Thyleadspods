@@ -20,6 +20,7 @@ import TalAccount from "@/lib/models/tal-account";
 import { runOnce, isRunning } from "@/lib/background-sync";
 import { getScanDb, normalizeScanDomain, scanSingleUrl } from "@/lib/techscan";
 import { techIconUrl } from "@/lib/techscan/tech-icons";
+import { solrCompaniesByDomain, solrConfigured, solrFactsByDomain, type DomainFacts } from "@/lib/search/solr";
 import { loadMasterLeadsCache, syncMasterLeads, masterLeadsSyncKey } from "@/lib/thyleads/master-leads-sync";
 
 async function actorRole(email: string): Promise<string> {
@@ -146,6 +147,24 @@ function buildDemoDetail(domain: string): DetailPayload | null {
   return null;
 }
 
+async function databaseAccount(domain: string, name: string) {
+  const d = normalizeDomain(domain);
+  if (!d) return null;
+  const [c] = solrConfigured() ? await solrCompaniesByDomain([d]).catch(() => []) : [];
+  const facts = solrConfigured() ? (await solrFactsByDomain([d]).catch(() => new Map<string, DomainFacts>())).get(d) : undefined;
+  const extras: Record<string, string> = {};
+  const industry = c?.industry || facts?.industry || "";
+  const employees = c?.employees || facts?.employees || 0;
+  const location = [facts?.city, c?.country || facts?.hq].filter(Boolean).join(", ");
+  if (industry) extras.Industry = industry;
+  if (employees) extras.Employees = employees.toLocaleString("en-US");
+  else if (c?.size) extras.Employees = c.size;
+  if (location) extras.Location = location;
+  if (c?.revenue || facts?.revenue) extras["Annual Revenue"] = c?.revenue || facts?.revenue || "";
+  extras["Data Source"] = "Harvin database";
+  return { domain: d, company: c?.name || name.trim() || d, tags: [], leadCount: 0, leadList: [], score: null, extras };
+}
+
 export async function GET(req: NextRequest) {
   const actor = req.nextUrl.searchParams.get("actor") || "";
   const projectId = (req.nextUrl.searchParams.get("projectId") || "").trim();
@@ -187,6 +206,7 @@ export async function GET(req: NextRequest) {
       || (wantList ? await BuildAccount.findOne({ projectId, domain: normalizeDomain(domain) }).sort({ updatedAt: -1 }).select("domain name input.company_name score createdAt").lean<{ domain: string; name?: string; input?: { company_name?: string }; score?: number | null; createdAt?: Date } | null>().catch(() => null) : null);
     if (fromBuild) account = { domain: fromBuild.domain, company: fromBuild.name || fromBuild.input?.company_name || fromBuild.domain, tags: [], leadCount: 0, leadList: [], score: typeof fromBuild.score === "number" ? fromBuild.score : null, extras: {}, createdAt: fromBuild.createdAt };
   }
+  if (!account && req.nextUrl.searchParams.get("db") === "1") account = await databaseAccount(domain, req.nextUrl.searchParams.get("name") || "");
   if (!account) return NextResponse.json({ error: "account not found" }, { status: 404 });
 
   const extras = account.extras || {};

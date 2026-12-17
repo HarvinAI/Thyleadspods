@@ -14,6 +14,7 @@ import { normalizeCategory } from "@/lib/lead-status";
 import type { SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
 import { markStale } from "@/lib/enterprise/db-warm";
+import { invalidateShared, lockShared, readShared, unlockShared, writeShared } from "@/lib/enterprise/shared-book";
 
 export type AccountStage = "Not Started" | "In Sequence" | "In Campaign" | "Engaged" | "Meeting Booked";
 export const ACCOUNT_STAGES: AccountStage[] = ["Not Started", "In Sequence", "In Campaign", "Engaged", "Meeting Booked"];
@@ -164,24 +165,56 @@ const LOADING = new Map<string, Promise<unknown>>();
 function reload<T>(key: string, load: () => Promise<T>): Promise<T> {
   const running = LOADING.get(key);
   if (running) return running as Promise<T>;
+  const started = Date.now();
   const p = load().then((value) => {
     CACHE.set(key, { at: Date.now(), value });
     if (CACHE.size > 200) {
       const oldest = Array.from(CACHE.entries()).sort((a, b) => a[1].at - b[1].at)[0];
       if (oldest) CACHE.delete(oldest[0]);
     }
+    void writeShared(key, started, value);
     return value;
   }).finally(() => { LOADING.delete(key); });
   LOADING.set(key, p);
   return p;
 }
 
-export async function cachedBook<T>(key: string, fresh: boolean, load: () => Promise<T>, stale = false): Promise<T> {
-  const hit = CACHE.get(key);
+const SHARED_READS = new Map<string, Promise<{ at: number; value: unknown } | null>>();
+const REFRESHING = new Set<string>();
+
+function sharedOnce(key: string): Promise<{ at: number; value: unknown } | null> {
+  const running = SHARED_READS.get(key);
+  if (running) return running;
+  const p = readShared<unknown>(key).finally(() => SHARED_READS.delete(key));
+  SHARED_READS.set(key, p);
+  return p;
+}
+
+function refresh<T>(key: string, load: () => Promise<T>) {
+  if (REFRESHING.has(key) || LOADING.has(key)) return;
+  REFRESHING.add(key);
+  (async () => {
+    if (await lockShared(key)) {
+      try { await reload(key, load); } finally { await unlockShared(key); }
+      return;
+    }
+    const s = await sharedOnce(key);
+    const cur = CACHE.get(key);
+    if (s && (!cur || s.at > cur.at)) CACHE.set(key, { at: s.at, value: s.value });
+  })().catch(() => undefined).finally(() => REFRESHING.delete(key));
+}
+
+export async function cachedBook<T>(key: string, fresh: boolean, load: () => Promise<T>, stale = false, ttlMs = TTL_MS): Promise<T> {
+  let hit = CACHE.get(key);
+  if (!fresh && !hit && !LOADING.has(key)) {
+    const s = await sharedOnce(key);
+    if (s && !CACHE.has(key)) CACHE.set(key, { at: s.at, value: s.value });
+    hit = CACHE.get(key);
+  }
   if (!fresh && hit) {
     const age = Date.now() - hit.at;
-    if (age < TTL_MS) return hit.value as T;
-    if (stale && age < STALE_MS) { reload(key, load).catch(() => undefined); markStale(); return hit.value as T; }
+    if (age < ttlMs) return hit.value as T;
+    if (stale && age < STALE_MS) { refresh(key, load); markStale(); return hit.value as T; }
   }
   return reload(key, load);
 }
@@ -194,6 +227,7 @@ export function invalidateSdrBook(identity: SdrIdentity) {
     const keyPids = (parts[1] || "").split(",").filter(Boolean);
     if (k.endsWith(`:${identity.email}`) || keyPids.some((p) => pids.has(p))) CACHE.delete(k);
   }
+  void invalidateShared(identity.projectIds);
 }
 
 type ThreadDoc = { leadEmail?: string; category?: string; lastReplyAt?: Date | null };

@@ -818,6 +818,39 @@ async function handlePost(req: NextRequest) {
     return NextResponse.json({ ok: true, id, estimateMinutes: estimate });
   }
 
+  if (action === "findPeople") {
+    const lead = (body.lead || {}) as Record<string, unknown>;
+    const titles = list(lead.titles, 25);
+    if (titles.length === 0) return bad("Add at least one job title, e.g. CEO.");
+    const raw = Array.isArray(body.items) ? (body.items as Array<Record<string, unknown>>).slice(0, 2000) : [];
+    const picked = new Map<string, string>();
+    for (const it of raw) {
+      const domain = normDomain(str(it?.domain, 300));
+      if (domain && !picked.has(domain)) picked.set(domain, cleanCompanyName(str(it?.name, 200)) || domain);
+    }
+    if (picked.size === 0) return bad("Select the accounts to find people at.");
+    const projectId = m.head ? await ensurePoolProject(m.companyId) : m.projectIds[0] || await ensureSdrProject({ companyId: m.companyId, email: m.email, name: m.name }).catch(() => "");
+    if (!projectId) return bad("Your workspace isn't set up yet.");
+    const name = (str(body.name, 100) || "Watchlist").replace(/^People at\s+/i, "");
+    const listName = `People at ${name}`.slice(0, 120);
+    const runId = `bld_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const collect = LEAD_FIELDS.filter((f) => f.profile).map((f) => f.key);
+    await BuildRun.create({
+      id: runId, companyId: m.companyId, projectId, actor: m.email, actorName: m.name, journey: "enrich", name: listName, profileId: "",
+      icp: { name: listName, titles, leadLocations: list(lead.leadLocations, 30), leadsPerAccount: leadsPerAccount({ leadsPerAccount: num(lead.leadsPerAccount) ?? undefined }, await peopleCapFor(m.companyId)) },
+      context: {}, scoring: false, leadMode: "all",
+      fields: { accounts: ["company_name", "domain"], leads: [] }, customFields: [], leadCustomFields: [], profileFields: { leads: collect, accounts: [] }, uploads: {},
+      stages: stagesFor("enrich").filter((s) => s.key === "find_leads" || s.key === "enrich_leads" || s.key === "prepare"), tasks: [], counts: { all: picked.size }, estimateMinutes: Math.max(2, Math.round(picked.size * 0.2)), status: "draft",
+    });
+    const docs = Array.from(picked, ([domain, company]) => ({ runId, companyId: m.companyId, projectId, domain, name: company, source: "uploaded", input: { domain, company_name: company } }));
+    for (let i = 0; i < docs.length; i += 500) await BuildAccount.insertMany(docs.slice(i, i + 500), { ordered: false });
+    const r = await requestLeads(runId, Array.from(picked.keys()));
+    if (!r.ok) { await BuildRun.deleteOne({ id: runId }); await BuildAccount.deleteMany({ runId }); return bad(r.error || "Could not start the people search."); }
+    runOnce(`build:${runId}`, 1000, () => advance(runId));
+    await logActivity(m, "upload", `People search started: ${listName}`, `${picked.size.toLocaleString()} compan${picked.size === 1 ? "y" : "ies"}`);
+    return NextResponse.json({ ok: true, id: runId, accounts: picked.size, message: `Finding people at ${picked.size.toLocaleString()} compan${picked.size === 1 ? "y" : "ies"}. They appear in the list "${listName}" as they're found.` });
+  }
+
   if (action === "enrichAccounts") {
     const locked = await requireFeature(m.companyId, "enrichColumn");
     if (locked) return locked;

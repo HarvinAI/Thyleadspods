@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import {
   FIT_BUCKETS, FUNDING_STAGES, REVENUE_BUCKETS, SIZE_BUCKETS, bucketChoices,
@@ -233,14 +233,13 @@ function SidebarShell({ total, loading, onReset, onClose, className, children }:
       <div className="flex items-center gap-2 h-11 px-4 border-b border-slate-200 shrink-0">
         <span className="text-[13.5px] font-semibold text-slate-900">Filters</span>
         {total > 0 && <span className="h-5 min-w-5 px-1.5 rounded bg-slate-900 text-white text-[11px] font-semibold grid place-items-center tabular-nums">{total}</span>}
-        {loading && <Loader2 size={13} className="animate-spin text-slate-400 shrink-0" />}
         <span className="flex-1" />
         {total > 0 && <button type="button" onClick={onReset} className="text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear all</button>}
         {onClose && (
           <button type="button" onClick={onClose} aria-label="Close filters" className="lg:hidden w-7 h-7 rounded grid place-items-center text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={15} /></button>
         )}
       </div>
-      <div className="flex-1 min-h-0 overflow-y-auto">{children}</div>
+      <div aria-busy={loading || undefined} className={cx("flex-1 min-h-0 overflow-y-auto transition-opacity duration-200", loading && "opacity-70")}>{children}</div>
     </aside>
   );
 }
@@ -500,7 +499,7 @@ export function TitlePicker({ value, onChange, source, options, placeholder = "S
               </button>
             );
           })}
-          {loading && rows.length === 0 && <p className="flex items-center gap-2 px-3 py-2 text-[12.5px] text-slate-400"><Loader2 size={13} className="animate-spin" />Loading…</p>}
+          {loading && rows.length === 0 && <div className="space-y-2 px-3 py-2" aria-busy="true">{[70, 55, 80].map((w) => <div key={w} className="h-5 rounded-md bg-slate-100 animate-pulse" style={{ width: `${w}%` }} />)}</div>}
           {!loading && rows.length === 0 && <p className="px-3 py-2 text-[12.5px] text-slate-400">{emptyText}</p>}
         </div>
       )}

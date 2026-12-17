@@ -299,7 +299,10 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
   const fromDb = !ae && (fromRaw.startsWith("/data-building") || fromRaw.startsWith("/active-tal") || fromRaw.startsWith("/watchlists") || fromRaw.startsWith("/signals"));
   const fromLabel = fromRaw.startsWith("/active-tal") ? "Back to Target List" : fromRaw.startsWith("/watchlists") ? "Back to Watchlist" : fromRaw.startsWith("/signals") ? "Back to Account Intelligence" : fromRaw.includes("tab=candidates") ? "Back to Discover" : "Back to Data Building";
   const back = ae ? { href: "/ae/meetings", label: "Back to Meetings" } : fromDb ? { href: fromRaw, label: fromLabel } : DATA_BUILDING_ONLY ? { href: "/data-building?tab=candidates", label: "Back to Discover" } : { href: "/accounts", label: "Back to Accounts" };
+  const goBack = () => { if (typeof window !== "undefined" && window.history.length > 1) router.back(); else router.push(back.href); };
   const projectId = params.get("p") || "";
+  const dbLookup = params.get("db") === "1";
+  const dbName = params.get("name") || "";
   const [view, setView] = useState<View>(() => demoView(domain));
   const [scanning, setScanning] = useState(false);
   const [scanned, setScanned] = useState<Tech[] | null>(null);
@@ -361,6 +364,10 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
           }));
           const hit = hits.find(Boolean) || null;
           if (hit) { projectId = hit.id; r = hit.res; if (!cancelled) setPid(hit.id); }
+          else if (dbLookup && ids[0]) {
+            const res = await fetch(`${detailUrl(ids[0])}&db=1&name=${encodeURIComponent(dbName)}`, { cache: "no-store" }).catch(() => null);
+            if (res && res.ok) { projectId = ids[0]; r = res; if (!cancelled) setPid(ids[0]); }
+          }
         }
         if (!r || !r.ok) {
           if (cancelled) return;
@@ -382,7 +389,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
       } catch { if (!cancelled) { setFailed(true); setReady(true); } }
     })();
     return () => { cancelled = true; };
-  }, [user?.email, projectId, domain, demo, fromRaw]);
+  }, [user?.email, projectId, domain, demo, fromRaw, dbLookup, dbName]);
 
   async function addNote() {
     const body = draft.trim();
@@ -508,7 +515,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
   if (failed) {
     return (
       <Page>
-        <Link href={back.href} className="inline-flex items-center gap-2 text-[14px] text-slate-700 hover:text-slate-900 mb-4"><ArrowLeft size={16} /> {back.label}</Link>
+        <button type="button" onClick={goBack} className="inline-flex items-center gap-2 text-[14px] text-slate-700 hover:text-slate-900 mb-4"><ArrowLeft size={16} />Back</button>
         <div className="bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-[14px] text-slate-500">We couldn&apos;t load this account. It may have been removed or belong to another workspace.</div>
       </Page>
     );
@@ -537,7 +544,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
 
   return (
     <Page>
-      <Link href={back.href} className="inline-flex items-center gap-2 text-[14px] text-slate-700 hover:text-slate-900 mb-4"><ArrowLeft size={16} /> {back.label}</Link>
+      <button type="button" onClick={goBack} className="inline-flex items-center gap-2 text-[14px] text-slate-700 hover:text-slate-900 mb-4"><ArrowLeft size={16} />Back</button>
 
       <div className="flex items-start justify-between gap-x-6 gap-y-4 flex-wrap mb-5">
         <div className="flex items-start gap-5 min-w-0 flex-1">

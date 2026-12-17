@@ -673,7 +673,7 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich",
             </header>
             <div className="px-6 py-5">
               {phase === "setup" ? (
-                <label className={cx("flex items-start gap-3 rounded-xl border px-4 py-3.5 cursor-pointer", signals ? "border-[#EACACF] bg-[#FDF6F2]" : "border-slate-200")}>
+                <label className={cx("flex items-start gap-3 rounded-xl border px-4 py-3.5 cursor-pointer", signals ? "border-[#EACACF] bg-[#FAEFF1]/60" : "border-slate-200")}>
                   <input type="checkbox" checked={signals} onChange={(e) => setSignals(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#8B2E3A]" />
                   <span className="min-w-0">
                     <span className="block text-[14px] font-semibold text-slate-900">Monitor news signals</span>

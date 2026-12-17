@@ -186,7 +186,7 @@ export default function WatchlistIcp({ id }: { id: string }) {
               )}
             </div>
             {titles.length > 0 && (
-              <div className="mt-3 p-3 rounded-xl bg-[#FEF6F2] flex flex-wrap gap-2.5">
+              <div className="mt-3 p-3 rounded-xl bg-[#FAEFF1]/60 flex flex-wrap gap-2.5">
                 {titles.map((t) => (
                   <span key={t} className="inline-flex items-center gap-2 h-10 pl-4 pr-2 rounded-lg bg-white border border-[#FAD9C8] text-[14px] text-slate-800">
                     {t}

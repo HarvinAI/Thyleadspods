@@ -11,7 +11,7 @@ import { changeState } from "@/components/enterprise/data-building/candidates";
 import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
-type Item = { id: string; domain: string; name: string; source: string; note: string; at: string | null; removable: boolean; restorable?: boolean; projectId?: string; score?: number | null; logoDomain?: string };
+type Item = { id: string; domain: string; name: string; source: string; note: string; at: string | null; removable: boolean; restorable?: boolean; projectId?: string; score?: number | null; logoDomain?: string; profile?: string };
 type Rule = { id: string; field: string; op: string; value: string; active: boolean; label: string; by: string; at: string | null };
 type Resp = Base & { counts: Record<string, number>; total?: number; page?: number; pages?: number; per?: number; items?: Item[]; rules?: Rule[]; fields?: string[]; ops?: string[]; lists?: Record<string, Item[]>; truncated?: Record<string, boolean> };
 
@@ -175,19 +175,27 @@ export default function Exclusions({ ctx }: { ctx: Ctx }) {
   const [v, setV] = useState(0);
   const [cprofile, setCprofile] = useState("own");
   const companyProfiles = useCompanyContext(ctx.actor);
-  const whole = useDb<Resp>(ctx.actor, { view: "exclusions", all: 1, cprofile }, ctx.version + v);
+  const whole = useDb<Resp>(ctx.actor, { view: "exclusions", all: 1 }, ctx.version + v);
+  const scoped = useMemo(() => {
+    if (!whole.data?.lists) return null;
+    const keep = (i: Item) => !i.profile || cprofile === "all" || i.profile === cprofile;
+    const lists = Object.fromEntries(Object.entries(whole.data.lists).map(([k, l]) => [k, l.filter(keep)]));
+    const counts = { ...whole.data.counts };
+    for (const [k, l] of Object.entries(lists)) if (!whole.data.truncated?.[k]) counts[k] = l.length;
+    return { ...whole.data, lists, counts };
+  }, [whole.data, cprofile]);
   const big = !!whole.data?.truncated?.[tab];
   useEffect(() => { if (!big) return; const t = window.setTimeout(() => setDebQ(q), 250); return () => window.clearTimeout(t); }, [q, big]);
   const paged = useDb<Resp>(big ? ctx.actor : "", { view: "exclusions", tab, q: debQ, page, per, cprofile }, ctx.version + v);
   const local = useMemo(() => {
-    if (!whole.data || big) return null;
+    if (!scoped || big) return null;
     const ql = q.trim().toLowerCase();
-    const list = (whole.data.lists?.[tab] || []).filter((i) => !ql || i.name.toLowerCase().includes(ql) || i.domain.includes(ql));
+    const list = (scoped.lists[tab] || []).filter((i) => !ql || i.name.toLowerCase().includes(ql) || i.domain.includes(ql));
     const pages = Math.max(1, Math.ceil(list.length / per));
     const p = Math.min(Math.max(1, page), pages);
-    return { ...whole.data, total: list.length, page: p, pages, per, items: list.slice((p - 1) * per, p * per) };
-  }, [whole.data, big, q, tab, page, per]);
-  const data: Resp | null = big ? (paged.data ? { ...paged.data, counts: whole.data?.counts || paged.data.counts } : null) : local;
+    return { ...scoped, total: list.length, page: p, pages, per, items: list.slice((p - 1) * per, p * per) };
+  }, [scoped, big, q, tab, page, per]);
+  const data: Resp | null = big ? (paged.data ? { ...paged.data, counts: scoped?.counts || paged.data.counts } : null) : local;
   const loading = big ? paged.loading : whole.loading;
   const error = whole.error || (big ? paged.error : "");
   const meta = TABS.find((t) => t.key === tab)!;

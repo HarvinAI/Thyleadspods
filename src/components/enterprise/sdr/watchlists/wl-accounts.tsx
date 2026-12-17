@@ -7,6 +7,7 @@ import { ArrowLeft, ChevronRight, Download, Eye, Filter, Info, Loader2, Pencil, 
 import { useAuth } from "@/lib/auth-context";
 import { SelectPill, cx } from "@/components/enterprise/head/kit";
 import EditWatchlistModal from "./edit-watchlist-modal";
+import EnrichPeopleModal, { type PeopleRequest } from "./enrich-people-modal";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import {
@@ -20,7 +21,7 @@ type Row = {
 };
 type Meta = { id: string; name: string; description: string; starred: boolean; count: number; mine: boolean; listType?: "accounts" | "people" };
 
-const accountHref = (r: Row, id: string) => (r.projectId ? `/accounts/${encodeURIComponent(r.domain)}?p=${encodeURIComponent(r.projectId)}&from=${encodeURIComponent(`/watchlists/${id}`)}` : `https://${r.domain}`);
+const accountHref = (r: Row, id: string) => `/accounts/${encodeURIComponent(r.domain)}?${r.projectId ? `p=${encodeURIComponent(r.projectId)}` : `db=1&name=${encodeURIComponent(r.company)}`}&from=${encodeURIComponent(`/watchlists/${id}`)}`;
 
 const ALL_C = "All countries";
 const ALL_I = "All industries";
@@ -40,7 +41,6 @@ export default function WatchlistAccounts({ id }: { id: string }) {
   const [qDebounced, setQDebounced] = useState("");
   const [country, setCountry] = useState(ALL_C);
   const [industry, setIndustry] = useState(ALL_I);
-  const [status, setStatus] = useState("");
   const [minFit, setMinFit] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sort, setSort] = useState("fit");
@@ -51,6 +51,8 @@ export default function WatchlistAccounts({ id }: { id: string }) {
   const [editingDesc, setEditingDesc] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [peopleOpen, setPeopleOpen] = useState(false);
+  const [finding, setFinding] = useState(false);
   const [toastNode, toast] = useToast();
 
   useEffect(() => { const t = window.setTimeout(() => { setQDebounced(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
@@ -59,10 +61,9 @@ export default function WatchlistAccounts({ id }: { id: string }) {
     const p = new URLSearchParams({ actor, q: qDebounced, sort, dir });
     if (country !== ALL_C) p.set("country", country);
     if (industry !== ALL_I) p.set("industry", industry);
-    if (status) p.set("status", status);
     if (minFit) p.set("minFit", String(minFit));
     return `/api/sdr/watchlists/${encodeURIComponent(id)}?${p.toString()}${extra}`;
-  }, [actor, id, qDebounced, sort, dir, country, industry, status, minFit]);
+  }, [actor, id, qDebounced, sort, dir, country, industry, minFit]);
 
   const load = useCallback(async () => {
     if (!actor) return;
@@ -140,8 +141,8 @@ export default function WatchlistAccounts({ id }: { id: string }) {
       let all: Row[] = j.rows || [];
       if (selected.size > 0) all = all.filter((r) => selected.has(r.ref));
       downloadCsv(`${(meta?.name || "watchlist").replace(/[^\w-]+/g, "_")}-accounts.csv`,
-        ["Account", "Domain", "Industry", "Country", "Employees", "Total leads", "Fit score", "Status", "Date added", ...columns.map((c) => c.label)],
-        all.map((r) => [r.company, r.domain, r.industry, r.country, r.employees, r.leads, r.fit, r.status, fmtDate(r.addedAt), ...columns.map((c) => r.fields?.[c.key] ?? "")]));
+        ["Account", "Domain", "Industry", "Country", "Employees", "Total leads", "Fit score", "Date added", ...columns.map((c) => c.label)],
+        all.map((r) => [r.company, r.domain, r.industry, r.country, r.employees, r.leads, r.fit, fmtDate(r.addedAt), ...columns.map((c) => r.fields?.[c.key] ?? "")]));
       toast(true, `Exported ${all.length} account${all.length === 1 ? "" : "s"}`);
     } catch (e) {
       toast(false, e instanceof Error ? e.message : "Couldn't export. Try again.");
@@ -150,9 +151,28 @@ export default function WatchlistAccounts({ id }: { id: string }) {
     }
   }
 
+  async function findPeople(req: PeopleRequest) {
+    setFinding(true);
+    try {
+      let all = await fetchAll();
+      if (selected.size > 0) all = all.filter((r) => selected.has(r.ref));
+      if (all.length === 0) throw new Error("This watchlist has no accounts to search.");
+      const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ actor, action: "findPeople", name: meta?.name || "", lead: req, items: all.map((x) => ({ domain: x.domain, name: x.company })) }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "Couldn't start the people search. Try again.");
+      setPeopleOpen(false);
+      router.push(`/data-building?tab=builds&build=${encodeURIComponent(j.id)}`);
+    } catch (e) {
+      toast(false, e instanceof Error ? e.message : "Couldn't start the people search. Try again.");
+    } finally {
+      setFinding(false);
+    }
+  }
+
   function sortBy(key: string) {
     if (sort === key) setDir((d) => (d === "asc" ? "desc" : "asc"));
-    else { setSort(key); setDir(["name", "domain", "industry", "country", "status"].includes(key) ? "asc" : "desc"); }
+    else { setSort(key); setDir(["name", "domain", "industry", "country"].includes(key) ? "asc" : "desc"); }
     setPage(1);
   }
 
@@ -184,7 +204,7 @@ export default function WatchlistAccounts({ id }: { id: string }) {
     );
   }
 
-  const filterCount = (status ? 1 : 0) + (minFit ? 1 : 0);
+  const filterCount = minFit ? 1 : 0;
   const th = "px-3 py-3.5 text-left text-[12.5px] font-semibold text-slate-500 whitespace-nowrap";
   return (
     <div className="px-8 pt-2 pb-10 max-w-[1680px]">
@@ -217,10 +237,10 @@ export default function WatchlistAccounts({ id }: { id: string }) {
             <Pencil size={15} />Edit watchlist
           </button>
           {DATA_BUILDING_ONLY ? (
-            <Link href={`/watchlists/${encodeURIComponent(id)}?step=makers`} aria-disabled={!meta || meta.count === 0}
-              className={cx("inline-flex items-center gap-2 h-11 pl-5 pr-4 rounded-xl bg-[#8B2E3A] text-white text-[15px] font-semibold hover:bg-[#70232E] shadow-sm", (!meta || meta.count === 0) && "opacity-50 pointer-events-none")}>
-              <Users size={17} />View people<ChevronRight size={18} />
-            </Link>
+            <button type="button" disabled={!meta || meta.count === 0} onClick={() => (demo ? toast(false, "This is a sample watchlist. Create your own with New watchlist to find people.") : setPeopleOpen(true))}
+              className="inline-flex items-center gap-2 h-11 pl-5 pr-4 rounded-xl bg-[#8B2E3A] text-white text-[15px] font-semibold hover:bg-[#70232E] shadow-sm disabled:opacity-50">
+              <Users size={17} />Enrich people{selected.size > 0 ? ` (${selected.size})` : ""}<ChevronRight size={18} />
+            </button>
           ) : (
           <div className="flex flex-col items-end">
             <button type="button" disabled={!meta || meta.count === 0} onClick={continueToIcp}
@@ -245,19 +265,13 @@ export default function WatchlistAccounts({ id }: { id: string }) {
             <Filter size={15} />Filters{filterCount ? ` (${filterCount})` : ""}
           </button>
           <Popover open={filtersOpen} onClose={() => setFiltersOpen(false)} className="right-0 w-72 p-4">
-            <p className="text-[12px] font-semibold text-slate-500 uppercase tracking-wide mb-2">Status</p>
-            <div className="flex flex-wrap gap-2 mb-4">
-              {[["", "Any"], ["In Progress", "In progress"], ["Not Started", "Not started"]].map(([v, l]) => (
-                <button key={l} type="button" onClick={() => { setStatus(v); setPage(1); }} className={cx("h-8 px-3 rounded-lg border text-[12.5px] font-medium", status === v ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{l}</button>
-              ))}
-            </div>
             <p className="text-[12px] font-semibold text-slate-500 uppercase tracking-wide mb-2">Minimum fit score</p>
             <div className="flex flex-wrap gap-2 mb-4">
               {[0, 60, 70, 80, 90].map((v) => (
                 <button key={v} type="button" onClick={() => { setMinFit(v); setPage(1); }} className={cx("h-8 px-3 rounded-lg border text-[12.5px] font-medium", minFit === v ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{v ? `${v}+` : "Any"}</button>
               ))}
             </div>
-            <button type="button" onClick={() => { setStatus(""); setMinFit(0); setCountry(ALL_C); setIndustry(ALL_I); setPage(1); }} className="text-[12.5px] font-semibold text-[#8B2E3A] hover:underline">Reset all filters</button>
+            <button type="button" onClick={() => { setMinFit(0); setCountry(ALL_C); setIndustry(ALL_I); setPage(1); }} className="text-[12.5px] font-semibold text-[#8B2E3A] hover:underline">Reset all filters</button>
           </Popover>
         </div>
         <SelectPill options={[ALL_C, ...facets.countries]} value={country} onChange={(v) => { setCountry(v); setPage(1); }} width={180} />
@@ -284,7 +298,6 @@ export default function WatchlistAccounts({ id }: { id: string }) {
                     <SortHead label={<span className="inline-flex items-center gap-1">Fit score<span title="How closely the account matches your Target Profile, from 0 to 100"><Info size={13} className="text-slate-400" /></span></span>} active={sort === "fit"} dir={dir} onClick={() => sortBy("fit")} />
                   </span>
                 </th>
-                <th className={th}><SortHead label="Status" active={sort === "status"} dir={dir} onClick={() => sortBy("status")} /></th>
                 <th className={th}><SortHead label="Date added" active={sort === "added"} dir={dir} onClick={() => sortBy("added")} /></th>
                 <th className="pr-4 py-3.5 w-12 text-right">
                   <Kebab items={[
@@ -297,9 +310,9 @@ export default function WatchlistAccounts({ id }: { id: string }) {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading && rows.length === 0 ? (
-                <tr><td colSpan={11} className="py-16 text-center text-slate-400"><Loader2 size={20} className="inline animate-spin" /></td></tr>
+                <tr><td colSpan={10} className="py-16 text-center text-slate-400"><Loader2 size={20} className="inline animate-spin" /></td></tr>
               ) : rows.length === 0 ? (
-                <tr><td colSpan={11} className="py-14 text-center">
+                <tr><td colSpan={10} className="py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-800">{meta?.count ? "No accounts match these filters" : "This watchlist has no accounts yet"}</p>
                   <p className="text-[13px] text-slate-500 mt-1">{meta?.count ? "Try clearing the search or filters." : "Use Edit watchlist to add accounts."}</p>
                 </td></tr>
@@ -309,7 +322,7 @@ export default function WatchlistAccounts({ id }: { id: string }) {
                   <tr key={r.ref} className={cx("hover:bg-slate-50/70", on && "bg-[#FAEFF1]/50")}>
                     <td className="pl-5 pr-2 py-3"><Checkbox checked={on} onChange={() => toggleOne(r.ref)} label={`Select ${r.company}`} /></td>
                     <td className="px-3 py-3">
-                      <Link href={accountHref(r, id)} target={r.projectId ? undefined : "_blank"} rel={r.projectId ? undefined : "noopener noreferrer"} className="inline-flex items-center gap-3 min-w-0 max-w-[260px] group">
+                      <Link href={accountHref(r, id)} className="inline-flex items-center gap-3 min-w-0 max-w-[260px] group">
                         <Logo domain={r.domain} name={r.company} size={32} rounded="rounded-lg" />
                         <span className="font-semibold text-slate-900 truncate group-hover:text-[#8B2E3A]">{r.company}</span>
                         {!r.projectId && <span title="Saved from the Harvin AI extension" className="shrink-0 h-5 px-1.5 rounded-md bg-violet-50 text-violet-600 text-[10.5px] font-semibold leading-5">Extension</span>}
@@ -321,13 +334,10 @@ export default function WatchlistAccounts({ id }: { id: string }) {
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{r.employeesNum ? r.employeesNum.toLocaleString("en-US") : r.employees || "—"}</td>
                     <td className="px-3 py-3 text-slate-600 tabular-nums">{r.leads}</td>
                     <td className="px-3 py-3"><FitPill value={r.fit} /></td>
-                    <td className="px-3 py-3">
-                      <span className={cx("inline-flex items-center h-8 px-3.5 rounded-lg text-[13px] font-medium whitespace-nowrap", r.status === "In Progress" ? "bg-blue-50 text-blue-600" : "bg-slate-100 text-slate-600")}>{r.status}</span>
-                    </td>
                     <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{fmtDate(r.addedAt)}</td>
                     <td className="pr-4 py-3 text-right">
                       <Kebab items={[
-                        { label: r.projectId ? "View account" : "Open website", icon: Eye, href: accountHref(r, id) },
+                        { label: "View account", icon: Eye, href: accountHref(r, id) },
                         { label: "Remove from watchlist", icon: Trash2, danger: true, confirm: `Remove ${r.company} from this watchlist?`, onClick: () => void removeRow(r) },
                       ]} />
                     </td>
@@ -346,6 +356,10 @@ export default function WatchlistAccounts({ id }: { id: string }) {
       {editOpen && meta && (
         <EditWatchlistModal actor={actor} id={id} name={meta.name} onClose={() => setEditOpen(false)}
           onSaved={(count) => { setEditOpen(false); setMeta({ ...meta, count }); toast(true, "Watchlist updated."); void load(); }} />
+      )}
+      {peopleOpen && meta && (
+        <EnrichPeopleModal actor={actor} count={selected.size || meta.count} selectedOnly={selected.size > 0} busy={finding}
+          onClose={() => setPeopleOpen(false)} onSubmit={(req) => void findPeople(req)} />
       )}
       {toastNode}
     </div>
