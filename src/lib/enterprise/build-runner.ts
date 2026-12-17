@@ -15,7 +15,7 @@ import { businessModels, buyerModelOf, fmtCompact, priorityFor, sellsToList, sel
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { contactKeyOf, refundCredits, reveal, revealedFor, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
 import { scopeFor } from "@/lib/enterprise/credit-allocation";
-import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, FREE_PLAN, HIDDEN_RANK_COMPANIES, MAX_LEADS_PER_COMPANY, lookalikeCredits, scoringCredits } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, FREE_PLAN, MAX_LEADS_PER_COMPANY, lookalikeCredits, scoringCredits } from "@/lib/enterprise/pricing";
 import { isFreePlan } from "@/lib/enterprise/free-plan";
 import { hasUnlimitedLookalikes } from "@/lib/enterprise/unlimited-lookalike";
 import { isLlmLive, llm } from "@/lib/onboarding/llm";
@@ -31,6 +31,7 @@ import { countryCodesOf, geographyOf } from "@/lib/search/harvest-criteria";
 import { cityMatches } from "@/lib/enterprise/place-resolve";
 import { solrConfigured, solrFactsByDomain, staffAvoided, staffMatches, type DomainFacts } from "@/lib/search/solr";
 import { countryCode, countryName } from "@/lib/enterprise/countries";
+import { fitScore } from "@/lib/enterprise/fit-score";
 
 export type StageKey = "analyse" | "company" | "criteria" | "discover" | "enrich_accounts" | "extras" | "find_leads" | "enrich_leads" | "exclusions" | "fill" | "score" | "prepare";
 
@@ -671,7 +672,7 @@ async function queueProfiles(run: Run): Promise<number> {
   return run.tasks.length - before;
 }
 
-const IN_PROCESS = new Set<Task["kind"]>(["extras", "lead_extras", "emails", "phones", "profiles", "company_profiles"]);
+const IN_PROCESS = new Set<Task["kind"]>(["score", "extras", "lead_extras", "emails", "phones", "profiles", "company_profiles"]);
 const PARALLEL: Partial<Record<Task["kind"], number>> = { extras: 10, lead_extras: 10, emails: 5, phones: 5, profiles: 4, company_profiles: 4 };
 const LEASE_MS = 90_000;
 const STALL_MS = 45 * 60_000;
@@ -821,7 +822,7 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
       flow: "discover",
       body: {
         ...icp, limit, min_score: MIN_SCORE, exclude_domains: known,
-        ...(run.scoring ? {} : { score_top: Math.max(0, HIDDEN_RANK_COMPANIES - (run.counts.ranked || 0)) }),
+        score_top: 0,
         ...(includedLocations(run.icp).length ? { company_countries: backendCountries(includedLocations(run.icp)) } : {}),
         ...(run.discoverState ? { state: unpackState(run.discoverState) } : {}),
       },
@@ -880,7 +881,7 @@ async function chargeLookalike(run: Run, n: number): Promise<number> {
   return covered;
 }
 
-async function lookalikeBatch(run: Run, t: Task, companyName: string) {
+async function lookalikeBatch(run: Run, t: Task) {
   const seed = lookalikeOf(run)!;
   const state = (unpackState(run.discoverState) || {}) as { solrOffset?: number; task?: string; taken?: number };
   const offset = Number(state.solrOffset) || 0;
@@ -912,28 +913,14 @@ async function lookalikeBatch(run: Run, t: Task, companyName: string) {
     found.companies = found.companies.slice(0, covered);
     if (covered === 0) { t.status = "done"; t.endedAt = new Date(); t.error = "credits"; t.progress = ""; return; }
   }
-  const companies: LeadgenCompany[] = found.companies.map((c, i) => ({
-    company_name: c.name, domain: c.domain, industry: c.industry || null, employee_count: c.employees,
-    location: c.country ? countryName(c.country) : null, profile_estimated: true, company_linkedin: c.linkedin || null,
-    ...(run.scoring ? {} : { score: typeof c.match === "number" ? Math.max(1, c.match) : Math.max(1, 100 - Math.floor((offset + i) / 10)) }),
-    ...(c.reason ? { reason: c.reason } : {}),
-  }));
-  if (run.scoring) {
-    const body = { ...icpBody(run, companyName), companies: companies.map((c) => ({ company_name: c.company_name, domain: c.domain })), min_score: MIN_SCORE, find_leads: false, enrich: true, limits: { max_companies_for_leads: 15, max_people_per_company: leadsPerAccount(run.icp) } };
-    if (!(await stillLive(run.id))) return;
-    const r = await startFlow("score-and-leads", body);
-    if (!r.jobId) {
-      run.discoverState = { solrOffset: offset, via: found.via };
-      await BuildRun.updateOne({ id: run.id }, { $set: { discoverState: packState(run.discoverState) } });
-      if (r.busy) { t.attempts -= 1; t.progress = "Waiting for the data service to free up"; return; }
-      t.error = r.error;
-      if (t.attempts >= 3) { t.status = "error"; t.endedAt = new Date(); run.errors.push(`fresh: ${r.error}`); }
-      return;
-    }
-    t.jobId = r.jobId; t.status = "running"; t.startedAt = new Date(); t.progress = "Scoring companies like the one you picked";
-    await BuildRun.updateOne({ id: run.id }, { $set: { lastBackendAt: new Date() } });
-    return;
-  }
+  const companies: LeadgenCompany[] = found.companies.map((c, i) => {
+    const local = run.scoring ? fitScore(run.icp, run.context || {}, { enriched: { industry: c.industry || "", employee_count: c.employees ? String(c.employees) : "", country: c.country ? countryName(c.country) : "" }, hqCountry: c.country || "" }, MIN_SCORE) : null;
+    return {
+      company_name: c.name, domain: c.domain, industry: c.industry || null, employee_count: c.employees,
+      location: c.country ? countryName(c.country) : null, profile_estimated: true, company_linkedin: c.linkedin || null,
+      ...(local ? { score: local.score, confidence: local.confidence, passed_threshold: local.passed, reason: local.reason } : { score: typeof c.match === "number" ? Math.max(1, c.match) : Math.max(1, 100 - Math.floor((offset + i) / 10)), ...(c.reason ? { reason: c.reason } : {}) }),
+    };
+  });
   t.status = "running"; t.startedAt = t.startedAt || new Date();
   await applyResults(run, t, [], companies);
   if (!run.discoverExhausted && nowTaken < quota) {
@@ -1037,6 +1024,29 @@ function revenueFrom(accts: AcctDoc[], facts: Map<string, DomainFacts>): number 
     if (rev) { a.enriched.annual_revenue = rev; n += 1; }
   }
   return n;
+}
+
+function scoreDocs(run: Run, accts: AcctDoc[], facts: Map<string, DomainFacts>, scoreNow = false) {
+  for (const a of accts) {
+    if (a.excluded) continue;
+    const f = fitScore(run.icp, run.context || {}, { ...a, hqCountry: facts.get(a.domain)?.hq || "" }, MIN_SCORE);
+    if (run.scoring || scoreNow) { a.score = f.score; a.passed = f.passed; a.confidence = f.confidence; a.reason = f.reason; }
+    else a.rank = f.score;
+  }
+}
+
+async function scoreLocal(run: Run, t: Task) {
+  const accts = await loadAccts(run.id, t.domains);
+  if (accts.length === 0) return;
+  const facts = await indexFacts(accts);
+  if (wantAcct(run, "annual_revenue")) revenueFrom(accts, facts);
+  profileFrom(run, accts, facts);
+  await saveAccts(run.id, accts);
+  const rows: LeadgenCompany[] = accts.map((a) => {
+    const f = fitScore(run.icp, run.context || {}, { ...a, hqCountry: facts.get(a.domain)?.hq || "" }, MIN_SCORE);
+    return { domain: a.domain, company_name: a.name, score: f.score, confidence: f.confidence, reason: f.reason, passed_threshold: f.passed };
+  });
+  await applyResults(run, t, rows, []);
 }
 
 function profileFrom(run: Run, accts: AcctDoc[], facts: Map<string, DomainFacts>) {
@@ -1205,6 +1215,7 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
     const facts = await indexFacts(docs);
     if (wantAcct(run, "annual_revenue")) revenueFrom(docs, facts);
     profileFrom(run, docs, facts);
+    scoreDocs(run, docs, facts);
     const sold = await guardSellsTo(run, docs);
     const dropped = new Set([...gateRanges(run, docs), ...gateWorkforce(run, docs, facts), ...gatePlaces(run, docs, facts), ...sold]);
     if (docs.length) {
@@ -1522,11 +1533,12 @@ async function blitzLeadTask(run: Run, t: Task): Promise<void> {
 }
 
 async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
-  if (t.kind === "extras" || t.kind === "lead_extras" || t.kind === "emails" || t.kind === "phones" || t.kind === "profiles" || t.kind === "company_profiles") {
+  if (t.kind === "score" || t.kind === "extras" || t.kind === "lead_extras" || t.kind === "emails" || t.kind === "phones" || t.kind === "profiles" || t.kind === "company_profiles") {
     if (t.kind === "extras" && !(await affordable(run, t))) { t.status = "done"; t.endedAt = new Date(); t.error = "credits"; return; }
     t.status = "running"; t.startedAt = t.startedAt || new Date(); t.attempts += 1;
     try {
       if (t.kind === "extras") await research(run, t);
+      else if (t.kind === "score") await scoreLocal(run, t);
       else if (t.kind === "lead_extras") await researchLeads(run, t);
       else if (t.kind === "profiles") await leadProfiles(run, t);
       else if (t.kind === "company_profiles") await companyProfiles(run, t);
@@ -1539,7 +1551,7 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
   }
   if (t.status === "pending" && t.kind === "leads" && blitzLeadsReady()) return blitzLeadTask(run, t);
   if (t.status === "pending") {
-    if (t.kind === "fresh" && lookalikeOf(run)) return lookalikeBatch(run, t, companyName);
+    if (t.kind === "fresh" && lookalikeOf(run)) return lookalikeBatch(run, t);
     const keep = await affordable(run, t);
     if (!keep) { t.status = "done"; t.endedAt = new Date(); t.error = "credits"; if (t.kind === "fresh") run.counts.creditsShort = (run.counts.creditsShort || 0) + 1; return; }
     t.domains = keep;
@@ -1567,9 +1579,8 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
   if (!st.ok || !st.json) { t.progress = "Waiting for the enrichment service"; return; }
   if (st.json.status === "processing") {
     const msg = st.json.progress_message || "Working";
-    const shown = t.kind === "score" && run.journey !== "generate" && !run.scoring ? msg.replace(/Scoring/g, "Researching").replace(/scoring/g, "researching") : msg;
-    if (shown !== t.progress || !t.movedAt) t.movedAt = new Date();
-    t.progress = shown;
+    if (msg !== t.progress || !t.movedAt) t.movedAt = new Date();
+    t.progress = msg;
     if (Date.now() - new Date(t.movedAt || t.startedAt || Date.now()).getTime() > STALL_MS) {
       t.status = "pending"; t.jobId = ""; t.progress = "Restarting"; t.movedAt = null;
       if (t.attempts >= 3) { t.status = "error"; t.endedAt = new Date(); t.error = "the enrichment service stopped responding"; run.errors.push(`${t.kind}: ${t.error}`); }
