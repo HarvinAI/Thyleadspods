@@ -12,9 +12,9 @@ export type FitContext = { sellsTo?: string; clients?: string; won?: string; los
 export type FitAccount = { input?: Record<string, string>; enriched?: Record<string, string>; estimated?: Record<string, string>; buyer?: string; hqCountry?: string };
 export type Fit = { score: number; confidence: "high" | "medium" | "low"; reason: string; passed: boolean };
 
-const BASE = model.base as Record<string, number>;
-const WORDS = model.words as Record<string, number>;
-const IDF = model.idf as Record<string, number>;
+const BASE = new Map(Object.entries(model.base as Record<string, number>));
+const WORDS = new Map(Object.entries(model.words as Record<string, number>));
+const IDF = new Map(Object.entries(model.idf as Record<string, number>));
 const IDF_MAX = model.idfMax as number;
 
 const STOP = new Set("and the for with from that this our your their are who what which into over across also more than all its they them has have been will can such was were not but one two via using use used new best top leading largest based help helps helping offer offers provide provides providing including include world worlds global company companies business businesses service services solution solutions product products platform team teams india indian private limited ltd pvt inc llc".split(" "));
@@ -23,7 +23,7 @@ const stem = (w: string) => (w.length > 4 ? w.replace(/(ies|es|s|ing|ed|ment|ers
 const toks = (s: unknown) => norm(s).split(" ").filter((w) => w.length > 2 && !STOP.has(w)).map(stem);
 const field = (a: FitAccount, k: string) => String(a.input?.[k] || a.enriched?.[k] || a.estimated?.[k] || "").trim();
 const num = (x: string) => { const n = Number(String(x).replace(/[^0-9.]/g, "")); return Number.isFinite(n) ? n : 0; };
-const idf = (w: string) => IDF[w] ?? IDF_MAX;
+const idf = (w: string) => IDF.get(w) ?? IDF_MAX;
 
 type Vec = Map<string, number>;
 function vec(ws: string[]): Vec {
@@ -41,17 +41,20 @@ function cos(x: Vec, y: Vec): number {
   return s;
 }
 
-type Profile = { ctx: FitContext; inds: string[]; exp: string[]; expTok: Set<string>; want: Vec; offer: Vec; won: Vec; lost: Vec };
+type Profile = { ctx: FitContext; inds: string[]; exp: string[]; expTok: Set<string>; want: Vec; offer: Vec; won: Vec; lost: Vec; wantSet: Set<string>; offSet: Set<string>; b2bOnly: boolean };
 const profiles = new WeakMap<object, Profile>();
 function profileOf(icp: FitIcp, ctx: FitContext): Profile {
   const hit = profiles.get(icp);
   if (hit && hit.ctx === ctx) return hit;
   const inds = withoutAny(icp.industries || []);
   const exp = inds.length ? expandIndustries(inds).map(norm) : [];
+  const wantT = toks([icp.customerProfile, icp.description, (icp.categories || []).join(" "), inds.join(" "), ctx.leadTargets].join(" "));
+  const offT = toks([ctx.overview, ctx.products, ctx.pitch].join(" "));
+  const sells = sellsToList(ctx.sellsTo);
   const p: Profile = {
     ctx, inds: inds.map(norm), exp, expTok: new Set(exp.flatMap(toks)),
-    want: vec(toks([icp.customerProfile, icp.description, (icp.categories || []).join(" "), inds.join(" "), ctx.leadTargets].join(" "))),
-    offer: vec(toks([ctx.overview, ctx.products, ctx.pitch].join(" "))),
+    want: vec(wantT), offer: vec(offT), wantSet: new Set(wantT), offSet: new Set(offT),
+    b2bOnly: sells.length > 0 && !sells.some((x) => /b2c|d2c|consumer/i.test(x)),
     won: vec(toks([ctx.won, ctx.clients].join(" "))),
     lost: vec(toks(ctx.lost || "")),
   };
@@ -85,19 +88,27 @@ export function fitScore(icpIn: FitIcp, ctxIn: FitContext, a: FitAccount, passAt
   const dv = vec(toks([desc, field(a, "industry"), field(a, "category")].join(" ")));
   const hasDesc = desc.trim() ? 1 : 0;
   const text = ` ${norm(desc)} `;
-  const emp = rr ? Math.log10(1 + (Number.isFinite(rr.hi) ? (rr.lo + rr.hi) / 2 : rr.lo)) / 5 : 0.3;
+  const mid = rr ? (Number.isFinite(rr.hi) ? (rr.lo + rr.hi) / 2 : rr.lo) : 0;
+  const emp = rr ? Math.log10(1 + mid) / 5 : 0.3;
+  const edge = mid < (icp.sizeMin ?? 0) ? (icp.sizeMin ?? 0) : (icp.sizeMax ?? mid);
+  const sizeDist = outSize ? Math.min(3, Math.abs(Math.log10(1 + mid) - Math.log10(1 + edge))) : 0;
+  const words = new Set(toks([desc, field(a, "industry")].join(" ")));
+  let ovWant = 0, ovOff = 0;
+  for (const w of words) { if (p.wantSet.has(w)) ovWant += idf(w); if (p.offSet.has(w)) ovOff += idf(w); }
   const yr = num(field(a, "founded_year"));
   const ct = norm(field(a, "company_type"));
   const simWant = cos(dv, p.want), simOffer = cos(dv, p.offer), simWon = cos(dv, p.won), simLost = cos(dv, p.lost);
+  const b2b = B2B.test(text) ? 1 : 0, b2c = B2C.test(text) ? 1 : 0;
   const x: Record<string, number> = {
-    bias: 1, indAny, indExact, indExp, indTok, inSize, outSize, mGood, mBad, simWant, simOffer, simWon, simLost, hasDesc,
-    b2b: B2B.test(text) ? 1 : 0, b2c: B2C.test(text) ? 1 : 0, emp, fol: Math.log10(1 + num(field(a, "linkedin_followers"))) / 7,
+    bias: 1, indAny, indExact, indExp, indTok, inSize, outSize, mGood, mBad, simWant, simOffer, simWon, simLost, hasDesc, b2b, b2c, emp, fol: Math.log10(1 + num(field(a, "linkedin_followers"))) / 7,
     public: /public/.test(ct) ? 1 : 0, selfEmp: /self|sole|partner/.test(ct) ? 1 : 0, age: yr > 1800 ? Math.min(60, 2026 - yr) / 60 : 0.25,
-    agency: AGENCY.test(text) ? 1 : 0, excluded: 0,
+    agency: AGENCY.test(text) ? 1 : 0, noInd: ind ? 0 : 1, noSize: rr ? 0 : 1, ovWant: Math.min(2, ovWant / 20), ovOff: Math.min(2, ovOff / 20),
+    simWant2: Math.sqrt(simWant), b2cXb2b: p.b2bOnly && b2c && !b2b ? 1 : 0, sizeDist,
   };
-  let raw = Object.entries(BASE).reduce((s, [k, w]) => s + w * (x[k] || 0), 0);
-  for (const w of new Set(toks([desc, field(a, "industry")].join(" ")))) raw += WORDS[w] || 0;
-  const score = Math.max(0, Math.min(100, Math.round(raw)));
+  let raw = 0;
+  for (const [k, w] of BASE) raw += w * (x[k] || 0);
+  for (const w of words) raw += WORDS.get(w) || 0;
+  const score = Number.isFinite(raw) ? Math.max(0, Math.min(100, Math.round(raw))) : 0;
 
   const known = [ind, rr, buyer, hasDesc].filter(Boolean).length;
   const confidence = known >= 4 ? "high" : known >= 2 ? "medium" : "low";
