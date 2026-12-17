@@ -17,6 +17,7 @@ import { isDemoProject, demoAccountsList, demoNewsForDomain, demoAccountCampaign
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { BuildAccount, BuildRun } from "@/lib/models/build-run";
 import TalAccount from "@/lib/models/tal-account";
+import Watchlist from "@/lib/models/watchlist";
 import { runOnce, isRunning } from "@/lib/background-sync";
 import { getScanDb, normalizeScanDomain, scanSingleUrl } from "@/lib/techscan";
 import { techIconUrl } from "@/lib/techscan/tech-icons";
@@ -147,22 +148,43 @@ function buildDemoDetail(domain: string): DetailPayload | null {
   return null;
 }
 
-async function databaseAccount(domain: string, name: string) {
+const textOf = (v: unknown) => { const t = typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : ""; return t && t !== "Unknown" ? t : ""; };
+
+async function capturedFacts(projectId: string, domain: string): Promise<Record<string, unknown> | null> {
+  const p = await Project.findOne({ id: projectId }).select("companyId").lean<{ companyId?: string } | null>();
+  if (!p?.companyId) return null;
+  const lists = await Watchlist.find({ companyId: p.companyId, "captured.key": domain }).select("captured").lean<Array<{ captured?: Array<{ key?: string; data?: Record<string, unknown> }> }>>();
+  const out: Record<string, unknown> = {};
+  for (const w of lists) for (const c of w.captured || []) if (c.key === domain) for (const [k, v] of Object.entries(c.data || {})) if (out[k] == null || out[k] === "") out[k] = v;
+  return Object.keys(out).length ? out : null;
+}
+
+async function databaseAccount(domain: string, name: string, projectId: string) {
   const d = normalizeDomain(domain);
   if (!d) return null;
-  const [c] = solrConfigured() ? await solrCompaniesByDomain([d]).catch(() => []) : [];
-  const facts = solrConfigured() ? (await solrFactsByDomain([d]).catch(() => new Map<string, DomainFacts>())).get(d) : undefined;
+  const [solr, factsMap, cap] = await Promise.all([
+    solrConfigured() ? solrCompaniesByDomain([d]).catch(() => []) : Promise.resolve([]),
+    solrConfigured() ? solrFactsByDomain([d]).catch(() => new Map<string, DomainFacts>()) : Promise.resolve(new Map<string, DomainFacts>()),
+    capturedFacts(projectId, d).catch(() => null),
+  ]);
+  const c = solr[0];
+  const facts = factsMap.get(d);
   const extras: Record<string, string> = {};
-  const industry = c?.industry || facts?.industry || "";
+  const capIndustry = [textOf(cap?.category), textOf(cap?.subCategory)].filter(Boolean).join(" / ");
+  const industry = c?.industry || facts?.industry || capIndustry;
   const employees = c?.employees || facts?.employees || 0;
-  const location = [facts?.city, c?.country || facts?.hq].filter(Boolean).join(", ");
+  const location = [facts?.city, c?.country || facts?.hq].filter(Boolean).join(", ") || textOf(cap?.region);
   if (industry) extras.Industry = industry;
   if (employees) extras.Employees = employees.toLocaleString("en-US");
   else if (c?.size) extras.Employees = c.size;
   if (location) extras.Location = location;
   if (c?.revenue || facts?.revenue) extras["Annual Revenue"] = c?.revenue || facts?.revenue || "";
+  if (cap) {
+    const more: Array<[string, unknown]> = [["Business Model", cap.businessModel], ["Known For", cap.knownFor], ["App Presence", cap.appPresence], ["Offline Stores", cap.offlineStores], ["Technologies", Array.isArray(cap.tech) ? (cap.tech as unknown[]).map(textOf).filter(Boolean).join(", ") : ""]];
+    for (const [k, v] of more) { const t = textOf(v); if (t && !extras[k]) extras[k] = t; }
+  }
   extras["Data Source"] = "Harvin database";
-  return { domain: d, company: c?.name || name.trim() || d, tags: [], leadCount: 0, leadList: [], score: null, extras };
+  return { domain: d, company: c?.name || textOf(cap?.name) || name.trim() || d, tags: [], leadCount: 0, leadList: [], score: null, extras };
 }
 
 export async function GET(req: NextRequest) {
@@ -206,7 +228,7 @@ export async function GET(req: NextRequest) {
       || (wantList ? await BuildAccount.findOne({ projectId, domain: normalizeDomain(domain) }).sort({ updatedAt: -1 }).select("domain name input.company_name score createdAt").lean<{ domain: string; name?: string; input?: { company_name?: string }; score?: number | null; createdAt?: Date } | null>().catch(() => null) : null);
     if (fromBuild) account = { domain: fromBuild.domain, company: fromBuild.name || fromBuild.input?.company_name || fromBuild.domain, tags: [], leadCount: 0, leadList: [], score: typeof fromBuild.score === "number" ? fromBuild.score : null, extras: {}, createdAt: fromBuild.createdAt };
   }
-  if (!account && req.nextUrl.searchParams.get("db") === "1") account = await databaseAccount(domain, req.nextUrl.searchParams.get("name") || "");
+  if (!account && req.nextUrl.searchParams.get("db") === "1") account = await databaseAccount(domain, req.nextUrl.searchParams.get("name") || "", projectId);
   if (!account) return NextResponse.json({ error: "account not found" }, { status: 404 });
 
   const extras = account.extras || {};

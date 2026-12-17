@@ -96,13 +96,34 @@ function ago(iso: string | null | undefined): string {
 
 function cap(s: string): string { return s ? s[0].toUpperCase() + s.slice(1) : s; }
 
+function mergeSamePeople<T extends { name?: string; title?: string; email?: string }>(list: T[]): T[] {
+  const norm = (v?: string) => String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const out: T[] = [];
+  const at = new Map<string, number>();
+  for (const l of list) {
+    const email = norm(l.email);
+    const person = norm(l.name) ? `${norm(l.name)}|${norm(l.title)}` : "";
+    const i = (email ? at.get(`e:${email}`) : undefined) ?? (person ? at.get(`p:${person}`) : undefined);
+    if (i == null) {
+      if (email) at.set(`e:${email}`, out.length);
+      if (person) at.set(`p:${person}`, out.length);
+      out.push({ ...l });
+      continue;
+    }
+    const cur = out[i] as Record<string, unknown>;
+    for (const [k, v] of Object.entries(l as Record<string, unknown>)) if ((cur[k] == null || cur[k] === "") && v != null && v !== "") cur[k] = v;
+    if (email) at.set(`e:${email}`, i);
+  }
+  return out;
+}
+
 function toView(d: Detail): View {
   const fit = d.scores.fit ?? d.scores.final;
   const intent = d.scores.intent ?? d.scores.final;
   const latest = d.news.items[0];
   const CAT: Record<string, string> = { funding: "#22C55E", hiring: "#22C55E", scaling: "#F97316", acquisition: "#F97316", layoff: "#EF4444" };
-  const people = (d.accountLeads && d.accountLeads.length > d.leads.length ? d.accountLeads : d.leads)
-    .filter((l) => l.name || l.email);
+  const people = mergeSamePeople((d.accountLeads && d.accountLeads.length > d.leads.length ? d.accountLeads : d.leads)
+    .filter((l) => l.name || l.email));
   const contactsTotal = people.length;
   const targets = d.pushTargets || [];
   const byExternal = new Map(targets.filter((t) => t.smartleadId).map((t) => [t.smartleadId, t.localId]));

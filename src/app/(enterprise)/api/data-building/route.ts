@@ -664,7 +664,9 @@ async function buildCandidateCore(me: SdrIdentity, universe: Map<string, Univers
   const handedTo = (r: TalDoc) => !me.head && !!r.assignedAt && r.ownerEmail === me.email && (!since || new Date(r.assignedAt) >= since);
   const isNewAcct = (r: TalDoc) => (!!since && !!r.createdAt && new Date(r.createdAt) >= since) || handedTo(r);
   const entries: CoreEntry[] = [];
-  let rejected = 0, archived = 0, everything = 0, netNew = 0, recsInUniverse = 0;
+  let rejected = 0, archived = 0, recsInUniverse = 0;
+  const liveDomains = new Set<string>();
+  const newDomains = new Set<string>();
   for (const r of recs) {
     if (r.state === "rejected") rejected += 1;
     if (r.state === "archived") archived += 1;
@@ -676,7 +678,7 @@ async function buildCandidateCore(me: SdrIdentity, universe: Map<string, Univers
     const live = r.state === "candidate" || r.state === "active";
     const hidden = !!excl.reasonFor({ domain: u.row.domain, name: u.row.name, industry: u.row.industry, country: u.row.country, employees: u.row.employees, revenue: u.row.revenue });
     const isNew = isNewAcct(r);
-    if (live && !hidden) { everything += 1; if (isNew) netNew += 1; }
+    if (live && !hidden) { const d = k.slice(k.indexOf("|") + 1); liveDomains.add(d); if (isNew) newDomains.add(d); }
     if (!(r.state === "rejected" || r.state === "archived") && hidden) continue;
     entries.push({ u, r, k, live, hidden, isNew });
   }
@@ -686,12 +688,25 @@ async function buildCandidateCore(me: SdrIdentity, universe: Map<string, Univers
   const peopleBy = new Map(entries.map(({ k }) => [k, peoplePreview(leadsByKey.get(k) || [])]));
   const dv = await discoverValues(me.companyId, entries.map((x) => x.u), fresh);
   const filterRowBy = new Map<string, FilterRow>(entries.map(({ u, r, k }) => [k, accountFilterRow(u, dv.get(k) || {}, fitBucketOf(r))]));
-  return { entries, talRowBy, filterRowBy, peopleBy, recsInUniverse, rejected, archived, everything, netNew, owners: own.owners };
+  return { entries, talRowBy, filterRowBy, peopleBy, recsInUniverse, rejected, archived, everything: liveDomains.size, netNew: newDomains.size, owners: own.owners };
+}
+
+function oneRowPerCompany(entries: CoreEntry[]): CoreEntry[] {
+  const rank = (e: CoreEntry) => (e.r.state === "active" ? 0 : e.k.split("|")[0].endsWith("__pool") ? 2 : 1);
+  const best = new Map<string, CoreEntry>();
+  for (const e of entries) {
+    const d = e.k.slice(e.k.indexOf("|") + 1);
+    const cur = best.get(d);
+    if (!cur || rank(e) < rank(cur)) best.set(d, e);
+  }
+  if (best.size === entries.length) return entries;
+  const keep = new Set(Array.from(best.values()));
+  return entries.filter((e) => keep.has(e));
 }
 
 async function buildCandidateBase(me: SdrIdentity, universe: Map<string, UniverseEntry>, core: CandidateCore, state: string): Promise<CandidateBase> {
   const inState = (e: CoreEntry) => (state === "all" ? e.live : state ? e.r.state === state : e.live && e.isNew);
-  const chosen = core.entries.filter(inState);
+  const chosen = oneRowPerCompany(core.entries.filter(inState));
   const pool = chosen.map(({ u, r }) => ({ u, r }));
   const stat = { total: pool.length, relevant: 0, review: 0, notRelevant: 0, strong: 0, medium: 0, low: 0, rejected: core.rejected, archived: core.archived };
   for (const { r } of pool) {
@@ -1108,16 +1123,26 @@ async function handleGet(req: NextRequest) {
     counts.rules = rules.length;
     const ruleDtos = () => rules.map((r) => ({ id: r.id, field: r.field, op: r.op, value: r.value, active: r.active, label: describeRule(r), by: r.createdBy || "", at: iso(r.createdAt) }));
     if (wantAll) {
-      const CAP = 3000;
+      const CAP = 15000;
       const out: Record<string, X[]> = {};
       const truncated: Record<string, boolean> = {};
-      for (const [k, v] of Object.entries(lists)) { out[k] = v.slice(0, CAP); truncated[k] = v.length > CAP; }
+      const shared: Record<string, number> = {};
+      const byProfile: Record<string, Record<string, number>> = {};
+      for (const [k, v] of Object.entries(lists)) {
+        out[k] = v.slice(0, CAP);
+        truncated[k] = v.length > CAP;
+        const per: Record<string, number> = {};
+        let common = 0;
+        for (const i of v) { const pid = i.profile; if (pid) per[pid] = (per[pid] || 0) + 1; else common += 1; }
+        shared[k] = common;
+        byProfile[k] = per;
+      }
       const nameless = Object.values(out).flat().filter((i) => !i.domain && i.name).slice(0, 2000);
       if (nameless.length) {
         const found = await domainsForNames(nameless.map((i) => i.name), me0.projectIds);
         for (const i of nameless) i.logoDomain = found.get(nameKey(i.name)) || "";
       }
-      return NextResponse.json({ ...base, counts, lists: out, truncated, rules: ruleDtos(), fields: RULE_FIELDS, ops: RULE_OPS });
+      return NextResponse.json({ ...base, counts, lists: out, truncated, shared, byProfile, rules: ruleDtos(), fields: RULE_FIELDS, ops: RULE_OPS });
     }
     if (tab === "rules") return NextResponse.json({ ...base, counts, rules: rules.map((r) => ({ id: r.id, field: r.field, op: r.op, value: r.value, active: r.active, label: describeRule(r), by: r.createdBy || "", at: iso(r.createdAt) })), fields: RULE_FIELDS, ops: RULE_OPS });
     const ql = q.toLowerCase();

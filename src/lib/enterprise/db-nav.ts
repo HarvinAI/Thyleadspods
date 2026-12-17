@@ -16,7 +16,16 @@ export const dbHref = (tab: string) => (tab === "overview" ? "/data-building" : 
 
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
 
-export function dbSectionOf(pathname: string, q: URLSearchParams | null): string {
+export function navOrigin(pathname: string, q: URLSearchParams | null): { path: string; q: URLSearchParams | null } {
+  if (!(under(pathname, "/accounts") || under(pathname, "/leads"))) return { path: pathname, q };
+  const from = q?.get("from") || "";
+  if (!from.startsWith("/") || under(from.split("?")[0], "/accounts") || under(from.split("?")[0], "/leads")) return { path: pathname, q };
+  const [path, query = ""] = from.split("?");
+  return { path, q: new URLSearchParams(query) };
+}
+
+export function dbSectionOf(rawPath: string, rawQ: URLSearchParams | null): string {
+  const { path: pathname, q } = navOrigin(rawPath, rawQ);
   if (under(pathname, "/accounts") || under(pathname, "/leads")) return "candidates";
   if (!under(pathname, "/data-building")) return "";
   const mode = q?.get("mode") || "";

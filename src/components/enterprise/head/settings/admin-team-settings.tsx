@@ -1,14 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { cachedTeam, loadTeam, type TeamMember, type TeamPending } from "@/lib/enterprise/team-cache";
 import { Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { BOX, BTN, BTN_PRIMARY, FIELD, Dot, Notice, Section } from "@/components/enterprise/head/dialer/ui";
 import CreditsPanel from "./credits-panel";
 
-type Member = { id: string; name: string; email: string; role: string; status: string; verified: boolean; accountType?: string; entRole?: string; rosterOnly?: boolean };
-type Pending = { id: string; name: string; email: string; createdAt?: string };
+type Member = TeamMember;
+type Pending = TeamPending;
 
 const ROLES: Array<{ value: "sdr" | "ent_admin"; label: string; sub: string }> = [
   { value: "sdr", label: "Member", sub: "Sees assigned companies and their signals" },
@@ -34,12 +35,10 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-const LAST = new Map<string, { members: Member[]; pending: Pending[] }>();
-
 export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }) {
   const me = actorEmail.toLowerCase();
-  const [members, setMembers] = useState<Member[] | null>(() => LAST.get(me)?.members ?? null);
-  const [pending, setPending] = useState<Pending[]>(() => LAST.get(me)?.pending ?? []);
+  const [members, setMembers] = useState<Member[] | null>(() => cachedTeam(me)?.members ?? null);
+  const [pending, setPending] = useState<Pending[]>(() => cachedTeam(me)?.pending ?? []);
   const [busy, setBusy] = useState("");
   const [toast, setToast] = useState<{ kind: "good" | "error"; text: string } | null>(null);
   const [invite, setInvite] = useState(false);
@@ -51,20 +50,10 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
   const flash = (kind: "good" | "error", text: string) => { setToast({ kind, text }); setTimeout(() => setToast(null), 4000); };
 
   const load = useCallback(async () => {
-    try {
-      const [u, a] = await Promise.all([
-        fetch(`/api/users?actor=${encodeURIComponent(actorEmail)}`, { cache: "no-store" }),
-        fetch(`/api/auth/approvals?requester=${encodeURIComponent(actorEmail)}`, { cache: "no-store" }),
-      ]);
-      const uj = await u.json().catch(() => ({}));
-      const aj = await a.json().catch(() => ({}));
-      const nextMembers: Member[] = u.ok ? (uj.users || []).filter((m: Member) => m.accountType === "enterprise" && !m.rosterOnly) : [];
-      const nextPending: Pending[] = a.ok ? aj.pending || [] : [];
-      if (u.ok) LAST.set(me, { members: nextMembers, pending: nextPending });
-      setMembers(nextMembers);
-      setPending(nextPending);
-    } catch { setMembers((cur) => cur ?? []); }
-  }, [actorEmail, me]);
+    const data = await loadTeam(actorEmail);
+    if (data) { setMembers(data.members); setPending(data.pending); }
+    else setMembers((cur) => cur ?? []);
+  }, [actorEmail]);
 
   useEffect(() => {
     const t = setTimeout(() => { void load(); }, 0);

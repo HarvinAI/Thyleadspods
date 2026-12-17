@@ -13,7 +13,7 @@ import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
 type Item = { id: string; domain: string; name: string; source: string; note: string; at: string | null; removable: boolean; restorable?: boolean; projectId?: string; score?: number | null; logoDomain?: string; profile?: string };
 type Rule = { id: string; field: string; op: string; value: string; active: boolean; label: string; by: string; at: string | null };
-type Resp = Base & { counts: Record<string, number>; total?: number; page?: number; pages?: number; per?: number; items?: Item[]; rules?: Rule[]; fields?: string[]; ops?: string[]; lists?: Record<string, Item[]>; truncated?: Record<string, boolean> };
+type Resp = Base & { counts: Record<string, number>; total?: number; page?: number; pages?: number; per?: number; items?: Item[]; rules?: Rule[]; fields?: string[]; ops?: string[]; lists?: Record<string, Item[]>; truncated?: Record<string, boolean>; shared?: Record<string, number>; byProfile?: Record<string, Record<string, number>> };
 
 const TABS = [
   { key: "customers", label: "Active customers", kind: "customer", empty: "Active customers are never recommended. Add them here or list them in your Company Profile." },
@@ -181,7 +181,12 @@ export default function Exclusions({ ctx }: { ctx: Ctx }) {
     const keep = (i: Item) => !i.profile || cprofile === "all" || i.profile === cprofile;
     const lists = Object.fromEntries(Object.entries(whole.data.lists).map(([k, l]) => [k, l.filter(keep)]));
     const counts = { ...whole.data.counts };
-    for (const [k, l] of Object.entries(lists)) if (!whole.data.truncated?.[k]) counts[k] = l.length;
+    for (const [k, l] of Object.entries(lists)) {
+      if (cprofile === "all") continue;
+      const shared = whole.data.shared?.[k];
+      if (shared != null) counts[k] = shared + (whole.data.byProfile?.[k]?.[cprofile] || 0);
+      else if (!whole.data.truncated?.[k]) counts[k] = l.length;
+    }
     return { ...whole.data, lists, counts };
   }, [whole.data, cprofile]);
   const big = !!whole.data?.truncated?.[tab];

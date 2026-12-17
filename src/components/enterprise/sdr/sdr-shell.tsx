@@ -12,7 +12,7 @@ import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useModuleGate, useModules } from "@/lib/enterprise/use-modules";
 import { DATA_BUILDING_ONLY, navAllowed } from "@/lib/enterprise/modules";
-import { DB_SECTIONS, dbHref, dbSectionOf } from "@/lib/enterprise/db-nav";
+import { DB_SECTIONS, dbHref, dbSectionOf, navOrigin } from "@/lib/enterprise/db-nav";
 import { useSidebar } from "@/lib/sidebar-context";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
@@ -76,11 +76,12 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
   const modules = useModules();
   const pathname = usePathname() || "/";
   const params = useSearchParams();
-  const q = new URLSearchParams(params?.toString() || "");
+  const origin = navOrigin(pathname, new URLSearchParams(params?.toString() || ""));
+  const q = origin.q || new URLSearchParams();
   return (
     <nav className="flex-1 overflow-y-auto py-2 px-3 space-y-0.5">
       {SDR_NAV.map((item) => {
-        const on = item.match(pathname, q);
+        const on = item.match(origin.path, q);
         const Icon = item.icon;
         if (!navAllowed(modules, item.gate || item.key, "sdr")) return null;
         return (
@@ -96,7 +97,7 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
             {!collapsed && item.subs && (
               <ul className="mt-0.5 mb-1.5 ml-[52px] space-y-0.5">
                 {item.subs.map((s) => {
-                  const subOn = on && s.match(pathname, q);
+                  const subOn = on && s.match(origin.path, q);
                   return (
                     <li key={s.label}>
                       <Link href={s.href} className={cx("flex items-center gap-2.5 h-7 text-[14px] rounded-md",

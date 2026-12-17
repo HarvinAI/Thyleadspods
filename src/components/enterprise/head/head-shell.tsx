@@ -12,7 +12,8 @@ import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useModuleGate, useModules } from "@/lib/enterprise/use-modules";
 import { DATA_BUILDING_ONLY, navAllowed } from "@/lib/enterprise/modules";
-import { DB_SECTIONS, dbHref, dbSectionOf } from "@/lib/enterprise/db-nav";
+import { DB_SECTIONS, dbHref, dbSectionOf, navOrigin } from "@/lib/enterprise/db-nav";
+import { warmTeam } from "@/lib/enterprise/team-cache";
 import { useSidebar } from "@/lib/sidebar-context";
 import { DEFAULT_PRESET, resolveRange, type DateRange, type RangePreset } from "@/lib/enterprise/command-center";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
@@ -89,10 +90,10 @@ const FOOTER_KEYS = ["settings", "billing"];
 const NAV_BY_KEY = new Map([...HEAD_NAV, ...DB_ITEMS].map((i) => [i.key, i]));
 const gateOf = (key: string) => (key.startsWith("db-") || key === "watchlists" ? "database" : key);
 
-function NavLink({ item, on, collapsed }: { item: HeadNavItem; on: boolean; collapsed: boolean }) {
+function NavLink({ item, on, collapsed, onWarm }: { item: HeadNavItem; on: boolean; collapsed: boolean; onWarm?: () => void }) {
   const Icon = item.icon;
   return (
-    <Link href={item.href} onClick={softClick(item.href, item.key.startsWith("db-"))} title={collapsed ? item.label : undefined} aria-current={on ? "page" : undefined} data-tour={`nav-${item.key}`}
+    <Link href={item.href} onClick={softClick(item.href, item.key.startsWith("db-"))} onMouseEnter={item.key === "settings" ? onWarm : undefined} title={collapsed ? item.label : undefined} aria-current={on ? "page" : undefined} data-tour={`nav-${item.key}`}
       className={cx("flex items-center h-9 rounded-md text-[13.5px] transition-colors",
         collapsed ? "justify-center w-10 mx-auto" : "gap-3 px-2.5",
         on ? "bg-white/[0.09] text-white font-medium" : "text-slate-400 hover:bg-white/[0.05] hover:text-slate-100")}>
@@ -107,11 +108,19 @@ function Sidebar() {
   const pathname = usePathname() || "/";
   const params = useSearchParams();
   const section = dbSectionOf(pathname, params);
-  const isOn = (item: HeadNavItem) => (item.key.startsWith("db-") ? section === item.key.slice(3) : active(pathname, item));
+  const navPath = navOrigin(pathname, params).path;
+  const isOn = (item: HeadNavItem) => (item.key.startsWith("db-") ? section === item.key.slice(3) : active(navPath, item));
   const { user, logout } = useAuth();
   const { collapsed, toggle } = useSidebar();
   const name = user?.name || user?.email || "";
   useDefaultTheme("dark");
+  const actorEmail = user?.email || "";
+
+  useEffect(() => {
+    if (!actorEmail) return;
+    const t = window.setTimeout(() => warmTeam(actorEmail), 1500);
+    return () => window.clearTimeout(t);
+  }, [actorEmail]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -157,7 +166,7 @@ function Sidebar() {
           <div key={g.label || gi} className={cx(gi > 0 && (collapsed ? "mt-2 pt-2 border-t border-white/[0.06]" : "mt-5"))}>
             {g.label && !collapsed && <div className="px-2.5 mb-1 text-[11.5px] font-medium text-slate-500">{g.label}</div>}
             <div className="space-y-0.5">
-              {g.items.map((item) => <NavLink key={item.key} item={item} on={isOn(item)} collapsed={collapsed} />)}
+              {g.items.map((item) => <NavLink key={item.key} item={item} on={isOn(item)} collapsed={collapsed} onWarm={() => warmTeam(actorEmail, 5000)} />)}
             </div>
           </div>
         ))}
