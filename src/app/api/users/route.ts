@@ -64,18 +64,20 @@ async function isLastCompanyAdmin(companyId: string, email: string): Promise<boo
 export async function GET(req: NextRequest) {
   await connectDB();
   const actor = req.nextUrl.searchParams.get("actor") || "";
-  const role = await actorRole(actor);
+  const [role, tenancy, me] = await Promise.all([
+    actorRole(actor),
+    tenancyOf(actor),
+    UserModel.findOne({ email: (actor || "").toLowerCase().trim() })
+      .select("accountType entRole region email")
+      .lean<{ accountType?: string; entRole?: string; region?: string; email?: string } | null>(),
+  ]);
   if (role !== "superadmin" && role !== "admin" && role !== "pod") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  const tenancy = await tenancyOf(actor);
   const scope = tenancy.kind === "agency"
     ? await agencyPeopleFilter()
     : { ...companyScope(tenancy), accountType: "enterprise" };
 
-  const me = await UserModel.findOne({ email: (actor || "").toLowerCase().trim() })
-    .select("accountType entRole region email")
-    .lean<{ accountType?: string; entRole?: string; region?: string; email?: string } | null>();
   if (me?.accountType === "enterprise" && me.entRole === "ae") {
     Object.assign(scope, { email: me.email });
   }
@@ -88,8 +90,10 @@ export async function GET(req: NextRequest) {
     }
     Object.assign(scope, { entRole: "ae", $or: mine });
   }
-  const docs = await UserModel.find(scope).sort({ createdAt: -1 }).lean();
-  const tombDocs = await DeletedSeedEmail.find({}).select("email").lean<{ email?: string }[]>();
+  const [docs, tombDocs] = await Promise.all([
+    UserModel.find(scope).sort({ createdAt: -1 }).lean(),
+    tenancy.kind === "agency" ? DeletedSeedEmail.find({}).select("email").lean<{ email?: string }[]>() : Promise.resolve([] as { email?: string }[]),
+  ]);
   const tombSet = new Set(tombDocs.map((d) => (d.email || "").toLowerCase()));
   const filteredDocs = tenancy.kind === "agency"
     ? docs.filter((u) => {

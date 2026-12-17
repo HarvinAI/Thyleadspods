@@ -571,8 +571,15 @@ function hashOf(s: string): number {
   return h >>> 0;
 }
 
-export function dummyAvatar(seed: string): string {
-  const k = seed.trim().toLowerCase() || "?";
+export function isFemaleName(name: string): boolean {
+  const first = (name || "").trim().split(/[\s.,]+/).find((w) => /[a-z]/i.test(w) && !/^(dr|mr|mrs|ms|miss|prof|sir|er|ca|adv)$/i.test(w)) || "";
+  const letters = first.toLowerCase().replace(/[^a-z]/g, "");
+  return /[aeiou]$/.test(letters);
+}
+
+export function dummyAvatar(seed: string, name = seed): string {
+  const female = isFemaleName(name);
+  const k = `${female ? "f" : "m"}|${seed.trim().toLowerCase() || "?"}`;
   const hit = avatarCache.get(k);
   if (hit) return hit;
   const h = hashOf(k);
@@ -581,7 +588,7 @@ export function dummyAvatar(seed: string): string {
   const skin = AV_SKIN[(h >>> 8) % AV_SKIN.length];
   const hair = AV_HAIR[(h >>> 16) % AV_HAIR.length];
   const shirt = AV_SHIRT[h2 % AV_SHIRT.length];
-  const style = (h2 >>> 8) % 3;
+  const style = female ? 2 : (h2 >>> 8) % 2;
   const back = style === 2 ? `<path d="M18 28c0-10 6-16 14-16s14 6 14 16v13c-5 2-23 2-28 0z" fill="${hair}"/>` : "";
   const front = style === 1
     ? `<path d="M19 28c-1-10 5-16 13-16s14 6 13 16c-2-3-3-6-3-8-6 2-14 1-20-3-1 4-2 8-3 11z" fill="${hair}"/>`
@@ -594,7 +601,7 @@ export function dummyAvatar(seed: string): string {
 
 export function PersonAvatar({ photo, name, seed, size = 32, className }: { photo?: string; name: string; seed?: string; size?: number; className?: string }) {
   const [failed, setFailed] = useState(false);
-  const src = photo && !failed ? photo : dummyAvatar(seed || name);
+  const src = photo && !failed ? photo : dummyAvatar(seed || name, name);
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={src} alt={name} width={size} height={size} onError={() => setFailed(true)} className={cx("rounded-full object-cover border border-slate-200 shrink-0 bg-slate-100", className)} style={{ width: size, height: size }} />;
 }

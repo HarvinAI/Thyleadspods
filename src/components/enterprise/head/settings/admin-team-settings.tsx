@@ -34,10 +34,12 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
+const LAST = new Map<string, { members: Member[]; pending: Pending[] }>();
+
 export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }) {
   const me = actorEmail.toLowerCase();
-  const [members, setMembers] = useState<Member[] | null>(null);
-  const [pending, setPending] = useState<Pending[]>([]);
+  const [members, setMembers] = useState<Member[] | null>(() => LAST.get(me)?.members ?? null);
+  const [pending, setPending] = useState<Pending[]>(() => LAST.get(me)?.pending ?? []);
   const [busy, setBusy] = useState("");
   const [toast, setToast] = useState<{ kind: "good" | "error"; text: string } | null>(null);
   const [invite, setInvite] = useState(false);
@@ -56,10 +58,13 @@ export default function AdminTeamSettings({ actorEmail }: { actorEmail: string }
       ]);
       const uj = await u.json().catch(() => ({}));
       const aj = await a.json().catch(() => ({}));
-      setMembers(u.ok ? (uj.users || []).filter((m: Member) => m.accountType === "enterprise" && !m.rosterOnly) : []);
-      setPending(a.ok ? aj.pending || [] : []);
-    } catch { setMembers([]); }
-  }, [actorEmail]);
+      const nextMembers: Member[] = u.ok ? (uj.users || []).filter((m: Member) => m.accountType === "enterprise" && !m.rosterOnly) : [];
+      const nextPending: Pending[] = a.ok ? aj.pending || [] : [];
+      if (u.ok) LAST.set(me, { members: nextMembers, pending: nextPending });
+      setMembers(nextMembers);
+      setPending(nextPending);
+    } catch { setMembers((cur) => cur ?? []); }
+  }, [actorEmail, me]);
 
   useEffect(() => {
     const t = setTimeout(() => { void load(); }, 0);
