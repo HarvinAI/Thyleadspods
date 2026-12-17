@@ -27,6 +27,9 @@ export const ACCOUNT_FIELDS: BuildField[] = [
   { key: "specialties", label: "Specialties", enrichable: true, optional: true, profile: true, aliases: ["specialties", "specialities"] },
 ];
 
+export const legacyRevenue = (r: { revenuePaid?: boolean | null }) => r.revenuePaid === undefined || r.revenuePaid === null;
+export const defaultAccountKeys = (r: { revenuePaid?: boolean | null }) => ACCOUNT_FIELDS.filter((f) => !f.optional || (f.key === "annual_revenue" && legacyRevenue(r))).map((f) => f.key);
+
 export const STANDARD_KEYS = ["category", "business_type", "funding_stage", "technologies", "annual_revenue"] as const;
 export const DEEP_KEYS = ["store_count", "mau", "location_count", "countries_served"] as const;
 export const PREMIUM_KEYS = [...STANDARD_KEYS, ...DEEP_KEYS] as const;

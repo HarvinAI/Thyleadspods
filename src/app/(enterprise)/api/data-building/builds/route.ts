@@ -11,7 +11,7 @@ import { invalidateSdrBook } from "@/lib/enterprise/sdr-book";
 import { inScope, logActivity, talScope } from "@/lib/enterprise/data-building";
 import { businessModels, rulesFromBasics, sellsToOf, splitLocations, staffMinPct, type IcpBasics } from "@/lib/enterprise/data-building-rules";
 import { hasUnlimitedLookalikes } from "@/lib/enterprise/unlimited-lookalike";
-import { ACCOUNT_FIELDS, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, ENRICH_MENU_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumCreditsNeeded } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, defaultAccountKeys, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, ENRICH_MENU_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumCreditsNeeded } from "@/lib/enterprise/build-fields";
 import { leadKeyOf } from "@/lib/enterprise/build-import";
 import { DISCOVER_BATCH, advance, currentStages, excludedFilter, leadsPerAccount, requestColumns, requestLeads, requestMoreAccounts, requestProfiles, resumeRun, retryFailed, scoreRun, stagesFor } from "@/lib/enterprise/build-runner";
 import { health } from "@/lib/enterprise/leadgen";
@@ -168,18 +168,18 @@ type RunDoc = {
   icp: Record<string, unknown>; context: Record<string, unknown>; uploads: Record<string, unknown>; scoring: boolean; actorName: string; addedToTal: number; profileId: string; leadMode?: string;
   fields?: { accounts?: string[]; leads?: string[] }; customFields?: Array<{ key: string; label: string }>; leadCustomFields?: Array<{ key: string; label: string }>; followUp?: string[];
   profileFields?: { leads?: string[]; accounts?: string[] };
-  batches?: number; discoverExhausted?: boolean; discoverTotal?: number;
+  batches?: number; discoverExhausted?: boolean; discoverTotal?: number; revenuePaid?: boolean | null;
 };
 
-function runAccountFields(r: Pick<RunDoc, "fields" | "customFields" | "profileFields">): Array<BuildField & { extra?: boolean }> {
-  const on = r.fields?.accounts?.length ? new Set(r.fields.accounts) : null;
+function runAccountFields(r: Pick<RunDoc, "fields" | "customFields" | "profileFields" | "revenuePaid">): Array<BuildField & { extra?: boolean }> {
+  const on = new Set(r.fields?.accounts?.length ? r.fields.accounts : defaultAccountKeys(r));
   const prof = new Set(r.profileFields?.accounts || []);
-  const base = ACCOUNT_FIELDS.filter((f) => f.key === "company_name" || f.key === "domain" || prof.has(f.key) || (on ? on.has(f.key) : !f.optional)).map((f) => ({ ...f, extra: !!f.optional }));
-  const custom = (r.customFields || []).filter((f) => !on || on.has(f.key)).map((f) => ({ key: f.key, label: f.label, aliases: [], enrichable: true, extra: true }));
+  const base = ACCOUNT_FIELDS.filter((f) => f.key === "company_name" || f.key === "domain" || prof.has(f.key) || on.has(f.key)).map((f) => ({ ...f, extra: !!f.optional }));
+  const custom = (r.customFields || []).filter((f) => !r.fields?.accounts?.length || on.has(f.key)).map((f) => ({ key: f.key, label: f.label, aliases: [], enrichable: true, extra: true }));
   return [...base, ...custom];
 }
 
-function listAccountFields(r: Pick<RunDoc, "fields" | "customFields" | "profileFields">): Array<BuildField & { extra?: boolean; inRun: boolean }> {
+function listAccountFields(r: Pick<RunDoc, "fields" | "customFields" | "profileFields" | "revenuePaid">): Array<BuildField & { extra?: boolean; inRun: boolean }> {
   const inRun = new Set(runAccountFields(r).map((f) => f.key));
   const base = ACCOUNT_FIELDS.filter((f) => f.key !== "company_name" && f.key !== "domain").map((f) => ({ ...f, extra: !!f.optional, inRun: inRun.has(f.key) }));
   const custom = (r.customFields || []).map((f) => ({ key: f.key, label: f.label, aliases: [], enrichable: true, extra: true, inRun: inRun.has(f.key) }));

@@ -10,7 +10,7 @@ import { normalizeDomain } from "@/lib/accounts-domain";
 import { startFlow, jobStatus, jobResults, type LeadgenCompany, type LeadgenContact } from "@/lib/enterprise/leadgen";
 import { blitzFindLeads, blitzLeadsReady } from "@/lib/enterprise/blitz-leads";
 import { mergeAccounts, mergeLeads, leadKeyOf } from "@/lib/enterprise/build-import";
-import { ACCOUNT_FIELDS, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, defaultAccountKeys, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
 import { businessModels, buyerModelOf, fmtCompact, priorityFor, sellsToList, sellsToMismatch, sellsToSentence, STAFF_PCT_FLOOR, splitLocations, staffMinPct, withoutAny, type BuyerModel } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { contactKeyOf, refundCredits, reveal, revealedFor, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
@@ -1875,7 +1875,7 @@ export async function requestColumns(runId: string, keys: string[], only: string
   if (doc.status === "queued" || doc.status === "running") return { ok: false, accounts: 0, columns: [], error: "This list is still being built. Try again when it finishes." };
   const order = doc.stages.findIndex((s) => s.key === "extras");
   if (order < 0) return { ok: false, accounts: 0, columns: [], error: "This list can't add columns." };
-  const current = doc.fields?.accounts?.length ? doc.fields.accounts : [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...(doc.customFields || []).map((f) => f.key)];
+  const current = doc.fields?.accounts?.length ? doc.fields.accounts : [...defaultAccountKeys(doc), ...(doc.customFields || []).map((f) => f.key)];
   const fresh = Array.from(new Set(keys)).filter((k) => ENRICH_COLUMN_KEYS.includes(k) && (only !== null || !current.includes(k)));
   if (fresh.length === 0) return { ok: false, accounts: 0, columns: [], error: "Those columns are already in this list." };
   const domains = (await BuildAccount.find({ runId, excluded: "", ...(only ? { domain: { $in: only } } : {}) }).sort({ passed: -1, score: -1, rank: -1 }).limit(ENRICH_COLUMN_MAX_ACCOUNTS).select("domain").lean<Array<{ domain: string }>>()).map((a) => a.domain);

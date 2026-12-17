@@ -636,7 +636,8 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
               {DATA_BUILDING_ONLY && <Btn onClick={() => setAssign(Array.from(picked.keys()).map((d) => ({ projectId: run.projectId || "", domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d })))} icon={<UserCog size={15} />} className="h-10 px-4 text-[13px]">Assign</Btn>}
               {canScore && <Btn onClick={() => setAskScore({ domains: Array.from(picked.keys()), n: picked.size })} busy={scoring} icon={<Gauge size={15} />} className="h-10 px-4 text-[13px]"
                 title={`Score the selected accounts: ${creditsLabel(scoringCredits(picked.size))} at most. Accounts already scored are skipped.`}>Score ({picked.size.toLocaleString()})</Btn>}
-              <Btn variant="primary" title="Finding leads is free" onClick={() => void findLeads()} busy={busy} icon={<Users size={15} />} className="h-10 px-4 text-[13px]">Find leads ({picked.size.toLocaleString()})</Btn>
+              {live(run.status) && <span className="text-[12px] text-slate-500 whitespace-nowrap">Find leads unlocks when the list finishes</span>}
+              <Btn variant="primary" title={live(run.status) ? "Finding leads unlocks when Harvin finishes building this list" : "Finding leads is free"} disabled={live(run.status)} onClick={() => void findLeads()} busy={busy} icon={<Users size={15} />} className="h-10 px-4 text-[13px]">Find leads ({picked.size.toLocaleString()})</Btn>
             </div>
           </div>
         </div>
