@@ -454,11 +454,11 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
               {journey !== "generate" && <section className="rounded-xl border border-slate-200 bg-white">
                 <div className="px-6 pt-5 pb-4">
                   <h2 className="text-[16px] text-slate-900">Fit scoring</h2>
-                  <p className="mt-0.5 text-[13px] text-slate-500">{journey === "generate" ? "Choose whether Harvin scores each company it finds against your Target Profile." : `Choose whether Harvin scores each uploaded company against ${forProfile && !forProfile.own ? `${forProfile.name}'s` : "your"} Company Profile.`}</p>
+                  <p className="mt-0.5 text-[13px] text-slate-500">{`Choose whether Harvin scores each uploaded company against ${forProfile && !forProfile.own ? `${forProfile.name}'s` : "your"} Company Profile.`}</p>
                 </div>
                 <div role="radiogroup" aria-label="Fit scoring" className="px-6 grid grid-cols-1 @min-[720px]:grid-cols-2 gap-3">
                   {([
-                    { on: false, title: "Don't score", tag: "Free", body: journey === "generate" ? "Find the companies without a fit score. Harvin still puts the best matches at the top of the list." : "Fill in the missing details without a fit score." },
+                    { on: false, title: "Don't score", tag: "Free", body: "Fill in the missing details without a fit score." },
                     { on: true, title: "Score every company", tag: "Uses credits", body: "Each company gets a 0–100 fit score and the reason it fits, so you can sort and filter by fit." },
                   ] as const).map((o) => {
                     const active = scoreAccounts === o.on;
