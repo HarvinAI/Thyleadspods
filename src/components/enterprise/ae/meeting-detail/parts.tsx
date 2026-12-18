@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Loader2, RefreshCw, Sparkles, X } from "lucide-react";
+import { Loader2, RefreshCw, X, Lightbulb } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { aeSend, useAeActor } from "@/components/enterprise/ae/ae-ui";
 import type { AiKind } from "./types";
@@ -112,7 +112,7 @@ export function AiStatus({ ai, label = "Generate with AI", idle }: { ai: AiState
     <div className="text-[13px] text-slate-500">
       {idle && <p className="mb-2">{idle}</p>}
       <button type="button" onClick={() => ai.run(false)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12.5px] font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100 border border-violet-200">
-        <Sparkles size={13} /> {label}
+        <Lightbulb size={13} /> {label}
       </button>
     </div>
   );

@@ -360,7 +360,7 @@ export default function SdrMeetings() {
           <div className="flex items-center gap-7 overflow-x-auto">
             {TABS.map((t) => (
               <button key={t.key} type="button" onClick={() => setTab(t.key)}
-                className={cx("relative py-3.5 text-[14px] font-semibold whitespace-nowrap transition-colors", tab === t.key ? "text-[#8B2E3A]" : "text-slate-600 hover:text-slate-900")}>
+                className={cx("relative py-3.5 text-[14px] font-semibold whitespace-nowrap transition-colors", tab === t.key ? "text-[var(--select)]" : "text-slate-600 hover:text-slate-900")}>
                 {t.label} ({t.n})
                 {tab === t.key && <span className="absolute left-0 right-0 -bottom-px h-[2.5px] bg-[#8B2E3A] rounded" />}
               </button>

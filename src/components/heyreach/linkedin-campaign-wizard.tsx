@@ -1,10 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ArrowLeft, Check, ChevronRight, Clock, Database, Loader2, Megaphone,
-  Plus, Star, Trash2, Users, Calendar, Send, AlertTriangle, Sparkles, Play,
-} from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Clock, Database, Loader2, Megaphone, Plus, Star, Trash2, Users, Calendar, Send, AlertTriangle, Play, Zap } from "lucide-react";
 import { defaultCampaignName } from "@/lib/campaign-naming";
 import {
   Stepper, BottomBar, PrimaryBtn, GhostBtn, SourceCard, WatchlistPicker, VerifiedPicker,
@@ -252,10 +249,10 @@ function SequencesStep({ projectId, actorEmail, steps, setSteps, onBack, onNext 
               <button
                 key={i}
                 onClick={() => setActive(i)}
-                className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${i === active ? "border-[#8B2E3A] bg-[#FAEFF1]/60" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+                className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${i === active ? "border-[var(--select-border)] bg-[var(--select-soft)]" : "border-slate-200 bg-white hover:bg-slate-50"}`}
               >
                 <div className="flex items-center gap-2">
-                  <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${i === active ? "bg-[#8B2E3A] text-white" : "bg-slate-100 text-slate-500"}`}>{i + 1}</span>
+                  <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${i === active ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "bg-slate-100 text-slate-500"}`}>{i + 1}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[12.5px] font-semibold text-slate-800 truncate">{STEP_LABELS[s.type]}</span>
                     <span className="block text-[10.5px] text-slate-400">{s.delayDays === 0 ? "immediately" : `after ${s.delayDays} day${s.delayDays === 1 ? "" : "s"}`}</span>
@@ -301,7 +298,7 @@ function SequencesStep({ projectId, actorEmail, steps, setSteps, onBack, onNext 
                     onClick={() => { void loadTemplates(); setTplOpen(true); }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold text-[#8B2E3A] bg-[#FAEFF1] hover:bg-[#F2D6DA] rounded-lg"
                   >
-                    <Sparkles size={13} /> Use a template
+                    <Zap size={13} /> Use a template
                   </button>
                 )}
               </div>
@@ -446,9 +443,9 @@ function SetupStep({ name, setName, clientName, senders, accountIds, setAccountI
                   <button
                     key={s.id}
                     onClick={() => setAccountIds((p) => { const n = new Set(p); if (n.has(s.id)) n.delete(s.id); else n.add(s.id); return n; })}
-                    className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left border transition-colors ${on ? "border-[#8B2E3A] bg-[#FAEFF1]/60" : "border-slate-200 hover:bg-slate-50"}`}
+                    className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left border transition-colors ${on ? "border-[var(--select-border)] bg-[var(--select-soft)]" : "border-slate-200 hover:bg-slate-50"}`}
                   >
-                    <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${on ? "bg-[#8B2E3A] text-white" : "bg-slate-100 text-transparent"}`}><Check size={12} /></span>
+                    <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${on ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "bg-slate-100 text-transparent"}`}><Check size={12} /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[13px] font-semibold text-slate-800 truncate">{s.name}</span>
                       <span className="block text-[11px] text-slate-400 truncate">{s.authIsValid ? "Connected" : "Auth invalid"}{s.activeCampaigns ? ` · ${s.activeCampaigns} active` : ""}</span>
@@ -481,7 +478,7 @@ function SetupStep({ name, setName, clientName, senders, accountIds, setAccountI
                 {WEEKDAYS.map((d) => {
                   const on = schedule[d.key] as boolean;
                   return (
-                    <button key={String(d.key)} onClick={() => setSchedule((s) => ({ ...s, [d.key]: !s[d.key] }))} className={`px-3 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${on ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-500 hover:bg-slate-50"}`}>
+                    <button key={String(d.key)} onClick={() => setSchedule((s) => ({ ...s, [d.key]: !s[d.key] }))} className={`px-3 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${on ? "border-[var(--select-border)] bg-[var(--select-soft)] text-[var(--select)]" : "border-slate-200 text-slate-500 hover:bg-slate-50"}`}>
                       {d.label}
                     </button>
                   );
@@ -568,7 +565,7 @@ function FinalReviewStep({ name, senders, accountIds, listName, listCount, steps
           )}
 
           <label className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 cursor-pointer">
-            <input type="checkbox" checked={launch} onChange={(e) => setLaunch(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#8B2E3A]" />
+            <input type="checkbox" checked={launch} onChange={(e) => setLaunch(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[var(--select)]" />
             <span>
               <span className="block text-[13.5px] font-semibold text-slate-900">Launch as soon as it is created</span>
               <span className="block text-[12px] text-slate-500 mt-0.5">Leave this off to save it as a draft and start it yourself later.</span>

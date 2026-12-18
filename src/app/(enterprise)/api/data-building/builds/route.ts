@@ -1,5 +1,8 @@
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { NextRequest, NextResponse } from "next/server";
+import { criteriaFrom, type IcpLike } from "@/lib/search/harvest-criteria";
+import { searchMongo } from "@/lib/search/harvest-mongo";
+import { searchSolr, solrConfigured } from "@/lib/search/solr";
 import { shortMessage } from "@/lib/enterprise/wallet";
 import { connectDB } from "@/lib/mongodb";
 import { BuildAccount, BuildContext, BuildLead, BuildRun, ClientCompanyProfile } from "@/lib/models/build-run";
@@ -190,7 +193,7 @@ const customKey = (label: string) => `x_${label.toLowerCase().replace(/[^a-z0-9]
 
 function runOut(r: RunDoc, workspace: string) {
   return {
-    id: r.id, name: r.name, journey: r.journey, status: r.status, stages: currentStages(r.journey, r.stages as Array<{ key: string; label: string; detail?: string }>), counts: { ...(r.counts || {}), failedSteps: (r.tasks || []).filter((t) => t.status === "error").length }, estimateMinutes: r.estimateMinutes,
+    id: r.id, name: r.name, saved: (r as { saved?: boolean }).saved !== false, favorite: !!(r as { favorite?: boolean }).favorite, journey: r.journey, status: r.status, stages: currentStages(r.journey, r.stages as Array<{ key: string; label: string; detail?: string }>), counts: { ...(r.counts || {}), failedSteps: (r.tasks || []).filter((t) => t.status === "error").length }, estimateMinutes: r.estimateMinutes,
     message: (r.message || "").replace(/^(\d[\d,]*) steps? could not finish; results include everything else\.$/, (_, n: string) => `${n} research step${n === "1" ? "" : "s"} could not finish, so some values are still empty. Everything else is ready. Click Retry to run them again.`), errors: (r.errors || []).slice(-5), createdAt: iso(r.createdAt), startedAt: iso(r.startedAt), finishedAt: iso(r.finishedAt),
     icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", stoppedByUser: !!(r as { stoppedByUser?: boolean }).stoppedByUser, leadMode: r.leadMode || "", followUp: r.followUp || [], columnsOnly: (r.tasks || []).some((t) => !!t.columns?.length) && !(r.tasks || []).some((t) => !t.columns?.length && (t.status === "pending" || t.status === "running")), fields: r.fields || {}, forCompany: String((r.context as { companyName?: string } | undefined)?.companyName || ""), forCompanyId: String((r.context as { companyProfileId?: string } | undefined)?.companyProfileId || "own"),
     batches: { total: (r.tasks || []).length, done: (r.tasks || []).filter((t) => t.status === "done" || t.status === "error").length },
@@ -276,6 +279,17 @@ export async function GET(req: NextRequest) {
     const tier = tierOfKey(tierKey);
     const plan = { tier: tier.key, name: tier.name, free: tier.key === "free", preview: PREVIEW_COMPANIES, features: tier.features, profiles: tier.profiles, balance: wallet.balance, freeReveals: wallet.freeReveals, discoverAccounts: FREE_PLAN.discoverAccounts };
     return NextResponse.json({ context: ctx || {}, company: { name: company?.name || "", domain: company?.domain || "" }, projects: m.projects, head: !!m.head, profiles: profilesOut, plan });
+  }
+
+  if (view === "preview") {
+    let icpIn: IcpLike = {};
+    try { icpIn = JSON.parse(sp.get("icp") || "{}") as IcpLike; } catch { return bad("Couldn't read the filters."); }
+    const criteria = criteriaFrom({ ...icpIn, criteria: Array.from(new Set([...(icpIn.criteria || []), "size", "geography", "workforce"])) });
+    if (!criteria.industries.length && !(icpIn.industries || []).length) return NextResponse.json({ total: 0, companies: [] });
+    criteria.excludeJunk = true;
+    const out = await (solrConfigured() ? searchSolr(criteria, 0, 5).catch(() => searchMongo(criteria, 0, 5)) : searchMongo(criteria, 0, 5)).catch(() => null);
+    if (!out) return bad("Couldn't load a preview right now. Try again.", 502);
+    return NextResponse.json({ total: out.total ?? out.atLeast ?? out.hits.length, approx: out.total == null, companies: out.hits.slice(0, 5).map((h) => ({ name: h.name, domain: h.domain, industry: h.industry, country: h.country, city: h.city, employees: h.employees })) });
   }
 
   if (view === "health") {
@@ -795,7 +809,7 @@ async function handlePost(req: NextRequest) {
     const planCredits = 0;
     const lookalikeAll = journey === "generate" && !!icp.lookalike?.domain && (await hasUnlimitedLookalikes(m.companyId));
     await BuildRun.create({
-      id, companyId: m.companyId, planCredits, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, profileId, icp, context: lookalikeAll ? { ...context, sellsTo: "" } : context, lookalikeAll, revenuePaid: fields.accounts.includes("annual_revenue"), scoring, leadMode, fields, customFields, leadCustomFields, profileFields: collect,
+      id, companyId: m.companyId, planCredits, projectId, actor: m.email, actorName: m.name, journey, name: icp.name, saved: journey !== "generate", profileId, icp, context: lookalikeAll ? { ...context, sellsTo: "" } : context, lookalikeAll, revenuePaid: fields.accounts.includes("annual_revenue"), scoring, leadMode, fields, customFields, leadCustomFields, profileFields: collect,
       uploads: {
         accounts: accounts.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.fileName, 200), rows: accounts.length, kept: acctDocs.length, invalid, duplicates: dupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.accounts?.missing) } : null,
         leads: leads.length ? { fileName: str((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.fileName, 200), rows: leads.length, kept: leadDocs.length, invalid: leadInvalid, duplicates: leadDupes, mapping: (body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.mapping || {}, missing: list((body.uploads as Record<string, Record<string, unknown>> | undefined)?.leads?.missing) } : null,
@@ -916,6 +930,22 @@ async function handlePost(req: NextRequest) {
     await BuildRun.updateOne({ id }, { $set: { name } });
     await bumpResponses(m.companyId);
     return NextResponse.json({ ok: true, name, message: "List renamed." });
+  }
+
+  if (action === "save") {
+    const name = str(body.name, 120).trim();
+    if (!name) return bad("Give the list a name to save it.");
+    if (!m.head && String((run as { actor?: string }).actor || "").toLowerCase() !== m.email.toLowerCase()) return bad("Only the person who created this list, or an admin, can save it.", 403);
+    await BuildRun.updateOne({ id }, { $set: { name, saved: true } });
+    await bumpResponses(m.companyId);
+    return NextResponse.json({ ok: true, name, message: `Saved “${name}” to your lists.` });
+  }
+
+  if (action === "favorite") {
+    const on = body.on !== false;
+    await BuildRun.updateOne({ id }, { $set: { favorite: on } });
+    await bumpResponses(m.companyId);
+    return NextResponse.json({ ok: true, favorite: on, message: on ? "Added to favourites." : "Removed from favourites." });
   }
 
   if (action === "cancel") {

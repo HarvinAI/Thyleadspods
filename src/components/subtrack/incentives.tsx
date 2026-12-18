@@ -114,7 +114,7 @@ export default function Incentives() {
           const prog = target ? Math.min(100, Math.round((c.happened / target) * 100)) : 100;
           return (
             <button key={c.name} type="button" onClick={() => setRep(rep === c.rep ? "" : c.rep)}
-              className={cx("text-left rounded-xl border bg-white p-4 transition-colors", rep === c.rep ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15" : "border-slate-200 hover:border-slate-300")}>
+              className={cx("text-left rounded-xl border bg-white p-4 transition-colors", rep === c.rep ? "border-[var(--select-border)] ring-2 ring-[var(--select-border)]" : "border-slate-200 hover:border-slate-300")}>
               <div className="flex items-center gap-3">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#8B2E3A]/10 text-sm font-bold text-[#8B2E3A]">{c.name.slice(0, 1)}</span>
                 <div className="min-w-0 flex-1">
@@ -150,7 +150,7 @@ export default function Incentives() {
             <span className="mr-1 text-xs font-semibold text-slate-500">Not on the plan</span>
             {others.map((o) => (
               <button key={o.rep} type="button" onClick={() => setRep(rep === o.rep ? "" : o.rep)}
-                className={cx("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors", rep === o.rep ? "border-[#8B2E3A] bg-[#8B2E3A]/5 text-slate-900" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
+                className={cx("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors", rep === o.rep ? "border-[var(--select-border)] bg-[var(--select-soft)] text-slate-900" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
                 <span className="font-medium">{o.rep}</span><span className="text-slate-400 tabular-nums">{o.count}</span>
               </button>
             ))}

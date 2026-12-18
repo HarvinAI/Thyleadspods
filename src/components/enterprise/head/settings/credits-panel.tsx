@@ -127,7 +127,7 @@ function TeamCredits({ actorEmail, team, onSaved }: { actorEmail: string; team: 
         </div>
         <label className="inline-flex items-center gap-2 text-[13px] font-medium text-slate-700 cursor-pointer select-none">
           <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} className="peer sr-only" />
-          <span className={cx("relative w-9 h-5 rounded-full transition-colors", on ? "bg-[#8B2E3A]" : "bg-slate-300")}><span className={cx("absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all", on ? "left-[18px]" : "left-0.5")} /></span>
+          <span className={cx("relative w-9 h-5 rounded-full transition-colors", on ? "bg-[var(--select-fill)]" : "bg-slate-300")}><span className={cx("absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all", on ? "left-[18px]" : "left-0.5")} /></span>
           Assign credits per member
         </label>
       </div>

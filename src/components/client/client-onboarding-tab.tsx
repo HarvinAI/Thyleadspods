@@ -200,13 +200,13 @@ function SubNav({ active, onClick, icon: Icon, label, badge }: {
     <button
       onClick={onClick}
       className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-semibold rounded-md transition-colors ${
-        active ? "bg-white text-[#8B2E3A] shadow-sm border border-slate-200" : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
+        active ? "bg-white text-[var(--select)] shadow-sm border border-slate-200" : "text-slate-600 hover:text-slate-900 hover:bg-white/70"
       }`}
     >
       <Icon size={13} />
       {label}
       {badge !== undefined && badge > 0 && (
-        <span className={`text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-full ${active ? "bg-[#FAEFF1] text-[#8B2E3A]" : "bg-slate-200 text-slate-600"}`}>
+        <span className={`text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded-full ${active ? "bg-[var(--select-soft)] text-[var(--select)]" : "bg-slate-200 text-slate-600"}`}>
           {badge}
         </span>
       )}

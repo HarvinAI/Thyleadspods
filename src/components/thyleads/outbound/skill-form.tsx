@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Save, BookOpen, FileText, Eye, Pencil, Sparkles, AlertTriangle } from "lucide-react";
+import { Loader2, Save, BookOpen, FileText, Eye, Pencil, AlertTriangle, Zap } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
 interface SkillFormProps {
@@ -259,7 +259,7 @@ export default function SkillForm({ pilotId, clientName, pipelineRunning, canEdi
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-linear-to-br from-[#A23B4A] to-[#8B2E3A] hover:from-[#8B2E3A] hover:to-[#70232E] disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors"
                 title="Use Claude (Sonnet 4.6) to generate a SKILL.md from this pilot's Client Brief"
               >
-                {genBusy ? <><Loader2 size={13} className="animate-spin" /> Generating…</> : <><Sparkles size={13} /> Generate SKILL with Claude</>}
+                {genBusy ? <><Loader2 size={13} className="animate-spin" /> Generating…</> : <><Zap size={13} /> Generate SKILL with Claude</>}
               </button>
             ) : confirmRegen ? (
               <div className="inline-flex items-center gap-1.5 bg-amber-50 border border-amber-300 rounded-lg px-2 py-1.5">
@@ -269,7 +269,7 @@ export default function SkillForm({ pilotId, clientName, pipelineRunning, canEdi
                   disabled={genBusy}
                   className="inline-flex items-center gap-1 px-2 py-1 bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold rounded disabled:opacity-50"
                 >
-                  {genBusy ? <Loader2 size={11} className="animate-spin" /> : <Sparkles size={11} />} Yes, regenerate
+                  {genBusy ? <Loader2 size={11} className="animate-spin" /> : <Zap size={11} />} Yes, regenerate
                 </button>
                 <button
                   onClick={() => setConfirmRegen(false)}
@@ -284,7 +284,7 @@ export default function SkillForm({ pilotId, clientName, pipelineRunning, canEdi
                 className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-amber-300 hover:bg-amber-50 text-amber-700 text-xs font-semibold rounded-lg transition-colors"
                 title="Regenerate the SKILL from the Client Brief — overwrites current content"
               >
-                <Sparkles size={12} /> Regenerate with Claude
+                <Zap size={12} /> Regenerate with Claude
               </button>
             )}
           </div>
@@ -296,7 +296,7 @@ export default function SkillForm({ pilotId, clientName, pipelineRunning, canEdi
           )}
           {genInfo && (
             <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 text-xs text-emerald-800 max-w-2xl">
-              <p className="font-semibold inline-flex items-center gap-1.5"><Sparkles size={12} /> Generated with {genInfo.model}{!genInfo.isLive && " (mock — set ANTHROPIC_API_KEY for live)"}.</p>
+              <p className="font-semibold inline-flex items-center gap-1.5"><Zap size={12} /> Generated with {genInfo.model}{!genInfo.isLive && " (mock — set ANTHROPIC_API_KEY for live)"}.</p>
               <p className="mt-0.5 text-[11px] text-emerald-700/90 tabular-nums">
                 {genInfo.chars.toLocaleString()} chars · {genInfo.lines.toLocaleString()} lines ·
                 {" "}{genInfo.inputTokens.toLocaleString()} in / {genInfo.outputTokens.toLocaleString()} out tokens ·

@@ -24,7 +24,7 @@ export const SDR_SECTIONS: Array<{ tab: string; label: string; icon: string }> =
   { tab: "verified-accounts", label: "Verified Database", icon: "BadgeCheck" },
   { tab: "watchlist", label: "Watchlist", icon: "Star" },
   { tab: "look-a-like", label: "Look-a-like", icon: "Target" },
-  { tab: "intelligence", label: "Account Intelligence", icon: "Sparkles" },
+  { tab: "intelligence", label: "Account Intelligence", icon: "Radar" },
   { tab: "tech-scanner", label: "Tech Scanner", icon: "Search" },
   { tab: "templates", label: "Templates", icon: "FileText" },
   { tab: "reports", label: "Reports", icon: "BarChart3" },

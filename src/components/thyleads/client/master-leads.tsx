@@ -189,7 +189,7 @@ export default function MasterLeads({ projectId, clientName, actorEmail }: { pro
                           onClick={() => toggleCampaign(c.id)}
                           className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-slate-50 transition-colors"
                         >
-                          <span className={`w-4 h-4 shrink-0 rounded border flex items-center justify-center ${on ? "bg-[#8B2E3A] border-[#8B2E3A]" : "border-slate-300 bg-white"}`}>
+                          <span className={`w-4 h-4 shrink-0 rounded border flex items-center justify-center ${on ? "bg-[var(--select-fill)] border-[var(--select-border)]" : "border-slate-300 bg-white"}`}>
                             {on && <Check size={12} className="text-white" />}
                           </span>
                           <span className="text-[12.5px] text-slate-700 truncate" title={c.name}>{c.name}</span>

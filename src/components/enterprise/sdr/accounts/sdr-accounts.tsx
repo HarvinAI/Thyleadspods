@@ -3,10 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  ArrowDownUp, Building2, CalendarDays, ChevronDown, ChevronUp, Download, Eye, FileSpreadsheet, Info, Loader2, Mail, MailOpen,
-  MoreVertical, Phone, Plus, Radio, Reply, Send, Sparkles, Star, StarOff, Target, Trash2, UserPlus, X,
-} from "lucide-react";
+import { ArrowDownUp, Building2, CalendarDays, ChevronDown, ChevronUp, Download, Eye, FileSpreadsheet, Info, Loader2, Mail, MailOpen, MoreVertical, Phone, Plus, Radio, Reply, Send, Star, StarOff, Target, Trash2, UserPlus, X, Lightbulb } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useCanCampaign } from "@/lib/enterprise/use-modules";
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
@@ -84,7 +81,7 @@ function StatShell({ active, onClick, children, className, title }: { active: bo
   return (
     <button type="button" onClick={onClick} title={title} aria-pressed={active}
       className={cx("@container text-left bg-white rounded-2xl border px-4 py-4 min-w-0 transition-all shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
-        active ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15 bg-[#FDF8F9]" : "border-slate-200/80 hover:border-slate-300 hover:shadow-sm", className)}>
+        active ? "border-[var(--select-border)] ring-2 ring-[var(--select-border)] bg-[var(--select-soft)]" : "border-slate-200/80 hover:border-slate-300 hover:shadow-sm", className)}>
       {children}
     </button>
   );
@@ -294,7 +291,7 @@ export default function SdrAccounts() {
             className="inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-slate-200 bg-white text-[14px] font-semibold text-slate-700 shadow-sm hover:bg-slate-50 hover:border-slate-300 transition-colors"
             title="Score your accounts against your Target Profile"
           >
-            <Sparkles size={16} className="text-[#8B2E3A]" />
+            <Lightbulb size={16} className="text-[#8B2E3A]" />
             Score your accounts
           </button>
           <SplitButton label="Add accounts" icon={<Plus size={17} />} onMain={() => setModal("import")}
@@ -327,7 +324,7 @@ export default function SdrAccounts() {
           </button>
           <button type="button" onClick={() => toggleCard("netnew")} aria-pressed={card === "netnew"} title="Accounts imported but not yet verified"
             className={cx("flex flex-col justify-center px-4 py-4 text-left min-w-0 border-l transition-colors",
-              card === "netnew" ? "bg-[#FDF8F9] border-l-[#E9C3C8] shadow-[inset_0_0_0_2px_rgba(139, 46, 58,0.35)]" : "border-l-slate-200 hover:bg-slate-50/70")}>
+              card === "netnew" ? "bg-[var(--select-soft)] border-l-[#E9C3C8] shadow-[inset_0_0_0_2px_rgba(139, 46, 58,0.35)]" : "border-l-slate-200 hover:bg-slate-50/70")}>
             <span className="block text-[26px] font-bold text-slate-900 leading-none tabular-nums">{s.netNew.toLocaleString()}</span>
             <span className="block text-[14px] text-slate-600 mt-1.5 truncate">Net new accounts</span>
             <span className="block text-[12.5px] text-slate-500 mt-0.5 truncate">{card === "netnew" ? "Filtering the table · click to clear" : "Not yet verified"}</span>
@@ -414,7 +411,7 @@ export default function SdrAccounts() {
             <thead>
               <tr className="text-left text-[12.5px] font-semibold text-slate-500 border-y border-slate-200 bg-slate-50/70">
                 <th className="pl-4 pr-2 py-3 w-10">
-                  <input type="checkbox" className="w-4 h-4 accent-[#8B2E3A] align-middle" checked={allOnPage} aria-label="Select page"
+                  <input type="checkbox" className="w-4 h-4 accent-[var(--select)] align-middle" checked={allOnPage} aria-label="Select page"
                     onChange={(e) => setChecked((p) => { const n = new Map(p); for (const r of rows) { if (e.target.checked) n.set(keyOf(r), r); else n.delete(keyOf(r)); } return n; })} />
                 </th>
                 <th className="px-3 py-3 font-semibold"><SortHead label="Account" k="name" sort={sort} onSort={(v) => { setSort(v); setPage(1); }} /></th>
@@ -453,7 +450,7 @@ export default function SdrAccounts() {
                 return (
                   <tr key={k} className={cx("hover:bg-slate-50/70", checked.has(k) && "bg-[#FDF8F9]")}>
                     <td className="pl-4 pr-2 py-3">
-                      <input type="checkbox" className="w-4 h-4 accent-[#8B2E3A] align-middle" checked={checked.has(k)} aria-label={`Select ${r.name}`}
+                      <input type="checkbox" className="w-4 h-4 accent-[var(--select)] align-middle" checked={checked.has(k)} aria-label={`Select ${r.name}`}
                         onChange={(e) => setChecked((p) => { const n = new Map(p); if (e.target.checked) n.set(k, r); else n.delete(k); return n; })} />
                     </td>
                     <td className="px-3 py-3">

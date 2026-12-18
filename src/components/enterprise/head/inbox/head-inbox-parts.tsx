@@ -46,7 +46,7 @@ export function HeadChannelToggle({ value, onChange }: { value: Channel; onChang
           onClick={() => onChange(o.key)}
           className={cx(
             "inline-flex items-center gap-2 h-9 px-4 rounded-lg text-[14px] font-semibold transition-colors",
-            value === o.key ? "bg-white border border-[#8B2E3A]/40 text-[#8B2E3A] shadow-sm" : "text-slate-600 hover:text-slate-900",
+            value === o.key ? "bg-white border border-[var(--select-border)] text-[var(--select)] shadow-sm" : "text-slate-600 hover:text-slate-900",
           )}
         >
           {o.icon}{o.label}

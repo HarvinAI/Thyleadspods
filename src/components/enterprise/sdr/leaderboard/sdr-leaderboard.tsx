@@ -355,7 +355,7 @@ export default function SdrLeaderboard() {
             <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="w-9 h-9 rounded-lg grid place-items-center text-slate-500 hover:bg-slate-50 disabled:opacity-40"><ChevronLeft size={15} /></button>
             {Array.from({ length: pages }, (_, i) => i + 1).slice(Math.max(0, Math.min(page - 3, pages - 5)), Math.max(0, Math.min(page - 3, pages - 5)) + 5).map((n) => (
               <button key={n} type="button" onClick={() => setPage(n)}
-                className={cx("w-9 h-9 rounded-lg text-[13px] font-semibold", n === page ? "border border-[#8B2E3A] text-[#8B2E3A] bg-[#FAEFF1]" : "text-slate-600 hover:bg-slate-50")}>{n}</button>
+                className={cx("w-9 h-9 rounded-lg text-[13px] font-semibold", n === page ? "border border-[var(--select-border)] text-[var(--select)] bg-[var(--select-soft)]" : "text-slate-600 hover:bg-slate-50")}>{n}</button>
             ))}
             <button type="button" disabled={page >= pages} onClick={() => setPage((p) => Math.min(pages, p + 1))} className="w-9 h-9 rounded-lg grid place-items-center text-slate-500 hover:bg-slate-50 disabled:opacity-40"><ChevronRight size={15} /></button>
           </div>

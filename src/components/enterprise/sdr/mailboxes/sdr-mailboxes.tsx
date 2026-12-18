@@ -75,7 +75,7 @@ function Stat({ icon: Icon, iconCls, label, value, sub, active, onClick }: {
   return (
     <button type="button" onClick={onClick}
       className={cx("@container w-full min-w-0 text-left bg-white rounded-2xl border px-4 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors",
-        active ? "border-[#8B2E3A]/50 ring-2 ring-[#8B2E3A]/10" : "border-slate-200/80 hover:border-slate-300")}>
+        active ? "border-[var(--select-border)] ring-2 ring-[var(--select-border)]" : "border-slate-200/80 hover:border-slate-300")}>
       <div className="flex items-center gap-4">
         <span className={cx("hidden @min-[180px]:grid w-14 h-14 rounded-2xl place-items-center shrink-0", iconCls)}><Icon size={26} strokeWidth={1.7} /></span>
         <div className="min-w-0">
@@ -368,7 +368,7 @@ export default function SdrMailboxes() {
           <table className="w-full text-[13px] min-w-[1100px]">
             <thead>
               <tr className="text-left text-[11.5px] font-semibold uppercase tracking-wide text-slate-500 border-y border-slate-200 bg-slate-50/50">
-                <th className="pl-5 pr-2 py-3 w-10"><input type="checkbox" className="w-4 h-4 accent-[#8B2E3A]" checked={rows.length > 0 && rows.every((m) => selected.has(m.id))}
+                <th className="pl-5 pr-2 py-3 w-10"><input type="checkbox" className="w-4 h-4 accent-[var(--select)]" checked={rows.length > 0 && rows.every((m) => selected.has(m.id))}
                   onChange={(e) => setSelected((prev) => { const n = new Set(prev); for (const m of rows) { if (e.target.checked) n.add(m.id); else n.delete(m.id); } return n; })} /></th>
                 <th className="px-3 py-3">Mailbox</th><th className="px-3 py-3">Provider</th><th className="px-3 py-3">Domain</th>
                 <th className="px-3 py-3">Health</th><th className="px-3 py-3">Daily limit</th><th className="px-3 py-3">Sent (7d)</th>
@@ -390,7 +390,7 @@ export default function SdrMailboxes() {
               )}
               {rows.map((m) => (
                 <tr key={m.id} className={cx("hover:bg-slate-50/60", selected.has(m.id) && "bg-orange-50/40")}>
-                  <td className="pl-5 pr-2 py-3"><input type="checkbox" className="w-4 h-4 accent-[#8B2E3A]" checked={selected.has(m.id)}
+                  <td className="pl-5 pr-2 py-3"><input type="checkbox" className="w-4 h-4 accent-[var(--select)]" checked={selected.has(m.id)}
                     onChange={() => setSelected((prev) => { const n = new Set(prev); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n; })} /></td>
                   <td className="px-3 py-3">
                     <span className="flex items-center gap-2.5 min-w-0">
@@ -457,7 +457,7 @@ export default function SdrMailboxes() {
             <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="w-9 h-9 rounded-lg border border-slate-200 grid place-items-center text-slate-500 hover:bg-slate-50 disabled:opacity-40">‹</button>
             {Array.from({ length: data?.pages || 1 }, (_, i) => i + 1).slice(Math.max(0, Math.min(page - 3, (data?.pages || 1) - 5)), Math.max(0, Math.min(page - 3, (data?.pages || 1) - 5)) + 5).map((n) => (
               <button key={n} type="button" onClick={() => setPage(n)}
-                className={cx("w-9 h-9 rounded-lg text-[13px] font-semibold", n === page ? "border border-[#8B2E3A] text-[#8B2E3A] bg-[#FAEFF1]" : "text-slate-600 hover:bg-slate-50")}>{n}</button>
+                className={cx("w-9 h-9 rounded-lg text-[13px] font-semibold", n === page ? "border border-[var(--select-border)] text-[var(--select)] bg-[var(--select-soft)]" : "text-slate-600 hover:bg-slate-50")}>{n}</button>
             ))}
             <button type="button" disabled={page >= (data?.pages || 1)} onClick={() => setPage((p) => Math.min(data?.pages || 1, p + 1))} className="w-9 h-9 rounded-lg border border-slate-200 grid place-items-center text-slate-500 hover:bg-slate-50 disabled:opacity-40">›</button>
           </div>
@@ -491,7 +491,7 @@ export default function SdrMailboxes() {
                 <div className="grid grid-cols-3 gap-2">
                   {["Any", "Google", "Microsoft"].map((p) => (
                     <button key={p} type="button" onClick={() => setBuyProvider(p)}
-                      className={cx("h-9 rounded-lg border text-[13px] font-semibold", buyProvider === p ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{p}</button>
+                      className={cx("h-9 rounded-lg border text-[13px] font-semibold", buyProvider === p ? "border-[var(--select-border)] bg-[var(--select-soft)] text-[var(--select)]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{p}</button>
                   ))}
                 </div>
               </div>

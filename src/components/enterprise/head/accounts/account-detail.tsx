@@ -875,7 +875,7 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
                 const on = (ownerPick || owner?.owner?.email || "unassigned") === m.email;
                 return (
                   <button key={m.email} type="button" role="radio" aria-checked={on} onClick={() => setOwnerPick(m.email)}
-                    className={cx("w-full flex items-center gap-3 px-3 h-11 rounded-lg border text-left text-[13.5px]", on ? "border-[#8B2E3A]/60 bg-[#8B2E3A]/[0.06] font-semibold text-slate-900" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
+                    className={cx("w-full flex items-center gap-3 px-3 h-11 rounded-lg border text-left text-[13.5px]", on ? "border-[var(--select-border)] bg-[var(--select-soft)] font-semibold text-slate-900" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
                     {m.email === "unassigned" ? <span className="w-7 h-7 rounded-full border border-dashed border-slate-300 shrink-0" /> : <Avatar name={m.name} size={28} />}
                     <span className="flex-1 min-w-0 truncate">{m.email === "unassigned" ? "Unassigned" : m.name}</span>
                     {on && <Check size={15} className="text-[#8B2E3A] shrink-0" />}

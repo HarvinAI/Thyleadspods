@@ -380,15 +380,15 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
         <div className="flex flex-wrap items-center gap-2.5 px-4 pt-4 pb-3">
           {tabs.map((t) => (
             <button key={t.key} type="button" onClick={() => chooseTab(t.key)}
-              className={cx("h-10 px-4 rounded-xl border text-[13.5px] whitespace-nowrap", tab === t.key ? "border-[#E3AEB5] bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
+              className={cx("h-10 px-4 rounded-xl border text-[13.5px] whitespace-nowrap", tab === t.key ? "border-[#E3AEB5] bg-[var(--select-soft)] text-[var(--select)] font-semibold" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
               {t.label} ({t.count.toLocaleString("en-US")})
             </button>
           ))}
           <span className="hidden @min-[1060px]:block w-px h-6 bg-slate-200 mx-1" />
-          <button type="button" onClick={() => chooseTab("starred")} className={cx("inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border text-[13.5px] whitespace-nowrap", tab === "starred" ? "border-[#E3AEB5] bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
+          <button type="button" onClick={() => chooseTab("starred")} className={cx("inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border text-[13.5px] whitespace-nowrap", tab === "starred" ? "border-[#E3AEB5] bg-[var(--select-soft)] text-[var(--select)] font-semibold" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
             <Star size={15} />Starred ({(s?.starred ?? 0).toLocaleString("en-US")})
           </button>
-          <button type="button" onClick={() => chooseTab("none")} className={cx("inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border text-[13.5px] whitespace-nowrap", tab === "none" ? "border-[#E3AEB5] bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
+          <button type="button" onClick={() => chooseTab("none")} className={cx("inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border text-[13.5px] whitespace-nowrap", tab === "none" ? "border-[#E3AEB5] bg-[var(--select-soft)] text-[var(--select)] font-semibold" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
             <Unplug size={15} />No Signals ({(s?.none ?? 0).toLocaleString("en-US")})
           </button>
           <div className="flex items-center gap-2.5 flex-1 min-w-[260px]">
@@ -452,7 +452,7 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
                 const shown = r.cats.slice(0, 3);
                 const more = r.cats.length - shown.length;
                 return (
-                  <tr key={r.ref} className={cx(on ? "bg-[#8B2E3A]/[0.07] hover:bg-[#8B2E3A]/[0.1]" : "hover:bg-slate-50/70")}>
+                  <tr key={r.ref} className={cx(on ? "bg-[var(--select-soft)] hover:bg-[#8B2E3A]/[0.1]" : "hover:bg-slate-50/70")}>
                     <td className="pl-5 pr-2 py-2.5"><Checkbox checked={on} onChange={() => toggleOne(r)} label={`Select ${r.company}`} /></td>
                     <td className="px-3 py-2.5">
                       <button type="button" onClick={() => void openDetail(r.ref)} className="inline-flex items-center gap-3 min-w-0 max-w-[220px] text-left group">

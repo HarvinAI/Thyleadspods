@@ -519,9 +519,9 @@ export default function LoginPage() {
                     </div>
                   </div>
 
-                  <label className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 cursor-pointer transition-colors ${agreed ? "border-[#8B2E3A]/50 bg-[#8B2E3A]/[0.06]" : "border-slate-200 hover:border-slate-300"}`}>
+                  <label className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 cursor-pointer transition-colors ${agreed ? "border-[var(--select-border)] bg-[var(--select-soft)]" : "border-slate-200 hover:border-slate-300"}`}>
                     <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); setError(""); }} className="peer sr-only" />
-                    <span aria-hidden className={`mt-0.5 grid place-items-center w-5 h-5 shrink-0 rounded-md border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#8B2E3A]/30 ${agreed ? "bg-[#8B2E3A] border-[#8B2E3A] text-white" : "border-slate-300 bg-white"}`}>
+                    <span aria-hidden className={`mt-0.5 grid place-items-center w-5 h-5 shrink-0 rounded-md border transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#8B2E3A]/30 ${agreed ? "bg-[var(--select-fill)] border-[var(--select-border)] text-[var(--select-ink)]" : "border-slate-300 bg-white"}`}>
                       {agreed && <Check size={13} strokeWidth={3} />}
                     </span>
                     <span className="text-[13px] leading-relaxed text-slate-600">

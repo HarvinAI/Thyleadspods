@@ -2,7 +2,8 @@
 
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, GripVertical, Plus, ThumbsDown, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Building2, Check, ChevronDown, GripVertical, Layers, Pencil, Plus, ThumbsDown, X } from "lucide-react";
+import CompanyAvatar from "@/components/company-avatar";
 import { cx } from "@/components/enterprise/head/kit";
 import { TagInput } from "@/components/enterprise/data-building/shared";
 import { MAU_STEPS, REVENUE_STEPS, SIZE_STEPS, STAFF_PCT_FLOOR, STAFF_PCT_MAX, fmtCompact, isAny, splitLocations, staffMinPct, type IcpProfileDto } from "@/lib/enterprise/data-building-rules";
@@ -180,7 +181,7 @@ function StaffShare({ value, onChange, places, orHq, hqIn, excluded }: { value: 
         <span className="text-[13px] font-semibold text-slate-900 tabular-nums">{v}%</span>
       </div>
       <input id="staff-min-pct" type="range" min={STAFF_PCT_FLOOR} max={STAFF_PCT_MAX} step={5} value={v}
-        onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-[#8B2E3A] cursor-pointer" />
+        onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-[var(--select)] cursor-pointer" />
       <div className="flex justify-between text-[11px] text-slate-400 mt-0.5"><span>{STAFF_PCT_FLOOR}%</span><span>50%</span><span>{STAFF_PCT_MAX}%</span></div>
       {places.length > 0 && <p className="text-[11.5px] text-slate-500 mt-1.5">Companies with at least {v}% of their team in {list(places)}{orHq ? ", or headquartered there" : hqIn.length ? `, or headquartered in ${hqIn.join(", ")}` : ""}.</p>}
       {excluded.length > 0 && <p className="text-[11.5px] text-slate-500 mt-1.5">Companies with {v}% or more of their team in {list(excluded)} are left out.</p>}
@@ -347,17 +348,37 @@ const READING_STEPS = ["Reading the company's website", "Working out what it sel
 
 function ReadingSteps({ label }: { label?: string }) {
   const [i, setI] = useState(0);
+  const [secs, setSecs] = useState(0);
   useEffect(() => { const t = setInterval(() => setI((x) => Math.min(x + 1, READING_STEPS.length - 1)), 3500); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => setSecs((x) => x + 1), 1000); return () => clearInterval(t); }, []);
+  const pct = Math.min(95, ((i + Math.min(1, (secs - i * 3.5) / 3.5)) / READING_STEPS.length) * 100);
   return (
     <div className="py-1.5" role="status" aria-live="polite">
-      {label && <p className="text-[12.5px] font-medium text-slate-700 mb-1.5">{label}</p>}
-      <ol className="space-y-1">
-        {READING_STEPS.map((step, n) => (
-          <li key={step} className={cx("flex items-center gap-2 text-[12.5px]", n < i ? "text-slate-400" : n === i ? "text-slate-800 font-medium" : "text-slate-300")}>
-            <span className={cx("w-1.5 h-1.5 rounded-full", n < i ? "bg-emerald-500" : n === i ? "bg-[#8B2E3A] animate-pulse" : "bg-slate-200")} />
-            {step}
-          </li>
-        ))}
+      <div className="flex items-baseline justify-between gap-3 mb-2.5">
+        {label ? <p className="text-[13px] font-medium text-slate-800">{label}</p> : <span />}
+        <span className="text-[11.5px] text-slate-400 tabular-nums">{secs}s</span>
+      </div>
+      <div className="h-1 rounded-full bg-slate-100 overflow-hidden mb-3">
+        <div className="h-full rounded-full bg-[var(--select)] transition-[width] duration-1000 ease-linear" style={{ width: `${pct}%` }} />
+      </div>
+      <ol className="space-y-2">
+        {READING_STEPS.map((step, n) => {
+          const done = n < i, now = n === i;
+          return (
+            <li key={step} className={cx("flex items-center gap-2.5 text-[12.5px] transition-all duration-500", done ? "text-slate-500" : now ? "text-slate-900" : "text-slate-400 opacity-60")}>
+              <span className="relative grid place-items-center w-4 h-4 shrink-0">
+                {done ? (
+                  <span className="grid place-items-center w-4 h-4 rounded-full bg-[var(--select)] text-[var(--color-white)] animate-[pop_300ms_ease-out]"><Check size={10} strokeWidth={3} /></span>
+                ) : now ? (
+                  <span className="w-4 h-4 rounded-full border-2 border-slate-200 border-t-[var(--select)] animate-spin" />
+                ) : (
+                  <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
+                )}
+              </span>
+              <span className={cx(now && "font-medium")}>{step}{now && <span className="inline-flex w-4 ml-0.5"><span className="inline-block align-bottom animate-[dots_1.2s_steps(4)_infinite] overflow-hidden whitespace-nowrap">...</span></span>}</span>
+            </li>
+          );
+        })}
       </ol>
     </div>
   );
@@ -367,7 +388,13 @@ const SOURCE_LABEL: Record<string, string> = { website: "Read from its website",
 
 function MatchPill({ n }: { n: number }) {
   const tone = n >= 75 ? "bg-emerald-50 text-emerald-700 border-emerald-200" : n >= 55 ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-slate-50 text-slate-600 border-slate-200";
-  return <span className={cx("shrink-0 text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded border", tone)}>{n}%</span>;
+  const bar = n >= 75 ? "bg-emerald-500" : n >= 55 ? "bg-amber-500" : "bg-slate-400";
+  return (
+    <span className="inline-flex flex-col items-stretch gap-1 w-12 shrink-0">
+      <span className={cx("text-center text-[12px] font-semibold tabular-nums py-0.5 rounded-md border", tone)}>{n}%</span>
+      <span className="h-[3px] rounded-full bg-slate-100 overflow-hidden"><span className={cx("block h-full rounded-full", bar)} style={{ width: `${Math.max(4, Math.min(100, n))}%` }} /></span>
+    </span>
+  );
 }
 
 function ChipGroup({ label, hint, value, onChange, placeholder }: { label: string; hint: string; value: string[]; onChange: (v: string[]) => void; placeholder: string }) {
@@ -381,7 +408,85 @@ function ChipGroup({ label, hint, value, onChange, placeholder }: { label: strin
 
 const sameList = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((x, i) => x === b[i]);
 
-function LookalikeCard({ actor, value, onPick }: { actor: string; value: LookalikePick; onPick: (h: LookalikePick | null) => void }) {
+const countryCode = (x: string) => { const t = x.trim().toLowerCase(); return COUNTRIES.find((c) => c.name.toLowerCase() === t || c.code.toLowerCase() === t)?.code || ""; };
+
+function fitsFilters(c: { country: string; employees: number | null }, f: IcpDraft): boolean {
+  if (f.sizeMin != null && (c.employees == null || c.employees < f.sizeMin)) return false;
+  if (f.sizeMax != null && (c.employees == null || c.employees > f.sizeMax)) return false;
+  const inc = f.locations.filter((x) => !isAny(x)).map(countryCode);
+  if (inc.length && inc.every(Boolean) && !inc.includes((c.country || "").toUpperCase())) return false;
+  const exc = (f.excludeLocations || []).map(countryCode).filter(Boolean);
+  if (exc.includes((c.country || "").toUpperCase())) return false;
+  return true;
+}
+
+type PreviewCompany = { name: string; domain: string; industry: string; country: string; city: string; employees: number | null };
+
+function FilterPreview({ actor, value }: { actor: string; value: IcpDraft }) {
+  const key = JSON.stringify({
+    industries: value.industries, locations: value.locations, excludeLocations: value.excludeLocations, staffLocations: value.staffLocations,
+    excludeStaffLocations: value.excludeStaffLocations, staffMinPct: value.staffMinPct, sizeMin: value.sizeMin, sizeMax: value.sizeMax,
+  });
+  const [res, setRes] = useState<{ key: string; total: number; approx: boolean; companies: PreviewCompany[]; error: string } | null>(null);
+  useEffect(() => {
+    let live = true;
+    const t = setTimeout(() => {
+      fetch(`/api/data-building/builds?${new URLSearchParams({ actor, view: "preview", icp: key })}`, { cache: "no-store" })
+        .then(async (r) => ({ ok: r.ok, j: await r.json().catch(() => ({})) as { total?: number; approx?: boolean; companies?: PreviewCompany[]; error?: string } }))
+        .then(({ ok, j }) => { if (live) setRes({ key, total: Number(j.total) || 0, approx: !!j.approx, companies: ok ? j.companies || [] : [], error: ok ? "" : j.error || "Couldn't load a preview. Try again." }); })
+        .catch(() => { if (live) setRes({ key, total: 0, approx: false, companies: [], error: "Couldn't load a preview. Try again." }); });
+    }, 350);
+    return () => { live = false; clearTimeout(t); };
+  }, [actor, key]);
+  const loading = !res || res.key !== key;
+  const shown = res?.companies || [];
+  const label = value.industries.filter((x) => !isAny(x)).slice(0, 2).join(" & ") || (value.industries.length ? "Every industry" : "No industry yet");
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white overflow-hidden" aria-busy={loading}>
+      <div className="flex items-start justify-between gap-3 px-6 pt-5 pb-4">
+        <div className="min-w-0">
+          <h2 className="text-[16px] text-slate-900">Preview</h2>
+          <p className="mt-0.5 text-[13px] text-slate-500 truncate">{label}{value.industries.length > 2 ? ` +${value.industries.length - 2} more` : ""} · top 5 from the Harvin database</p>
+        </div>
+        <div className="text-right shrink-0">
+          <p className={cx("text-[26px] leading-none text-slate-900 tabular-nums transition-opacity", loading && "opacity-40")}>{res ? `${res.approx ? "≈" : ""}${res.total.toLocaleString("en-US")}` : "–"}</p>
+          <p className="mt-1 text-[12px] text-slate-500">companies match</p>
+        </div>
+      </div>
+      <div className="hidden @min-[700px]:grid grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_90px_90px] gap-x-4 px-6 h-9 items-center border-y border-slate-200 text-[11.5px] uppercase tracking-wide text-slate-500">
+        <span>Company</span><span>Industry</span><span>HQ</span><span className="text-right">Employees</span>
+      </div>
+      {res?.error && !loading ? <p className="px-6 py-10 text-center text-[13px] text-rose-600">{res.error}</p>
+        : loading && !res ? (
+          <ul className="divide-y divide-slate-100">{[0, 1, 2, 3, 4].map((i) => <li key={i} className="px-6 py-3"><div className="h-8 rounded-md skln" /></li>)}</ul>
+        ) : value.industries.length === 0 ? (
+          <p className="px-6 py-12 text-center text-[13px] text-slate-500">Add an industry on the left to see matching companies.</p>
+        ) : shown.length === 0 ? (
+          <p className="px-6 py-12 text-center text-[13px] text-slate-500">No companies match these filters. Try a wider size range or fewer locations.</p>
+        ) : (
+          <ul className={cx("divide-y divide-slate-100 transition-opacity", loading && "opacity-50")}>
+            {shown.map((c) => (
+              <li key={c.domain || c.name} className="grid grid-cols-[minmax(0,1fr)_auto] @min-[700px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_90px_90px] gap-x-4 items-center px-6 py-3">
+                <div className="min-w-0 flex items-center gap-2.5">
+                  <span className="theme-static shrink-0 grid place-items-center w-[30px] h-[30px] rounded-md bg-white border border-slate-200"><CompanyAvatar domain={c.domain} company={c.name || c.domain} size={24} /></span>
+                  <div className="min-w-0">
+                    <p className="text-[13.5px] text-slate-900 truncate" title={c.name || c.domain}>{c.name || c.domain}</p>
+                    <p className="text-[12px] text-slate-500 truncate">{c.domain}</p>
+                  </div>
+                </div>
+                <span className="hidden @min-[700px]:block text-[12.5px] text-slate-600 truncate">{c.industry || "–"}</span>
+                <span className="hidden @min-[700px]:block text-[12.5px] text-slate-600 truncate">{[c.city, c.country].filter(Boolean).join(", ") || "–"}</span>
+                <span className="text-right text-[12.5px] text-slate-600 tabular-nums">{c.employees != null ? c.employees.toLocaleString("en-US") : "–"}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      <p className="px-6 py-3 border-t border-slate-200 text-[12px] text-slate-500">The preview updates as you change filters. The list uses every matching company, not just these five.</p>
+    </section>
+  );
+}
+
+function LookalikeCard({ actor, value, onPick, filter }: { actor: string; value: LookalikePick; onPick: (h: LookalikePick | null) => void; filter?: IcpDraft }) {
   const who = value.name || value.domain;
   const [offerings, setOfferings] = useState<string[]>(value.offerings || []);
   const [buyers, setBuyers] = useState<string[]>(value.buyers || []);
@@ -391,7 +496,8 @@ function LookalikeCard({ actor, value, onPick }: { actor: string; value: Lookali
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const similar = (value.similar || []).filter((c) => !removed.includes(c.domain));
+  const similar = (value.similar || []).filter((c) => !removed.includes(c.domain) && (!filter || fitsFilters(c, filter)));
+  const filtered = !!filter && (value.similar || []).some((c) => !fitsFilters(c, filter));
   const dirty = !sameList(offerings, value.offerings) || !sameList(buyers, value.buyers) || !sameList(terms, value.terms) || !sameList(avoid, value.avoid) || !sameList(removed, value.removed || []);
   const refresh = async () => {
     setBusy(true); setErr("");
@@ -404,65 +510,97 @@ function LookalikeCard({ actor, value, onPick }: { actor: string; value: Lookali
   };
   const reject = (domain: string) => setRemoved((r) => (r.includes(domain) ? r : [...r, domain]));
   const facts = [value.subCategory, value.businessModel, value.buyerType && value.buyerType !== "Unknown" ? value.buyerType : "", value.industry].filter(Boolean) as string[];
+  const shownTerms = offerings.slice(0, 6);
+  const cols = "@min-[760px]:grid-cols-[56px_minmax(0,1.15fr)_52px_88px_minmax(0,2fr)_32px]";
   return (
-    <div className="rounded-md border border-slate-200 bg-white">
-      <div className="flex items-start justify-between gap-3 px-3 py-2.5">
-        <div className="min-w-0">
-          <p className="text-[13.5px] font-medium text-slate-900 truncate">{who}{value.domain && <span className="font-normal text-slate-500"> · {value.domain}</span>}</p>
-          {value.knownFor && <p className="text-[12.5px] text-slate-700 mt-0.5">{value.knownFor}</p>}
+    <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+      <div className="flex items-start gap-3.5 px-4 py-4">
+        <span className="theme-static shrink-0 grid place-items-center w-11 h-11 rounded-lg bg-white border border-slate-200"><CompanyAvatar domain={value.domain} company={who} size={36} /></span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline gap-2 min-w-0">
+            <p className="text-[15px] font-semibold text-slate-900 truncate">{who}</p>
+            {value.domain && <p className="text-[12.5px] text-slate-500 truncate">{value.domain}</p>}
+          </div>
+          {value.knownFor && <p className="text-[13px] leading-relaxed text-slate-700 mt-1">{value.knownFor}</p>}
           {facts.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 mt-1.5">
-              {facts.map((f) => <span key={f} className="text-[11.5px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">{f}</span>)}
+            <div className="flex flex-wrap gap-1.5 mt-2.5">
+              {facts.map((f) => <span key={f} className="text-[11.5px] font-medium px-2 py-0.5 rounded-full border border-slate-200 bg-slate-50 text-slate-700">{f}</span>)}
             </div>
           )}
-          {value.source && SOURCE_LABEL[value.source] && <p className="text-[11.5px] text-slate-400 mt-1.5">{SOURCE_LABEL[value.source]}</p>}
-          <p className="text-[11.5px] text-slate-500 mt-1.5">Preview is free. The list uses {CREDIT_RATES.lookalikeBlock} credits per {CREDIT_RATES.companiesPerLookalikeBlock.toLocaleString("en-US")} look-alike companies it finds.</p>
-          {!lookalikeReady(value) && <p className="text-[12.5px] text-rose-600 mt-1">Harvin couldn&apos;t find companies like {who}. Edit what it sells below, pick another company, or choose industries instead.</p>}
+          <p className="text-[11.5px] text-slate-400 mt-2.5">
+            {[value.source && SOURCE_LABEL[value.source], `Preview is free · ${CREDIT_RATES.lookalikeBlock} credits per ${CREDIT_RATES.companiesPerLookalikeBlock.toLocaleString("en-US")} companies in the list`].filter(Boolean).join(" · ")}
+          </p>
+          {!lookalikeReady(value) && <p className="text-[12.5px] text-rose-600 mt-1.5">Harvin couldn&apos;t find companies like {who}. Edit what it sells below, pick another company, or choose industries instead.</p>}
         </div>
-        <button type="button" onClick={() => onPick(null)} aria-label="Change company" title="Change company" className="shrink-0 grid place-items-center w-7 h-7 rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-800"><X size={14} /></button>
+        <button type="button" onClick={() => onPick(null)} className="shrink-0 h-8 px-3 rounded-md border border-slate-200 text-[12.5px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900">Change</button>
       </div>
-      <div className="border-t border-slate-100 px-3 py-2.5">
-        <button type="button" onClick={() => setEditing((e) => !e)} className="text-[12.5px] font-medium text-[#8B2E3A] hover:underline" aria-expanded={editing}>
-          {editing ? "Hide what Harvin matches on" : "Edit what Harvin matches on"}
-        </button>
-        {!editing && offerings.length > 0 && <p className="text-[12px] text-slate-500 mt-1 truncate">Matching on: {offerings.slice(0, 5).join(", ")}{buyers.length ? ` · for ${buyers.slice(0, 2).join(", ")}` : ""}</p>}
-        {editing && (
-          <div className="grid grid-cols-1 @min-[700px]:grid-cols-2 gap-3 mt-2">
-            <ChipGroup label="What it sells" hint="products and services" value={offerings} onChange={setOfferings} placeholder="Add a product or service" />
-            <ChipGroup label="Sells to" hint="kinds of customers" value={buyers} onChange={setBuyers} placeholder="Add a customer type" />
-            <ChipGroup label="Search terms" hint="words its competitors use" value={terms} onChange={setTerms} placeholder="Add a search term" />
-            <ChipGroup label="Not a match" hint="look similar but aren't" value={avoid} onChange={setAvoid} placeholder="e.g. staffing agency" />
+
+      <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-3">
+        <div className="flex items-start gap-3">
+          <p className="shrink-0 pt-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Matching on</p>
+          <div className="min-w-0 flex-1">
+            {!editing && (
+              shownTerms.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {shownTerms.map((t) => <span key={t} className="text-[12px] px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700">{t}</span>)}
+                  {offerings.length > shownTerms.length && <span className="text-[12px] px-1.5 py-0.5 text-slate-500">+{offerings.length - shownTerms.length} more</span>}
+                  {buyers.length > 0 && <span className="text-[12px] px-1.5 py-0.5 text-slate-500">for {buyers.slice(0, 2).join(", ")}</span>}
+                </div>
+              ) : <p className="pt-0.5 text-[12.5px] text-slate-500">Nothing yet. Add what {who} sells.</p>
+            )}
+            {editing && (
+              <div className="grid grid-cols-1 @min-[700px]:grid-cols-2 gap-3">
+                <ChipGroup label="What it sells" hint="products and services" value={offerings} onChange={setOfferings} placeholder="Add a product or service" />
+                <ChipGroup label="Sells to" hint="kinds of customers" value={buyers} onChange={setBuyers} placeholder="Add a customer type" />
+                <ChipGroup label="Search terms" hint="words its competitors use" value={terms} onChange={setTerms} placeholder="Add a search term" />
+                <ChipGroup label="Not a match" hint="look similar but aren't" value={avoid} onChange={setAvoid} placeholder="e.g. staffing agency" />
+              </div>
+            )}
           </div>
-        )}
+          <button type="button" onClick={() => setEditing((e) => !e)} aria-expanded={editing}
+            className="shrink-0 inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[12.5px] font-medium text-[#8B2E3A] hover:bg-white">
+            {editing ? <><ChevronDown size={13} className="rotate-180" />Done</> : <><Pencil size={12} />Edit</>}
+          </button>
+        </div>
         {(dirty || busy) && (
-          <div className="flex items-center gap-2 mt-2.5">
+          <div className="flex items-center gap-2 mt-3">
             <button type="button" onClick={refresh} disabled={busy} className="h-8 px-3 rounded-md bg-[#8B2E3A] text-white text-[12.5px] font-medium disabled:opacity-60">{busy ? "Updating matches…" : "Update matches"}</button>
             {!busy && <button type="button" onClick={() => { setOfferings(value.offerings || []); setBuyers(value.buyers || []); setTerms(value.terms || []); setAvoid(value.avoid || []); setRemoved(value.removed || []); }} className="h-8 px-2 text-[12.5px] text-slate-500 hover:text-slate-800">Undo changes</button>}
+            {removed.length > 0 && !busy && <p className="text-[12px] text-slate-500">{removed.length} marked as not alike.</p>}
           </div>
         )}
         {err && <p className="text-[12.5px] text-rose-600 mt-1.5">{err}</p>}
       </div>
-      {busy ? <div className="border-t border-slate-100 px-3 py-2.5"><ReadingSteps /></div> : similar.length > 0 && (
-        <div className="border-t border-slate-100 px-3 py-2.5">
-          <p className="text-[12px] font-medium text-slate-600">Companies like {who}{value.similarTotal && value.similarTotal > similar.length ? <span className="font-normal text-slate-400"> · about {value.similarTotal.toLocaleString("en-US")} found</span> : null}</p>
-          <ul className="mt-1.5 divide-y divide-slate-100">
-            {similar.slice(0, 12).map((c) => (
-              <li key={c.domain} className="group flex items-start gap-2.5 py-1.5 min-w-0">
-                {typeof c.match === "number" && <MatchPill n={c.match} />}
-                <div className="min-w-0 flex-1">
-                  <p className="text-[12.5px] truncate" title={[c.name, c.domain, c.industry, c.country, fmtEmployees(c.employees)].filter(Boolean).join(" · ")}>
-                    <span className="text-slate-900 font-medium">{c.name || c.domain}</span>
-                    <span className="text-slate-400"> · {[c.domain, c.country, fmtEmployees(c.employees)].filter(Boolean).join(" · ")}</span>
-                  </p>
-                  {c.reason && <p className="text-[12px] text-slate-500 truncate" title={c.reason}>{c.reason}</p>}
+
+      {busy ? <div className="border-t border-slate-100 px-4 py-3"><ReadingSteps /></div> : similar.length > 0 && (
+        <div className="border-t border-slate-200">
+          <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2.5">
+            <p className="text-[13px] font-semibold text-slate-900">Companies like {who}</p>
+            {filtered ? <span className="text-[11.5px] text-slate-500">Filtered by your size and location</span> : value.similarTotal && value.similarTotal > similar.length ? <span className="text-[11.5px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 tabular-nums">about {value.similarTotal.toLocaleString("en-US")} found</span> : null}
+          </div>
+          <div className={cx("hidden @min-[760px]:grid gap-x-4 px-4 py-2 border-y border-slate-100 bg-slate-50/60 text-[11px] font-semibold uppercase tracking-wider text-slate-500", cols)}>
+            <span>Match</span><span>Company</span><span>HQ</span><span className="text-right">Employees</span><span>Why it matches</span><span />
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {similar.slice(0, 5).map((c) => (
+              <li key={c.domain} className={cx("group grid grid-cols-[56px_minmax(0,1fr)_32px] gap-x-4 gap-y-1 items-center px-4 py-2.5 hover:bg-slate-50", cols)}>
+                <span>{typeof c.match === "number" && <MatchPill n={c.match} />}</span>
+                <div className="min-w-0 flex items-center gap-2.5">
+                  <span className="theme-static shrink-0 grid place-items-center w-[30px] h-[30px] rounded-md bg-white border border-slate-200"><CompanyAvatar domain={c.domain} company={c.name || c.domain} size={24} /></span>
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-medium text-slate-900 truncate" title={c.name || c.domain}>{c.name || c.domain}</p>
+                    <p className="text-[11.5px] text-slate-500 truncate">{c.domain}<span className="@min-[760px]:hidden">{[c.country, c.employees != null ? `${c.employees.toLocaleString("en-US")} emp.` : ""].filter(Boolean).map((x) => ` · ${x}`).join("")}</span></p>
+                  </div>
                 </div>
+                <span className="hidden @min-[760px]:block text-[12.5px] text-slate-600">{c.country || "–"}</span>
+                <span className="hidden @min-[760px]:block text-right text-[12.5px] tabular-nums text-slate-600">{c.employees != null ? c.employees.toLocaleString("en-US") : "–"}</span>
+                <p className="col-span-3 @min-[760px]:col-span-1 order-last @min-[760px]:order-none text-[12.5px] leading-snug text-slate-600 line-clamp-2" title={c.reason}>{c.reason}</p>
                 <button type="button" onClick={() => reject(c.domain)} title="Not like this" aria-label={`${c.name || c.domain} is not like ${who}`}
-                  className="shrink-0 grid place-items-center w-7 h-7 rounded-md text-slate-300 hover:bg-rose-50 hover:text-rose-600 opacity-60 group-hover:opacity-100"><ThumbsDown size={13} /></button>
+                  className="justify-self-end grid place-items-center w-7 h-7 rounded-md text-slate-300 hover:bg-rose-50 hover:text-rose-600 opacity-60 group-hover:opacity-100"><ThumbsDown size={13} /></button>
               </li>
             ))}
           </ul>
-          {removed.length > 0 && <p className="text-[12px] text-slate-500 mt-1.5">{removed.length} marked as not alike. Click Update matches so Harvin skips companies like {removed.length === 1 ? "it" : "them"}.</p>}
-          <p className="text-[12px] text-slate-500 mt-2">Harvin builds the list from companies like these, checks each one against {who} and ranks them by match.</p>
+          <p className="px-4 py-3 border-t border-slate-100 text-[12px] text-slate-500">Harvin builds the list from companies like these, checks each one against {who} and ranks them by match. Use <ThumbsDown size={11} className="inline -mt-0.5" /> to skip companies that aren&apos;t alike.</p>
         </div>
       )}
     </div>
@@ -566,6 +704,11 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
   lookalikeSeed?: string;
 }) {
   const set = <K extends keyof IcpDraft>(k: K, v: IcpDraft[K]) => onChange({ ...value, [k]: v });
+  const [lookalikeMode, setLookalikeMode] = useState(!!lookalikeSeed);
+  const chosen = value.industries.length > 0 || !!value.lookalike;
+  const [split, setSplit] = useState(chosen);
+  if (chosen && !split) setSplit(true);
+  const stash = useRef<{ lookalike: LookalikePick | null; industries: string[] }>({ lookalike: null, industries: [] });
   const merge = (a: string[] = [], b: string[]) => Array.from(new Set([...a, ...b]));
   const on = (k: CriterionKey) => value.criteria.includes(k);
   const remove = (k: CriterionKey) => onChange({ ...value, criteria: value.criteria.filter((x) => x !== k) });
@@ -631,7 +774,132 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         </div>
       </Section>}
 
-      <Section title="Targeting criteria" sub={targeting ? "The companies Harvin should find. Leave a filter empty to skip it." : "Add the filters that matter and remove any you don't need."}
+      {targeting ? (() => {
+        const usingLookalike = !!value.lookalike;
+        const fromLookalike = !!value.lookalike?.profile && value.customerProfile === value.lookalike.profile;
+        const mode = usingLookalike || lookalikeMode ? "lookalike" : "industries";
+        const choose = (m: "industries" | "lookalike") => {
+          if (m === mode) return;
+          setLookalikeMode(m === "lookalike");
+          if (m === "industries" && (value.lookalike || value.industries.length === 0)) {
+            if (value.lookalike) stash.current.lookalike = value.lookalike;
+            onChange({ ...value, lookalike: null, industries: stash.current.industries, ...(fromLookalike ? { customerProfile: "" } : {}) });
+          } else if (m === "lookalike") {
+            stash.current.industries = value.industries;
+            const h = stash.current.lookalike;
+            onChange(h ? { ...value, lookalike: h, industries: h.industry ? [h.industry] : [], customerProfile: h.profile || value.customerProfile } : { ...value, industries: [] });
+          }
+        };
+        const pickLookalike = (h: LookalikePick | null) => { stash.current.lookalike = h; onChange(h ? { ...value, lookalike: h, industries: h.industry ? [h.industry] : [], customerProfile: h.profile || value.customerProfile } : { ...value, lookalike: null, industries: [], ...(fromLookalike ? { customerProfile: "" } : {}) }); };
+        const modes = [
+          { key: "industries" as const, icon: Layers, title: "By industry", sub: "Search one or more industries", price: "Free to find", hint: "Finding companies by industry uses no credits" },
+          { key: "lookalike" as const, icon: Building2, title: "Like a company", sub: "Find look-alikes of a company you know", price: `${CREDIT_RATES.lookalikeBlock} credits / ${CREDIT_RATES.companiesPerLookalikeBlock.toLocaleString("en-US")} companies`, hint: `1 credit covers ${Math.round(CREDIT_RATES.companiesPerLookalikeBlock / CREDIT_RATES.lookalikeBlock).toLocaleString("en-US")} companies. The preview is free.` },
+        ];
+        const industryInput = (
+          <TagInput value={value.industries} onChange={(v) => onChange({ ...value, industries: anyAware(value.industries, v) })}
+            options={merge(options?.industries, ["Any", ...INDUSTRY_OPTIONS])} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />
+        );
+        const industryError = errors.industries && !chosen && <p className="text-[12.5px] text-rose-600 mt-1.5">{value.lookalike ? "Pick a company Harvin can find lookalikes for." : "Choose an industry or a lookalike company."}</p>;
+        if (!split) {
+          return (
+            <section className="bg-white rounded-xl border border-slate-200 px-6 py-6">
+              <h2 className="text-[16px] text-slate-900">How should Harvin find companies?</h2>
+              <p className="mt-0.5 text-[13px] text-slate-500">Search whole industries, or start from one company and find others like it.</p>
+              <div role="radiogroup" aria-label="How Harvin finds companies" className="mt-5 grid grid-cols-1 @min-[560px]:grid-cols-2 gap-4">
+                {modes.map((m) => {
+                  const sel = mode === m.key;
+                  const Icon = m.icon;
+                  return (
+                    <button key={m.key} type="button" role="radio" aria-checked={sel} onClick={() => choose(m.key)}
+                      className={cx("relative flex items-start gap-3 text-left rounded-xl border px-4 py-4 transition-colors", sel ? "border-[var(--select-border)] bg-[var(--select-soft)] ring-1 ring-[var(--select-border)]" : "border-slate-200 bg-white hover:border-slate-300")}>
+                      <span className={cx("grid place-items-center w-9 h-9 rounded-lg shrink-0", sel ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "border border-slate-200 text-slate-500")}><Icon size={16} /></span>
+                      <span className="min-w-0">
+                        <span className="block text-[14px] text-slate-900">{m.title}</span>
+                        <span className="block text-[12.5px] text-slate-500">{m.sub}</span>
+                      </span>
+                      <span className="ml-auto flex items-center gap-2 shrink-0">
+                        <span title={m.hint} className="inline-flex items-center h-6 px-2.5 rounded-md border border-slate-200 text-[11.5px] text-slate-600 tabular-nums whitespace-nowrap">{m.price}</span>
+                        <span className={cx("grid place-items-center w-5 h-5 rounded-full shrink-0", sel ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "border border-slate-300")}>{sel && <Check size={12} strokeWidth={3} />}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-4">
+                {mode === "industries" ? industryInput : <LookalikeInput actor={actor} value={value.lookalike || null} invalid={!!errors.industries} seedDomain={lookalikeSeed} onPick={pickLookalike} />}
+                {industryError}
+                <p className="mt-2 text-[12.5px] text-slate-500">{mode === "industries" ? "Pick an industry to see matching companies and narrow them down." : "Pick a company to see its look-alikes and narrow them down."}</p>
+              </div>
+            </section>
+          );
+        }
+        const side = "px-5 py-4 border-t border-slate-200 first:border-t-0";
+        const sideLabel = "block text-[13px] text-slate-800 mb-2";
+        return (
+          <div className="grid grid-cols-1 @min-[1000px]:grid-cols-[340px_minmax(0,1fr)] gap-5 items-start">
+            <aside className="@container bg-white rounded-xl border border-slate-200 @min-[1000px]:sticky @min-[1000px]:top-4" aria-label="Filters">
+              <div className={side}>
+                <span className={sideLabel}>Find companies</span>
+                <div role="radiogroup" aria-label="How Harvin finds companies" className="grid grid-cols-2 p-1 rounded-lg border border-slate-200 mb-3">
+                  {modes.map((m) => (
+                    <button key={m.key} type="button" role="radio" aria-checked={mode === m.key} onClick={() => choose(m.key)} title={m.price}
+                      className={cx("h-8 rounded-md text-[12.5px] transition-colors", mode === m.key ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-900")}>{m.title}</button>
+                  ))}
+                </div>
+                {mode === "industries" ? industryInput : value.lookalike ? (
+                  <div className="flex items-center gap-2.5 rounded-lg border border-slate-200 px-3 py-2">
+                    <span className="theme-static shrink-0 grid place-items-center w-7 h-7 rounded-md bg-white border border-slate-200"><CompanyAvatar domain={value.lookalike.domain} company={value.lookalike.name || value.lookalike.domain} size={22} /></span>
+                    <span className="min-w-0 flex-1"><span className="block text-[13px] text-slate-900 truncate">{value.lookalike.name || value.lookalike.domain}</span><span className="block text-[11.5px] text-slate-500 truncate">{value.lookalike.domain}</span></span>
+                    <button type="button" onClick={() => pickLookalike(null)} className="text-[12.5px] text-slate-500 hover:text-slate-900">Change</button>
+                  </div>
+                ) : <LookalikeInput actor={actor} value={null} invalid={!!errors.industries} onPick={pickLookalike} />}
+                {industryError}
+              </div>
+              <div className={side}>
+                <span className={sideLabel}>Company size <span className="text-slate-400">(employees)</span></span>
+                {control("size")}
+                {errors.size && <p className="text-[12.5px] text-rose-600 mt-1.5">{errors.size}</p>}
+              </div>
+              <div className={side}>
+                <span className={sideLabel}>Company location</span>
+                {control("geography")}
+              </div>
+              <div className={side}>
+                <span className={sideLabel}>Workforce location</span>
+                {control("workforce")}
+              </div>
+              <div className={side}>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="text-[13px] text-slate-800">{noCredits ? "More filters" : "Premium filters"}</span>
+                  <AddCriterion available={criteria.filter((c) => !on(c.key))} onAdd={(k) => onChange({ ...value, criteria: [...value.criteria, k] })} label="Add" />
+                </div>
+                {ordered.length === 0 ? (
+                  <p className="text-[12px] text-slate-500">{noCredits ? "Category, MAU, store count or funding stage." : "MAU, store count, funding stage or category. Charged per company where Harvin finds a value."}</p>
+                ) : (
+                  <div className="space-y-3">
+                    {ordered.map((c) => (
+                      <div key={c.key} className="rounded-lg border border-slate-200 px-3 py-2.5">
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          <span className="text-[12.5px] text-slate-800">{c.label}{!noCredits && <span className="ml-1.5 text-[11.5px] text-slate-500">{priceLabel(c.key)}</span>}</span>
+                          <button type="button" onClick={() => remove(c.key)} aria-label={`Remove ${c.label}`} className="grid place-items-center w-6 h-6 rounded text-slate-400 hover:bg-slate-100 hover:text-slate-800"><X size={13} /></button>
+                        </div>
+                        {control(c.key)}
+                        {errorFor(c.key) && <p className="text-[12px] text-rose-600 mt-1">{errorFor(c.key)}</p>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </aside>
+            <div className="min-w-0">
+              {mode === "lookalike" && value.lookalike
+                ? <LookalikeCard key={`${value.lookalike.domain}:${(value.lookalike.similar || []).map((c) => c.domain).join(",")}`} actor={actor} value={value.lookalike} onPick={pickLookalike} filter={value} />
+                : mode === "lookalike" ? <div className="rounded-xl border border-dashed border-slate-200 px-6 py-14 text-center text-[13px] text-slate-500">Pick a company on the left to see companies like it.</div>
+                : <FilterPreview actor={actor} value={value} />}
+            </div>
+          </div>
+        );
+      })() : <Section title="Targeting criteria" sub={targeting ? "The companies Harvin should find. Leave a filter empty to skip it." : "Add the filters that matter and remove any you don't need."}
         heading={targeting ? (
           <label className="block max-w-[560px]">
             <span className="block text-[12px] font-medium text-[#8B2E3A] mb-1">List name</span>
@@ -640,46 +908,6 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
           </label>
         ) : undefined}
         action={<div className="flex flex-wrap items-center gap-2"><AddCriterion available={criteria.filter((c) => !on(c.key))} onAdd={(k) => onChange({ ...value, criteria: [...value.criteria, k] })} {...(targeting ? { label: noCredits ? "Add criterion" : "Add premium criterion" } : {})} /></div>}>
-        {targeting && (
-          <div className={cx("pb-3", !actor && "grid grid-cols-1 @min-[760px]:grid-cols-[180px_minmax(0,1fr)_auto] gap-x-5 gap-y-1.5")}>
-            {!actor && <p className="text-[13px] font-medium text-slate-800 pt-2">Industries<span className="text-rose-500 ml-0.5">*</span></p>}
-            <div className="min-w-0">
-              {actor ? (() => {
-                const usingLookalike = !!value.lookalike;
-                const fromLookalike = !!value.lookalike?.profile && value.customerProfile === value.lookalike.profile;
-                const pane = (on: boolean) => cx("min-w-0 rounded-lg border p-3.5 transition-colors", on ? "border-[#8B2E3A]/50 bg-[#8B2E3A]/[0.04]" : "border-slate-200 bg-white");
-                const heading = (title: string, sub: string, on: boolean) => (
-                  <div className="mb-2.5">
-                    <p className={cx("text-[12.5px] font-semibold", on ? "text-[#8B2E3A]" : "text-slate-800")}>{title}</p>
-                    <p className="text-[12px] text-slate-500 mt-0.5">{sub}</p>
-                  </div>
-                );
-                return (
-                  <div className="grid grid-cols-1 @min-[900px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-3 items-stretch">
-                    <div className={pane(!usingLookalike && value.industries.length > 0)}>
-                      {heading("Choose industries", "Pick one or more industries to search.", !usingLookalike && value.industries.length > 0)}
-                      <TagInput value={usingLookalike ? [] : value.industries}
-                        onChange={(v) => onChange({ ...value, industries: anyAware(usingLookalike ? [] : value.industries, v), lookalike: null, ...(fromLookalike ? { customerProfile: "" } : {}) })}
-                        options={merge(options?.industries, ["Any", ...INDUSTRY_OPTIONS])} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />
-                    </div>
-                    <div className="flex @min-[900px]:flex-col items-center justify-center gap-2 text-slate-400" aria-hidden>
-                      <span className="flex-1 h-px @min-[900px]:h-auto @min-[900px]:w-px bg-slate-200" />
-                      <span className="grid place-items-center w-8 h-8 rounded-full border border-slate-200 bg-white text-[11px] font-semibold tracking-wide text-slate-500">OR</span>
-                      <span className="flex-1 h-px @min-[900px]:h-auto @min-[900px]:w-px bg-slate-200" />
-                    </div>
-                    <div className={pane(usingLookalike)}>
-                      {heading("Lookalike company", `Find companies like one you already know. ${CREDIT_RATES.lookalikeBlock} credits per ${CREDIT_RATES.companiesPerLookalikeBlock.toLocaleString("en-US")} companies found; preview is free.`, usingLookalike)}
-                      <LookalikeInput actor={actor} value={value.lookalike || null} invalid={!!errors.industries} seedDomain={lookalikeSeed}
-                        onPick={(h) => onChange(h ? { ...value, lookalike: h, industries: h.industry ? [h.industry] : [], customerProfile: h.profile || value.customerProfile } : { ...value, lookalike: null, industries: [], ...(fromLookalike ? { customerProfile: "" } : {}) })} />
-                    </div>
-                  </div>
-                );
-              })() : <TagInput value={value.industries} onChange={(v) => set("industries", anyAware(value.industries, v))} options={merge(options?.industries, ["Any", ...INDUSTRY_OPTIONS])} placeholder="Add industries" invalid={!!errors.industries} addLabel="Add industry" />}
-              {errors.industries && <p className="text-[12.5px] text-rose-600 mt-1.5">{actor ? (value.lookalike ? "Pick a company Harvin can find lookalikes for." : "Choose an industry or a lookalike company.") : errors.industries}</p>}
-            </div>
-            {!actor && <span />}
-          </div>
-        )}
         {fixed.length > 0 && (
           <div className="border-t border-slate-100 pt-3 pb-1">
             {fixed.map((c) => <CriterionRow key={c.key} label={c.label} error={errorFor(c.key)}>{control(c.key)}</CriterionRow>)}
@@ -695,7 +923,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
             ))}
           </div>
         )}
-      </Section>
+      </Section>}
 
     </div>
   );

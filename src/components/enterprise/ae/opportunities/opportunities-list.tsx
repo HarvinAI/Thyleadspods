@@ -191,7 +191,7 @@ export default function OpportunitiesList() {
         <div className="px-5 pt-3 flex items-end justify-between gap-4 flex-wrap border-b border-slate-100">
           <div className="flex items-center gap-10">
             {([["all", `All opportunities (${opps.length})`], ["closed", `Closed (${closedCount})`]] as const).map(([k, t]) => (
-              <button key={k} type="button" onClick={() => { setTab(k); setPage(1); }} className={cx("relative pb-3 pt-2 text-[14.5px] font-semibold", tab === k ? "text-[#8B2E3A]" : "text-slate-600 hover:text-slate-900")}>
+              <button key={k} type="button" onClick={() => { setTab(k); setPage(1); }} className={cx("relative pb-3 pt-2 text-[14.5px] font-semibold", tab === k ? "text-[var(--select)]" : "text-slate-600 hover:text-slate-900")}>
                 {t}{tab === k && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#8B2E3A] rounded" />}
               </button>
             ))}
@@ -270,7 +270,7 @@ export default function OpportunitiesList() {
               <table className="w-full text-[13px]">
                 <thead>
                   <tr className="text-left text-[12.5px] text-slate-600 border-b border-slate-100">
-                    <th className="pl-5 pr-2 py-3 w-8"><input type="checkbox" checked={allOnPage} onChange={() => setSelected((sel) => { const n = new Set(sel); if (allOnPage) shown.forEach((o) => n.delete(o.id)); else shown.forEach((o) => n.add(o.id)); return n; })} className="w-4 h-4 accent-[#8B2E3A]" /></th>
+                    <th className="pl-5 pr-2 py-3 w-8"><input type="checkbox" checked={allOnPage} onChange={() => setSelected((sel) => { const n = new Set(sel); if (allOnPage) shown.forEach((o) => n.delete(o.id)); else shown.forEach((o) => n.add(o.id)); return n; })} className="w-4 h-4 accent-[var(--select)]" /></th>
                     <th className="px-3 py-3 font-semibold">Opportunity</th>
                     <th className="px-3 py-3 font-semibold">Stage</th>
                     <th className="px-3 py-3 font-semibold">Amount</th>
@@ -285,7 +285,7 @@ export default function OpportunitiesList() {
                   {shown.map((o) => (
                     <tr key={o.id} onClick={() => router.push(`/ae/opportunities/${o.id}`)} className="hover:bg-slate-50/70 cursor-pointer">
                       <td className="pl-5 pr-2 py-3.5" onClick={(e) => e.stopPropagation()}>
-                        <input type="checkbox" checked={selected.has(o.id)} onChange={() => setSelected((sel) => { const n = new Set(sel); if (n.has(o.id)) n.delete(o.id); else n.add(o.id); return n; })} className="w-4 h-4 accent-[#8B2E3A]" />
+                        <input type="checkbox" checked={selected.has(o.id)} onChange={() => setSelected((sel) => { const n = new Set(sel); if (n.has(o.id)) n.delete(o.id); else n.add(o.id); return n; })} className="w-4 h-4 accent-[var(--select)]" />
                       </td>
                       <td className="px-3 py-3.5">
                         <span className="flex items-center gap-3 min-w-[200px]">

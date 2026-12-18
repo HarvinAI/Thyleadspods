@@ -106,7 +106,7 @@ export default function ClientTemplatesPortal({ projectId, clientName }: { proje
             <button
               key={s}
               onClick={() => setLifecycleFilter(s)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${active ? "bg-[#8B2E3A] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${active ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
             >
               {lbl}
             </button>
@@ -120,7 +120,7 @@ export default function ClientTemplatesPortal({ projectId, clientName }: { proje
             <button
               key={s}
               onClick={() => setTempFilter(s)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${active ? "bg-[#8B2E3A] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all ${active ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
             >
               {lbl}
             </button>
@@ -204,8 +204,8 @@ export default function ClientTemplatesPortal({ projectId, clientName }: { proje
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <div className="inline-flex items-center gap-1 bg-slate-100 rounded-md p-0.5">
-              <button onClick={() => setViewMode("readable")} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded ${viewMode === "readable" ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500"}`}>Readable</button>
-              <button onClick={() => setViewMode("example")} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded ${viewMode === "example" ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500"}`}>Example contact</button>
+              <button onClick={() => setViewMode("readable")} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded ${viewMode === "readable" ? "bg-white text-[var(--select)] shadow-sm" : "text-slate-500"}`}>Readable</button>
+              <button onClick={() => setViewMode("example")} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded ${viewMode === "example" ? "bg-white text-[var(--select)] shadow-sm" : "text-slate-500"}`}>Example contact</button>
             </div>
             <button onClick={() => setViewing(null)} className="p-2 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={18} /></button>
           </div>

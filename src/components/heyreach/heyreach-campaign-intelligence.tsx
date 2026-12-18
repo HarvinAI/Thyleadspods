@@ -98,7 +98,7 @@ export default function HeyReachCampaignIntelligence({ projectId, actorEmail, ca
         const Icon = t.icon;
         const on = tab === t.key;
         return (
-          <button key={t.key} onClick={() => setTab(t.key)} className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[12.5px] font-semibold border-b-2 transition-colors ${on ? "border-[#8B2E3A] text-[#8B2E3A]" : "border-transparent text-slate-500 hover:text-slate-700"}`}>
+          <button key={t.key} onClick={() => setTab(t.key)} className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[12.5px] font-semibold border-b-2 transition-colors ${on ? "border-[var(--select-border)] text-[var(--select)]" : "border-transparent text-slate-500 hover:text-slate-700"}`}>
             <Icon size={13} /> {t.label}
           </button>
         );

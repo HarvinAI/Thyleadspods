@@ -238,7 +238,7 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
             {query && <button type="button" onClick={() => { setQ(""); setQuery(""); }} className="text-slate-400" aria-label="Clear search"><X size={14} /></button>}
           </form>
           <div className="relative">
-            <button type="button" onClick={() => setMenu(menu === "folder" ? "" : "folder")} title="Filter" className={cx("w-10 h-10 grid place-items-center rounded-xl border", folder !== "inbox" ? "border-[#8B2E3A]/50 text-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200 text-slate-500 hover:bg-slate-50")}><Filter size={15} /></button>
+            <button type="button" onClick={() => setMenu(menu === "folder" ? "" : "folder")} title="Filter" className={cx("w-10 h-10 grid place-items-center rounded-xl border", folder !== "inbox" ? "border-[var(--select-border)] text-[var(--select)] bg-[var(--select-soft)]" : "border-slate-200 text-slate-500 hover:bg-slate-50")}><Filter size={15} /></button>
             <Popover open={menu === "folder"} onClose={() => setMenu("")} align="right" className="w-44">
               {FOLDERS.map((f) => <MenuItem key={f.key} icon={f.icon} label={f.label} active={folder === f.key} onClick={() => { setFolder(f.key); setMenu(""); }} />)}
             </Popover>
@@ -253,7 +253,7 @@ const AeEmail = forwardRef<AeEmailHandle, { toast: ToastFn; apiPath?: string; sh
             return (
               <li key={m.id}>
                 <button type="button" onClick={() => setSelected(m.id)}
-                  className={cx("w-full text-left flex gap-3 px-4 py-3.5 border-l-[3px] border-b border-b-slate-100", on ? "bg-[#FAEFF1] border-l-[#8B2E3A]" : "border-l-transparent hover:bg-slate-50")}>
+                  className={cx("w-full text-left flex gap-3 px-4 py-3.5 border-l-[3px] border-b border-b-slate-100", on ? "bg-[var(--select-soft)] border-l-[#8B2E3A]" : "border-l-transparent hover:bg-slate-50")}>
                   <Initials name={m.fromName || m.fromEmail} size={42} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2">

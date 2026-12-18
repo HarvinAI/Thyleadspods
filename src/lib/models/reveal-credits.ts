@@ -37,8 +37,12 @@ const CreditSpendSchema = new Schema({
   actor: { type: String, default: "", lowercase: true },
   amount: { type: Number, required: true },
   periodKey: { type: String, default: "" },
+  feature: { type: String, default: "" },
+  action: { type: String, default: "" },
+  description: { type: String, default: "" },
 }, { timestamps: true });
 CreditSpendSchema.index({ companyId: 1, periodKey: 1, actor: 1 });
+CreditSpendSchema.index({ companyId: 1, createdAt: -1 });
 
 const RevealRecordSchema = new Schema({
   companyId: { type: String, required: true },

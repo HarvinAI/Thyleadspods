@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Download, FileSpreadsheet, KeyRound, ListChecks, Mail, Phone, Search, Sparkles, Target, Upload, Users, X } from "lucide-react";
+import { Download, FileSpreadsheet, KeyRound, ListChecks, Mail, Phone, Search, Target, Upload, Users, X, ListPlus, Zap } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Pager, fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
 import ScoreAccountsModal from "@/components/enterprise/sdr/accounts/score-accounts-modal";
@@ -29,7 +29,7 @@ const GROUPS = [
   { key: "", label: "All activity", icon: ListChecks },
   { key: "exports", label: "Exports", icon: Download },
   { key: "reveals", label: "Reveals", icon: KeyRound },
-  { key: "lists", label: "Lists", icon: Sparkles },
+  { key: "lists", label: "Lists", icon: ListPlus },
   { key: "target", label: "Target List", icon: Target },
   { key: "uploads", label: "Uploads", icon: Upload },
 ] as const;
@@ -86,7 +86,7 @@ export default function ActivityTab({ ctx }: { ctx: Ctx }) {
     { key: "", label: "Events", value: data?.allEvents ?? 0, sub: "Everything your team did", icon: ListChecks, tone: "text-slate-700 bg-slate-100" },
     { key: "exports", label: "Exports", value: g.exports?.events ?? 0, sub: `${(g.exports?.count ?? 0).toLocaleString()} rows downloaded`, icon: Download, tone: "text-sky-600 bg-sky-50" },
     { key: "reveals", label: "Reveals", value: g.reveals?.events ?? 0, sub: `${(g.reveals?.credits ?? 0).toLocaleString()} credits used`, icon: KeyRound, tone: "text-violet-600 bg-violet-50" },
-    { key: "lists", label: "Lists built", value: g.lists?.events ?? 0, sub: "Lists, enrichments and profiles", icon: Sparkles, tone: "text-emerald-600 bg-emerald-50" },
+    { key: "lists", label: "Lists built", value: g.lists?.events ?? 0, sub: "Lists, enrichments and profiles", icon: ListPlus, tone: "text-emerald-600 bg-emerald-50" },
   ];
   const range = RANGES.find((r) => r.value === days)?.label.toLowerCase() || "";
   const filtered = !!(group || who || qd);
@@ -99,7 +99,7 @@ export default function ActivityTab({ ctx }: { ctx: Ctx }) {
           const on = group === c.key && c.key !== "";
           return (
             <button key={c.label} type="button" onClick={() => { setGroup(on ? "" : c.key); setPage(1); }}
-              className={cx("text-left rounded-2xl border bg-white p-4 transition-colors", on ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15" : "border-slate-200 hover:border-slate-300")}>
+              className={cx("text-left rounded-2xl border bg-white p-4 transition-colors", on ? "border-[var(--select-border)] ring-2 ring-[var(--select-border)]" : "border-slate-200 hover:border-slate-300")}>
               <div className="flex items-center justify-between">
                 <span className="text-[12.5px] font-medium text-slate-500">{c.label}</span>
                 <span className={cx("grid place-items-center h-8 w-8 rounded-lg", c.tone)}><Icon size={16} /></span>
@@ -121,7 +121,7 @@ export default function ActivityTab({ ctx }: { ctx: Ctx }) {
                 return (
                   <button key={x.key || "all"} type="button" onClick={() => { setGroup(x.key); setPage(1); }}
                     className={cx("inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-[12.5px] font-medium transition-colors",
-                      group === x.key ? "border-[#8B2E3A] bg-[#8B2E3A]/10 text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
+                      group === x.key ? "border-[var(--select-border)] bg-[var(--select-soft)] text-[var(--select)]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
                     <Icon size={13} />{x.label}<span className="tabular-nums opacity-70">{n.toLocaleString()}</span>
                   </button>
                 );
@@ -202,7 +202,7 @@ export default function ActivityTab({ ctx }: { ctx: Ctx }) {
               {(data?.people || []).map((p) => (
                 <li key={p.email}>
                   <button type="button" onClick={() => { setWho(who === p.email ? "" : p.email); setPage(1); }}
-                    className={cx("w-full flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left", who === p.email ? "bg-[#8B2E3A]/10" : "hover:bg-slate-50")}>
+                    className={cx("w-full flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left", who === p.email ? "bg-[var(--select-soft)]" : "hover:bg-slate-50")}>
                     <span className={cx("grid place-items-center h-8 w-8 rounded-full text-[11px] font-bold shrink-0", hue(p.email))}>{initials(p.name)}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-medium text-slate-800">{p.name}</span>
@@ -240,7 +240,7 @@ export default function ActivityTab({ ctx }: { ctx: Ctx }) {
               </ul>
             )}
             <div className="mt-4 flex flex-wrap gap-2">
-              <Btn variant="soft" disabled={!e?.tal} onClick={() => setScore(true)} icon={<Sparkles size={14} />} className="h-8 px-3 text-[12.5px]">Score with AI</Btn>
+              <Btn variant="soft" disabled={!e?.tal} onClick={() => setScore(true)} icon={<Zap size={14} />} className="h-8 px-3 text-[12.5px]">Score with AI</Btn>
               <Btn onClick={ctx.openUpload} icon={<FileSpreadsheet size={14} />} className="h-8 px-3 text-[12.5px]">Fill gaps from a file</Btn>
             </div>
           </section>

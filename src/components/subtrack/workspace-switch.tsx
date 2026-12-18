@@ -28,7 +28,7 @@ export default function WorkspaceSwitch({ collapsed }: { collapsed?: boolean }) 
   const subs = inSubtrack(path);
   const item = (on: boolean, href: string, label: string, Icon: typeof Wallet) => (
     <Link href={href} title={label} aria-current={on ? "page" : undefined}
-      className={`flex items-center justify-center gap-1.5 rounded-md text-[12px] font-semibold transition-colors ${collapsed ? "h-8 w-8" : "h-8 flex-1 px-2"} ${on ? "bg-[#8B2E3A] text-white shadow-sm" : "text-slate-400 hover:text-white"}`}>
+      className={`flex items-center justify-center gap-1.5 rounded-md text-[12px] font-semibold transition-colors ${collapsed ? "h-8 w-8" : "h-8 flex-1 px-2"} ${on ? "bg-[var(--select-fill)] text-[var(--select-ink)] shadow-sm" : "text-slate-400 hover:text-white"}`}>
       <Icon size={14} />{!collapsed && <span className="truncate">{label}</span>}
     </Link>
   );

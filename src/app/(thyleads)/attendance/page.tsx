@@ -1701,7 +1701,7 @@ export default function AttendancePage() {
                         onClick={() => { if (isPast || hasRecord) { setSelectedDay(dateStr); setCalExpanded(true); } }}
                         title={holidayTitle || undefined}
                         className={`w-6 h-6 flex items-center justify-center rounded-full text-xs font-semibold transition-all ${
-                          selectedDay === dateStr ? "ring-2 ring-[#8B2E3A] ring-offset-1" :
+                          selectedDay === dateStr ? "ring-2 ring-[var(--select-border)] ring-offset-1" :
                           isToday ? "bg-[#8B2E3A] text-white shadow-sm" :
                           isMissed ? "bg-red-100 text-red-700 border border-red-300" :
                           hasRecord ? "border border-[#09090b] text-slate-900" :
@@ -1886,7 +1886,7 @@ export default function AttendancePage() {
                             onClick={() => { setSelectedDay(dateStr); setShowRegForm(false); }}
                             title={holidayTitle || undefined}
                             className={`w-10 h-10 flex items-center justify-center rounded-xl text-sm font-semibold transition-all ${
-                              isSelected ? "bg-[#8B2E3A] text-white shadow-lg shadow-[#8B2E3A]/20" :
+                              isSelected ? "bg-[var(--select-fill)] text-[var(--select-ink)] shadow-lg shadow-[#8B2E3A]/20" :
                               isToday ? "bg-slate-900 text-white" :
                               isMissed ? "bg-red-100 text-red-700 border border-red-200 hover:bg-red-200" :
                               hasRecord ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" :
@@ -2067,7 +2067,7 @@ export default function AttendancePage() {
                           onClick={() => setLeaveType(lt.value)}
                           className={`flex items-start gap-3 p-4 rounded-xl border-2 text-left transition-all ${
                             leaveType === lt.value
-                              ? "border-[#8B2E3A] bg-[#8B2E3A]/5 shadow-sm"
+                              ? "border-[var(--select-border)] bg-[var(--select-soft)] shadow-sm"
                               : "border-slate-100 hover:border-slate-200 hover:bg-slate-50"
                           }`}
                         >

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { money } from "@/lib/billing/currency";
-import { AlertTriangle, ArrowLeft, Building2, Check, Coins, CreditCard, Loader2, Sparkles, Users } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Building2, Check, Coins, CreditCard, Loader2, Users, Crown } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { cx } from "@/components/enterprise/head/kit";
 import { useToast } from "@/components/enterprise/sdr/accounts/ui";
@@ -170,7 +170,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
       )}
       {canPay && data.mode === "test" && (
         <div className="mb-5 flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[13px] text-slate-600">
-          <Sparkles size={16} className="shrink-0 mt-0.5" />
+          <Crown size={16} className="shrink-0 mt-0.5" />
           <p>Test mode is on, so you won&apos;t be charged. Use test card 4111 1111 1111 1111 with any future expiry date and any CVV.</p>
         </div>
       )}

@@ -334,7 +334,7 @@ export default function ContractWorkspace({ assets }: { assets: Assets }) {
               <Field label="Designation"><input value={c.signer.designation} onChange={(e) => patch({ signer: { ...c.signer, designation: e.target.value } })} className={INPUT} /></Field>
             </div>
             <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input type="checkbox" checked={withSign} onChange={(e) => setWithSign(e.target.checked)} className="accent-[#8B2E3A]" />
+              <input type="checkbox" checked={withSign} onChange={(e) => setWithSign(e.target.checked)} className="accent-[var(--select)]" />
               Add Thyleads signature and seal
             </label>
           </Group>

@@ -1,12 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  Loader2, X, Check, Mail, Send, Copy, ChevronDown, ChevronRight,
-  Sparkles, Building2, FileText, Inbox, Trash2, ShieldCheck, AlertTriangle,
-  Globe, Link as LinkIcon, RefreshCw, Upload, Bot, Search, TrendingUp, Target, Wand2,
-  Play, Clock,
-} from "lucide-react";
+import { Loader2, X, Check, Mail, Send, Copy, ChevronDown, ChevronRight, Building2, FileText, Inbox, Trash2, ShieldCheck, AlertTriangle, Globe, Link as LinkIcon, RefreshCw, Upload, Bot, Search, TrendingUp, Target, Wand2, Play, Clock, Lightbulb, Zap } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { STAGES, STAGE_ORDER, stageIndex, type ClientStatus } from "@/lib/onboarding/stages";
 import { ONBOARDING_FIELDS, type OnboardingFieldDef } from "@/lib/onboarding/form-fields";
@@ -77,13 +72,13 @@ function JourneyBar({ status }: { status: ClientStatus }) {
               <div className={`flex items-center gap-1.5 ${i > 0 ? "before:content-[''] before:flex-shrink-0 before:h-px before:flex-1 before:-ml-1 before:mr-1 " + (isPast || isCurrent ? "before:bg-[#8B2E3A]/40" : "before:bg-slate-200") : ""}`}>
                 <div className={`shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold ${
                   isPast ? "bg-[#8B2E3A] text-white"
-                  : isCurrent ? "bg-[#8B2E3A] text-white ring-4 ring-[#8B2E3A]/20"
+                  : isCurrent ? "bg-[var(--select-fill)] text-[var(--select-ink)] ring-4 ring-[var(--select-border)]"
                   : "bg-slate-200 text-slate-400"
                 }`}>
                   {isPast ? <Check size={10} /> : i + 1}
                 </div>
               </div>
-              <p className={`text-[10px] font-semibold mt-1 leading-tight ${isCurrent ? "text-[#8B2E3A]" : isPast ? "text-slate-700" : "text-slate-400"}`}>
+              <p className={`text-[10px] font-semibold mt-1 leading-tight ${isCurrent ? "text-[var(--select)]" : isPast ? "text-slate-700" : "text-slate-400"}`}>
                 {s.shortLabel}
               </p>
             </li>
@@ -110,7 +105,7 @@ function NextActionCallout({ client }: { client: OnboardingClientDoc }) {
     <div className={`rounded-xl border p-3 flex items-start gap-3 ${a.tone}`}>
       <div className="shrink-0 mt-0.5">
         <div className="w-7 h-7 rounded-lg bg-white/70 flex items-center justify-center">
-          <Sparkles size={14} />
+          <Lightbulb size={14} />
         </div>
       </div>
       <div className="flex-1 min-w-0">
@@ -305,7 +300,7 @@ function FormAnswerCard({ field, value }: { field: OnboardingFieldDef; value: un
       ) : field.type === "tags" ? (
         <div className="flex flex-wrap gap-1 mt-1.5">
           {(value as string[]).map((t, i) => (
-            <span key={i} className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${field.key === "jobTitles" ? "bg-[#FAEFF1] text-[#8B2E3A]" : field.key === "competitors" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-700"}`}>{t}</span>
+            <span key={i} className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${field.key === "jobTitles" ? "bg-[var(--select-soft)] text-[var(--select)]" : field.key === "competitors" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-700"}`}>{t}</span>
           ))}
         </div>
       ) : field.type === "number" ? (
@@ -463,7 +458,7 @@ function AccountsPanel({ client, onChanged, canEdit }: { client: OnboardingClien
         {canEdit && (
           <div className="flex items-center gap-1.5 flex-wrap">
             <button onClick={() => { setShowApollo(true); setShowPaste(false); setShowSend(false); }} className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#FAEFF1] hover:bg-[#F2D6DA] text-[#8B2E3A] text-[11px] font-semibold rounded">
-              <Sparkles size={11} /> Find via Apollo
+              <Zap size={11} /> Find via Apollo
             </button>
             <button onClick={() => { setShowPaste(true); setShowApollo(false); setShowSend(false); }} className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold rounded">
               <Upload size={11} /> Bulk paste
@@ -497,7 +492,7 @@ function AccountsPanel({ client, onChanged, canEdit }: { client: OnboardingClien
               <input type="number" min={1} max={100} value={perPage} onChange={(e) => setPerPage(Math.max(1, Number(e.target.value) || 25))} className="mt-0.5 w-20 px-2 py-1 border border-slate-200 rounded text-xs tabular-nums" />
             </label>
             <button onClick={runApollo} disabled={busy} className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 text-white text-xs font-semibold rounded">
-              {busy ? <><Loader2 size={11} className="animate-spin" /> Searching…</> : <><Sparkles size={11} /> Search + import</>}
+              {busy ? <><Loader2 size={11} className="animate-spin" /> Searching…</> : <><Zap size={11} /> Search + import</>}
             </button>
           </div>
         </div>
@@ -954,7 +949,7 @@ function AgentInsightsPanel({ client, canEdit }: { client: OnboardingClientDoc; 
             </span>
           )}
           <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded inline-flex items-center gap-1 ${run?.isLive ? "bg-[#FAEFF1] text-[#8B2E3A]" : "bg-slate-100 text-slate-500"}`}>
-            {run?.isLive ? <><Sparkles size={10} /> live · {providerLabel}</> : <>mock · no API key</>}
+            {run?.isLive ? <><Lightbulb size={10} /> live · {providerLabel}</> : <>mock · no API key</>}
           </span>
           {tokenTotal > 0 && <span className="text-[10px] text-slate-400 tabular-nums">{tokenTotal.toLocaleString()} tokens</span>}
         </div>

@@ -149,7 +149,7 @@ export function EnterpriseLeadsPicker({ projectId, actorEmail, selectedKeys, pen
             {(data?.options.status || []).map((o) => <option key={o.value} value={o.value}>{o.value} ({o.count})</option>)}
           </select>
           <label className="inline-flex items-center gap-2 h-9 px-2.5 rounded-lg border border-slate-200 text-[12.5px] text-slate-700 cursor-pointer select-none">
-            <input type="checkbox" checked={onlyEmail} onChange={(e) => reset(setOnlyEmail)(e.target.checked)} className="accent-[#8B2E3A]" />
+            <input type="checkbox" checked={onlyEmail} onChange={(e) => reset(setOnlyEmail)(e.target.checked)} className="accent-[var(--select)]" />
             Has email
           </label>
           <span className="ml-auto text-[12px] text-slate-500 tabular-nums">{loading ? "Loading…" : `${total.toLocaleString()} matching`}</span>
@@ -178,7 +178,7 @@ export function EnterpriseLeadsPicker({ projectId, actorEmail, selectedKeys, pen
           ) : (
             <table className="w-full text-[12.5px]">
               <thead className="sticky top-0 bg-white text-[10.5px] font-bold uppercase tracking-wider text-slate-500 z-10 border-b border-slate-100"><tr>
-                <th className="w-10 px-4 py-2.5"><input type="checkbox" checked={pageAllOn} onChange={togglePage} disabled={!selectable.length} className="accent-[#8B2E3A]" title="Select this page" /></th>
+                <th className="w-10 px-4 py-2.5"><input type="checkbox" checked={pageAllOn} onChange={togglePage} disabled={!selectable.length} className="accent-[var(--select)]" title="Select this page" /></th>
                 <th className="text-left px-3 py-2.5">Name</th>
                 <th className="text-left px-3 py-2.5">Title</th>
                 <th className="text-left px-3 py-2.5">Account</th>
@@ -195,9 +195,9 @@ export function EnterpriseLeadsPicker({ projectId, actorEmail, selectedKeys, pen
                   const on = picked.has(e);
                   const inCampaign = already.has(e);
                   return (
-                    <tr key={r.id} onClick={() => ok && toggle(r)} className={`border-t border-slate-50 ${ok ? "cursor-pointer hover:bg-slate-50" : "opacity-55"} ${on ? "bg-[#FAEFF1]/60" : ""}`}>
+                    <tr key={r.id} onClick={() => ok && toggle(r)} className={`border-t border-slate-50 ${ok ? "cursor-pointer hover:bg-slate-50" : "opacity-55"} ${on ? "bg-[var(--select-soft)]" : ""}`}>
                       <td className="px-4 py-2" onClick={(ev) => ev.stopPropagation()}>
-                        <input type="checkbox" checked={on} disabled={!ok} onChange={() => toggle(r)} className="accent-[#8B2E3A]" />
+                        <input type="checkbox" checked={on} disabled={!ok} onChange={() => toggle(r)} className="accent-[var(--select)]" />
                       </td>
                       <td className="px-3 py-2 font-semibold text-slate-800">
                         {r.name || "—"}

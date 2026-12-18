@@ -420,7 +420,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                       const on = panelSignals.has(s.key);
                       return (
                         <button key={s.key} onClick={() => setPanelSignals((prev) => { const n = new Set(prev); if (n.has(s.key)) n.delete(s.key); else n.add(s.key); return n; })} className="w-full text-left px-3 py-1.5 text-[12px] text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2">
-                          <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center ${on ? "bg-[#8B2E3A] border-[#8B2E3A]" : "border-slate-300"}`}>{on && <Check size={10} className="text-white" />}</span>
+                          <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center ${on ? "bg-[var(--select-fill)] border-[var(--select-border)]" : "border-slate-300"}`}>{on && <Check size={10} className="text-white" />}</span>
                           {s.label}
                         </button>
                       );
@@ -458,7 +458,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search brands…" className="w-full pl-9 pr-3 py-2 text-[13px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A] focus:ring-2 focus:ring-[#8B2E3A]/10" />
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
-            <button onClick={() => setActiveFilter(null)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${activeFilter === null ? "text-white bg-[#8B2E3A] border-transparent" : "text-slate-700 bg-white border-slate-200 hover:bg-slate-50"}`}>
+            <button onClick={() => setActiveFilter(null)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${activeFilter === null ? "text-[var(--select-ink)] bg-[var(--select-fill)] border-transparent" : "text-slate-700 bg-white border-slate-200 hover:bg-slate-50"}`}>
               All
             </button>
             {SIGNALS.map((s) => {
@@ -487,7 +487,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
             <thead className="sticky top-0 bg-[#F7F7FB] z-10 text-[10px] font-bold uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="text-left px-4 py-2.5 w-10">
-                  <input type="checkbox" checked={allRowsSelected} onChange={() => setSelected(allRowsSelected ? new Set() : new Set(rows.map((r) => r.account.domain)))} className="h-4 w-4 accent-[#8B2E3A]" />
+                  <input type="checkbox" checked={allRowsSelected} onChange={() => setSelected(allRowsSelected ? new Set() : new Set(rows.map((r) => r.account.domain)))} className="h-4 w-4 accent-[var(--select)]" />
                 </th>
                 <th className="text-left px-3 py-2.5 w-[260px]">Accounts</th>
                 <th className="text-right px-3 py-2.5 w-16">Score</th>
@@ -504,7 +504,7 @@ export default function AccountIntelligence({ projectId, actorEmail, readOnly = 
                 const amt = ev ? extractAmount(`${ev.title} ${ev.snippet}`) : "";
                 return (
                   <tr key={a.account.domain} onClick={() => setDetailAcct(a)} className="border-b border-slate-50 hover:bg-[#FAEFF1]/40 cursor-pointer">
-                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={checked} onChange={() => setSelected((prev) => { const n = new Set(prev); if (n.has(a.account.domain)) n.delete(a.account.domain); else n.add(a.account.domain); return n; })} className="h-4 w-4 accent-[#8B2E3A]" /></td>
+                    <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={checked} onChange={() => setSelected((prev) => { const n = new Set(prev); if (n.has(a.account.domain)) n.delete(a.account.domain); else n.add(a.account.domain); return n; })} className="h-4 w-4 accent-[var(--select)]" /></td>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-3">
                         <CompanyAvatar domain={a.account.domain} company={a.account.company} size={34} />

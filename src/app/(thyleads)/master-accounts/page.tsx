@@ -170,8 +170,8 @@ export default function MasterAccountsPage() {
   const controls = (
     <>
       <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden text-[11.5px] font-semibold">
-        <button onClick={() => setSubTab("accounts")} className={subTab === "accounts" ? "px-3 py-1.5 bg-[#8B2E3A] text-white" : "px-3 py-1.5 bg-white text-slate-600 hover:bg-slate-50"}>Accounts</button>
-        <button onClick={() => setSubTab("leads")} className={subTab === "leads" ? "px-3 py-1.5 bg-[#8B2E3A] text-white" : "px-3 py-1.5 bg-white text-slate-600 hover:bg-slate-50"}>Leads</button>
+        <button onClick={() => setSubTab("accounts")} className={subTab === "accounts" ? "px-3 py-1.5 bg-[var(--select-fill)] text-[var(--select-ink)]" : "px-3 py-1.5 bg-white text-slate-600 hover:bg-slate-50"}>Accounts</button>
+        <button onClick={() => setSubTab("leads")} className={subTab === "leads" ? "px-3 py-1.5 bg-[var(--select-fill)] text-[var(--select-ink)]" : "px-3 py-1.5 bg-white text-slate-600 hover:bg-slate-50"}>Leads</button>
       </div>
       <ChannelToggle value={channel} onChange={setChannel} />
     </>

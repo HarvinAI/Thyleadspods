@@ -136,10 +136,10 @@ export default function CompanyMembersDrawer({ actorEmail, companyId, canManage 
               const on = tab === t.key;
               return (
                 <button key={t.key} onClick={() => setTab(t.key)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2.5 text-[13px] font-semibold border-b-2 transition-colors ${on ? "border-[#8B2E3A] text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
-                  <t.icon size={14} className={on ? "text-[#8B2E3A]" : "text-slate-400"} />
+                  className={`inline-flex items-center gap-1.5 px-3 py-2.5 text-[13px] font-semibold border-b-2 transition-colors ${on ? "border-[var(--select-border)] text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
+                  <t.icon size={14} className={on ? "text-[var(--select)]" : "text-slate-400"} />
                   {t.label}
-                  {typeof t.count === "number" && <span className={`text-[10.5px] font-bold px-1.5 py-px rounded-full tabular-nums ${on ? "bg-[#FAEFF1] text-[#8B2E3A]" : "bg-slate-100 text-slate-500"}`}>{t.count}</span>}
+                  {typeof t.count === "number" && <span className={`text-[10.5px] font-bold px-1.5 py-px rounded-full tabular-nums ${on ? "bg-[var(--select-soft)] text-[var(--select)]" : "bg-slate-100 text-slate-500"}`}>{t.count}</span>}
                 </button>
               );
             })}

@@ -3,7 +3,7 @@
 import { withBase } from "@/lib/base-path";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { CalendarDays, Mail, NotebookPen, Phone, Play, Search, Sparkles, LayoutList } from "lucide-react";
+import { CalendarDays, Mail, NotebookPen, Phone, Play, Search, LayoutList, Lightbulb } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { fmtDate, fmtTime } from "@/components/enterprise/ae/ae-ui";
 import { AiStatus, BetaBadge, Bullets, Linkedin, RegenButton, useAi } from "./parts";
@@ -63,7 +63,7 @@ function Detail({ ctx, item }: { ctx: Ctx; item: Interaction }) {
           <div className="mt-4 flex items-center gap-6 border-b border-slate-200">
             {(["recording", "transcript"] as const).map((v) => (
               <button key={v} type="button" onClick={() => setView(v)}
-                className={cx("relative pb-2.5 text-[13.5px] font-semibold flex-1", view === v ? "text-[#8B2E3A]" : "text-slate-500 hover:text-slate-800")}>
+                className={cx("relative pb-2.5 text-[13.5px] font-semibold flex-1", view === v ? "text-[var(--select)]" : "text-slate-500 hover:text-slate-800")}>
                 {v === "recording" ? "Recording" : "Notes"}
                 {view === v && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#8B2E3A]" />}
               </button>
@@ -91,7 +91,7 @@ function Detail({ ctx, item }: { ctx: Ctx; item: Interaction }) {
 
       <section className="bg-white rounded-2xl border border-slate-200/80 p-5">
         <div className="flex items-center justify-between gap-2">
-          <p className="flex items-center gap-2 text-[16px] font-bold text-slate-900"><Sparkles size={17} className="text-violet-600" /> AI summary</p>
+          <p className="flex items-center gap-2 text-[16px] font-bold text-slate-900"><Lightbulb size={17} className="text-violet-600" /> AI summary</p>
           <div className="flex items-center gap-2">{s && <RegenButton ai={ai} />}<BetaBadge /></div>
         </div>
         <div className="mt-3">

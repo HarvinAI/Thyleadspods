@@ -133,7 +133,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
       {section === "building" && mode === "start" && <JourneyPicker onPick={start} onBack={() => go("overview")} full />}
       {section === "building" && mode === "company" && <CompanyProfile ctx={ctx} onDone={() => go("overview")} onBack={() => go("overview")} />}
       {section === "building" && (mode === "enrich" || mode === "generate") && <BuildWizard ctx={ctx} journey={mode} fromRun={params.get("from") || ""} lookalike={params.get("lookalike") || ""} onExit={() => go("overview")} onStarted={(id) => push(new URLSearchParams({ build: id }))} />}
-      {section === "building" && buildId && !mode && <BuildView ctx={ctx} id={buildId} onBack={() => go("builds")} />}
+      {section === "building" && buildId && !mode && <BuildView ctx={ctx} id={buildId} onBack={() => go("builds")} onSaved={() => go("builds", { view: "saved" })} />}
       {section === "building" && editId && !mode && !buildId && <ProfileEditor ctx={ctx} id={editId} onExit={() => go("builds")} />}
 
       {!focused && (
@@ -181,7 +181,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
           )}
 
           {tab === "overview" && <Overview ctx={ctx} data={ov.data} loading={ov.loading && !ov.data} error={ov.error} onStart={start} />}
-          {tab === "builds" && <BuildsList ctx={ctx} onStart={start} />}
+          {tab === "builds" && <BuildsList key={params.get("view") || "all"} ctx={ctx} onStart={start} initialView={params.get("view") === "saved" ? "saved" : "all"} />}
           {tab === "exclusions" && <Exclusions ctx={ctx} />}
           {tab === "activity" && <ActivityTab ctx={ctx} />}
           {tab === "company" && <CompanyProfile ctx={ctx} embedded onDone={() => ctx.refresh()} onBack={() => go("overview")} />}

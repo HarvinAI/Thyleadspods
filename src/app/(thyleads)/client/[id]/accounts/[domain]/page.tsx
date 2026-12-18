@@ -2,12 +2,7 @@
 
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft, ChevronRight, ChevronDown, Building2, Users, Megaphone, RefreshCw,
-  UserSearch, Zap, Download, StickyNote, ExternalLink, Loader2, Trash2, Plus,
-  MapPin, Calendar, Briefcase, ShieldCheck, Globe, Target,
-  Radar, FileText, CheckCircle2, XCircle, Sparkles,
-} from "lucide-react";
+import { ArrowLeft, ChevronRight, ChevronDown, Building2, Users, Megaphone, RefreshCw, UserSearch, Zap, Download, StickyNote, ExternalLink, Loader2, Trash2, Plus, MapPin, Calendar, Briefcase, ShieldCheck, Globe, Target, Radar, FileText, CheckCircle2, XCircle } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { NoteModal } from "@/components/notes/note-modal";
@@ -459,7 +454,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
 
         <div className="flex items-center gap-1 border-b border-slate-200 mb-5 overflow-x-auto">
           {TABS.filter((t) => !(isClient && t === "notes")).map((t) => (
-            <button key={t} onClick={() => setTab(t)} className={`relative px-3.5 py-2.5 text-[13px] font-medium capitalize whitespace-nowrap transition-colors ${tab === t ? "text-[#8B2E3A]" : "text-slate-500 hover:text-slate-800"}`}>
+            <button key={t} onClick={() => setTab(t)} className={`relative px-3.5 py-2.5 text-[13px] font-medium capitalize whitespace-nowrap transition-colors ${tab === t ? "text-[var(--select)]" : "text-slate-500 hover:text-slate-800"}`}>
               {t}{typeof tabCount[t] === "number" && tabCount[t]! > 0 && <span className="ml-1 text-[10px] text-slate-400">({tabCount[t]})</span>}
               {tab === t && <span className="absolute left-0 right-0 -bottom-px h-0.5 bg-[#8B2E3A] rounded-full" />}
             </button>
@@ -478,7 +473,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
               </div>
 
               <div className="grid grid-cols-1 gap-4">
-                <Card title="Why this account scored high" icon={<Sparkles size={14} className="text-[#8B2E3A]" />}>
+                <Card title="Why this account scored high" icon={<Radar size={14} className="text-[#8B2E3A]" />}>
                   {data.scoreReasons.length > 0 ? (
                     <ul className="space-y-2.5">
                       {data.scoreReasons.map((r, i) => (

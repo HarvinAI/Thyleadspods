@@ -118,7 +118,7 @@ export function ViewTabs<T extends string>({ value, onChange, tabs }: { value: T
 export function DbStat({ label, value, active, onClick, tone = "text-slate-900" }: { label: string; value: number | undefined; active: boolean; onClick: () => void; tone?: string }) {
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
-      className={cx("w-[260px] max-w-full text-left bg-white rounded-2xl border px-5 py-3.5 transition-colors", active ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/10" : "border-slate-200/80 hover:border-slate-300")}>
+      className={cx("w-[260px] max-w-full text-left bg-white rounded-2xl border px-5 py-3.5 transition-colors", active ? "border-[var(--select-border)] ring-2 ring-[var(--select-border)]" : "border-slate-200/80 hover:border-slate-300")}>
       <span className="block text-[13px] text-slate-500">{label}</span>
       <span className={cx("block text-[26px] font-bold leading-none mt-1.5 tabular-nums", tone)}>{value == null ? "…" : value.toLocaleString()}</span>
     </button>
@@ -179,7 +179,7 @@ function ExportAccountsModal({ total, selected, onExport, onClose }: { total: nu
   const count = scope === "selected" ? selected : total;
   const radio = (v: typeof scope, label: string, disabled = false) => (
     <label className={cx("flex items-center gap-3 text-[14px] cursor-pointer", disabled ? "text-slate-300 cursor-not-allowed" : "text-slate-700")}>
-      <input type="radio" disabled={disabled} checked={scope === v} onChange={() => setScope(v)} className="w-[18px] h-[18px] accent-[#8B2E3A]" />{label}
+      <input type="radio" disabled={disabled} checked={scope === v} onChange={() => setScope(v)} className="w-[18px] h-[18px] accent-[var(--select)]" />{label}
     </label>
   );
   async function go() {

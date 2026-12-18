@@ -125,7 +125,7 @@ function GlobalSearch() {
                     key={h.id}
                     onMouseEnter={() => setCursor(idx)}
                     onClick={() => go(h)}
-                    className={`w-full text-left px-4 py-2 flex items-center gap-3 ${idx === cursor ? "bg-[#8B2E3A]/5" : "hover:bg-slate-50"}`}
+                    className={`w-full text-left px-4 py-2 flex items-center gap-3 ${idx === cursor ? "bg-[var(--select-soft)]" : "hover:bg-slate-50"}`}
                   >
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-medium text-slate-800 truncate">{h.title}</span>
@@ -186,7 +186,7 @@ export function RangePicker({
             <button
               key={p.key}
               onClick={() => { onChange({ preset: p.key }); setOpen(false); }}
-              className={`w-full text-left px-3 py-2 text-sm rounded-lg transition-colors ${preset === p.key ? "bg-[#8B2E3A]/8 text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50"}`}
+              className={`w-full text-left px-3 py-2 text-sm rounded-lg transition-colors ${preset === p.key ? "bg-[var(--select-soft)] text-[var(--select)] font-semibold" : "text-slate-600 hover:bg-slate-50"}`}
             >
               {p.label}
             </button>

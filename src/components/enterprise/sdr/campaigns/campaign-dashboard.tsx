@@ -77,7 +77,7 @@ function Funnel({ stages }: { stages: Array<{ label: string; value: number; colo
         <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-white">
           {(["count", "conv"] as const).map((m) => (
             <button key={m} type="button" onClick={() => setMode(m)}
-              className={cx("h-8 px-3 rounded-md text-[12.5px] font-semibold", mode === m ? "bg-[#8B2E3A] text-white" : "text-slate-600 hover:text-slate-900")}>
+              className={cx("h-8 px-3 rounded-md text-[12.5px] font-semibold", mode === m ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "text-slate-600 hover:text-slate-900")}>
               {m === "count" ? "Count" : "Conversion %"}
             </button>
           ))}
@@ -342,7 +342,7 @@ export default function CampaignDashboard({ channel, data, demo, tab, onTab, onA
             return (
               <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => onTab(t.key)}
                 className={cx("px-3.5 py-3 text-[13.5px] font-semibold border-b-2 -mb-px whitespace-nowrap transition-colors",
-                  on ? "border-[#8B2E3A] text-[#8B2E3A]" : "border-transparent text-slate-500 hover:text-slate-800")}>
+                  on ? "border-[var(--select-border)] text-[var(--select)]" : "border-transparent text-slate-500 hover:text-slate-800")}>
                 {t.label}
               </button>
             );

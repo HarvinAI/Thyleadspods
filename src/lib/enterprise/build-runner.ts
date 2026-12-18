@@ -453,7 +453,7 @@ export async function chargePremium(run: Run, accts: AcctDoc[]) {
   if (newlyScored.length) {
     const billed = run.counts.scoredBilled || 0, creditsSoFar = run.counts.scoringCredits || 0;
     const want = scoringCredits(billed + newlyScored.length) - creditsSoFar;
-    const got = want > 0 ? await spendUpTo(run.companyId, want, run.actor || "") : 0;
+    const got = want > 0 ? await spendUpTo(run.companyId, want, run.actor || "", { feature: "Lists", action: "Fit scoring", description: run.name }) : 0;
     const covered = Math.max(0, Math.min(newlyScored.length, (creditsSoFar + got) * CREDIT_RATES.companiesPerScoringCredit - billed));
     newlyScored.forEach((a, i) => {
       touched.add(a);
@@ -467,7 +467,7 @@ export async function chargePremium(run: Run, accts: AcctDoc[]) {
   if (due.length === 0 && touched.size === 0) return 0;
   const fits = (budget: number) => { let used = 0, k = 0; for (const d of due) { if (used + d.price > budget + 1e-9) break; used += d.price; k += 1; } return { used, k }; };
   const want = due.length ? fits((await walletOf(run.companyId, run.actor || "")).balance) : { used: 0, k: 0 };
-  const paidCredits = want.used > 0 ? await spendUpTo(run.companyId, want.used, run.actor || "") : 0;
+  const paidCredits = want.used > 0 ? await spendUpTo(run.companyId, want.used, run.actor || "", { feature: "Lists", action: "Research fields", description: run.name }) : 0;
   const { used: fieldUsed, k: n } = fits(paidCredits);
   if (paidCredits > fieldUsed) await refundCredits(run.companyId, 0, paidCredits - fieldUsed, run.actor || "");
   due.forEach(({ a, key }, i) => {
@@ -869,7 +869,7 @@ async function chargeLookalike(run: Run, n: number): Promise<number> {
   if (await hasUnlimitedLookalikes(run.companyId)) return n;
   const billed = run.counts.lookalikeBilled || 0, creditsSoFar = run.counts.lookalikeCredits || 0;
   const want = lookalikeCredits(billed + n) - creditsSoFar;
-  const got = want > 0 ? await spendUpTo(run.companyId, want, run.actor || "") : 0;
+  const got = want > 0 ? await spendUpTo(run.companyId, want, run.actor || "", { feature: "Lists", action: "Look-alike companies", description: run.name }) : 0;
   const blocks = Math.floor((creditsSoFar + got) / CREDIT_RATES.lookalikeBlock);
   const keep = blocks * CREDIT_RATES.lookalikeBlock - creditsSoFar;
   if (got > keep) await refundCredits(run.companyId, 0, got - keep, run.actor || "");

@@ -53,7 +53,7 @@ function Inner() {
           <div className="flex w-[300px] @min-[1300px]:w-[360px] bg-white rounded-t-2xl border border-b-0 border-slate-200/80 shrink-0">
             {(["email", "linkedin"] as const).map((c) => (
               <button key={c} type="button" onClick={() => go(c)}
-                className={cx("flex-1 h-12 text-[14.5px] font-semibold border-b-2 transition-colors", channel === c ? "text-[#8B2E3A] border-[#8B2E3A]" : "text-slate-600 border-transparent hover:text-slate-900")}>
+                className={cx("flex-1 h-12 text-[14.5px] font-semibold border-b-2 transition-colors", channel === c ? "text-[var(--select)] border-[var(--select-border)]" : "text-slate-600 border-transparent hover:text-slate-900")}>
                 {c === "email" ? "Email" : "LinkedIn"}
               </button>
             ))}

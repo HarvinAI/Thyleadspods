@@ -144,7 +144,7 @@ export default function WatchlistIcp({ id }: { id: string }) {
                 return (
                   <button key={c.key} type="button" onClick={() => toggleCategory(c.key)} aria-pressed={on}
                     className={cx("inline-flex items-center gap-2.5 h-12 px-5 rounded-xl border text-[14px] transition-colors",
-                      on ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50")}>
+                      on ? "border-[var(--select-border)] bg-[var(--select-soft)] text-[var(--select)] font-semibold" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50")}>
                     {on ? <Check size={16} strokeWidth={2.6} /> : <Icon size={16} className="text-slate-500" />}
                     {c.label}
                   </button>

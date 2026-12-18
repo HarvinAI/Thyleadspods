@@ -120,7 +120,7 @@ export default function HarvinSignature() {
               </label>
             ))}
             <label className="flex items-center gap-2 pt-1 text-sm text-slate-700">
-              <input type="checkbox" checked={form.disclaimer} onChange={(e) => setForm({ ...form, disclaimer: e.target.checked })} className="accent-[#8B2E3A]" />
+              <input type="checkbox" checked={form.disclaimer} onChange={(e) => setForm({ ...form, disclaimer: e.target.checked })} className="accent-[var(--select)]" />
               Include confidentiality note
             </label>
           </div>

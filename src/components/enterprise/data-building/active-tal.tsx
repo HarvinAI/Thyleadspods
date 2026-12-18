@@ -6,10 +6,7 @@ import WatchlistButton from "@/components/enterprise/data-building/watchlist-but
 import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  Building2, Download, Eye, Flag, MoreHorizontal, MoreVertical, Plus, Radio, Repeat, Search, ShieldBan, Shuffle,
-  ShieldCheck, Sparkles, Target, UserCog, UserMinus, Users, X,
-} from "lucide-react";
+import { Building2, Download, Eye, Flag, MoreHorizontal, MoreVertical, Plus, Radio, Repeat, Search, ShieldBan, Shuffle, ShieldCheck, Target, UserCog, UserMinus, Users, X, Lightbulb, Radar } from "lucide-react";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, fmtAgo, inputCls } from "@/components/enterprise/sdr/accounts/ui";
@@ -115,7 +112,7 @@ export function FiltersPanel({ options, profiles, value, onApply, onClose, inclu
   const o = options;
   const SECTIONS: Array<{ key: string; label: string; icon: React.ComponentType<{ size?: number }> }> = [
     { key: "profile", label: "Company Profile", icon: Building2 },
-    { key: "intel", label: "Harvin Intelligence", icon: Sparkles },
+    { key: "intel", label: "Harvin Intelligence", icon: Radar },
     { key: "owner", label: "Ownership", icon: Users },
     { key: "stake", label: "People coverage", icon: UserCog },
     { key: "engage", label: "Engagement", icon: Radio },
@@ -133,7 +130,7 @@ export function FiltersPanel({ options, profiles, value, onApply, onClose, inclu
             const Icon = s.icon;
             return (
               <button key={s.key} type="button" onClick={() => setSec(s.key)}
-                className={cx("flex items-center gap-3 h-11 px-3.5 rounded-xl text-[13.5px] font-semibold whitespace-nowrap text-left", sec === s.key ? "bg-[#FAEFF1] text-[#8B2E3A]" : "text-slate-600 hover:bg-slate-50")}>
+                className={cx("flex items-center gap-3 h-11 px-3.5 rounded-xl text-[13.5px] font-semibold whitespace-nowrap text-left", sec === s.key ? "bg-[var(--select-soft)] text-[var(--select)]" : "text-slate-600 hover:bg-slate-50")}>
                 <Icon size={17} />{s.label}
               </button>
             );
@@ -232,9 +229,9 @@ function AssignModal({ ctx, rows, owners, onClose, onDone }: { ctx: Ctx; rows: R
         <div className="space-y-5">
           <p className="text-[14px] font-bold text-slate-900">Assignment options</p>
           <div className="grid grid-cols-1 @min-[480px]:grid-cols-[minmax(0,1fr)_240px] gap-x-5 gap-y-4 items-center">
-            <label className="flex items-center gap-3 cursor-pointer"><input type="radio" checked={mode === "one"} onChange={() => setMode("one")} className="w-5 h-5 accent-[#8B2E3A]" /><span className="text-[14px] font-semibold text-slate-800">Assign all to one SDR</span></label>
+            <label className="flex items-center gap-3 cursor-pointer"><input type="radio" checked={mode === "one"} onChange={() => setMode("one")} className="w-5 h-5 accent-[var(--select)]" /><span className="text-[14px] font-semibold text-slate-800">Assign all to one SDR</span></label>
             <Dropdown value={sdr} onChange={setSdr} disabled={mode !== "one"} ariaLabel="Select SDR" className="rounded-xl" options={[...owners.map((o) => ({ value: o.email, label: o.name })), { value: "unassigned", label: "Unassigned" }]} />
-            <label className="flex items-start gap-3 cursor-pointer"><input type="radio" checked={mode === "distribute"} onChange={() => setMode("distribute")} className="w-5 h-5 mt-0.5 accent-[#8B2E3A]" />
+            <label className="flex items-start gap-3 cursor-pointer"><input type="radio" checked={mode === "distribute"} onChange={() => setMode("distribute")} className="w-5 h-5 mt-0.5 accent-[var(--select)]" />
               <span><span className="block text-[14px] font-semibold text-slate-800">Distribute across team</span><span className="block text-[12.5px] text-slate-500">Split companies across your SDRs</span></span></label>
             <Dropdown value={strategy} onChange={(v) => setStrategy(v as "even" | "balance")} disabled={mode !== "distribute"} ariaLabel="Distribution" className="rounded-xl" options={[{ value: "even", label: "Evenly" }, { value: "balance", label: "Balance by current load" }]} />
           </div>
@@ -243,7 +240,7 @@ function AssignModal({ ctx, rows, owners, onClose, onDone }: { ctx: Ctx; rows: R
               {owners.map((o) => {
                 const on = team.includes(o.email);
                 return <button key={o.email} type="button" onClick={() => setTeam((t) => (on ? t.filter((x) => x !== o.email) : [...t, o.email]))}
-                  className={cx("inline-flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-full border text-[13px] font-semibold", on ? "border-[#E9C3C8] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-500")}>
+                  className={cx("inline-flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-full border text-[13px] font-semibold", on ? "border-[#E9C3C8] bg-[var(--select-soft)] text-[var(--select)]" : "border-slate-200 text-slate-500")}>
                   <Avatar name={o.name} size={24} />{o.name}</button>;
               })}
             </div>
@@ -277,7 +274,7 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
   const cost = scope === "all" ? total : scope === "filtered" ? filtered : selected.length;
   const radio = (v: typeof scope, label: string, disabled = false) => (
     <label className={cx("flex items-center gap-3 text-[14px] cursor-pointer", disabled ? "text-slate-300" : "text-slate-700")}>
-      <input type="radio" disabled={disabled} checked={scope === v} onChange={() => setScope(v)} className="w-[18px] h-[18px] accent-[#8B2E3A]" />{label}
+      <input type="radio" disabled={disabled} checked={scope === v} onChange={() => setScope(v)} className="w-[18px] h-[18px] accent-[var(--select)]" />{label}
     </label>
   );
   return (
@@ -310,7 +307,7 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
             <p className="text-[14px] font-bold text-slate-900 mb-2.5">Format</p>
             <div className="flex gap-6">
               {(["csv", "xlsx"] as const).map((f) => (
-                <label key={f} className="flex items-center gap-2.5 text-[14px] text-slate-700 cursor-pointer"><input type="radio" checked={format === f} onChange={() => setFormat(f)} className="w-[18px] h-[18px] accent-[#8B2E3A]" />{f.toUpperCase()}</label>
+                <label key={f} className="flex items-center gap-2.5 text-[14px] text-slate-700 cursor-pointer"><input type="radio" checked={format === f} onChange={() => setFormat(f)} className="w-[18px] h-[18px] accent-[var(--select)]" />{f.toUpperCase()}</label>
               ))}
             </div>
           </div>
@@ -513,7 +510,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
         )}
 
         {data && k?.all === 0 ? (
-          <EmptyState icon={<Sparkles size={26} />} title="Your Target List is empty"
+          <EmptyState icon={<Target size={26} />} title="Your Target List is empty"
             body="Add the companies you want your team to work on. Choose top matches from recommendations, search your database or upload a file."
             action={<><Btn variant="primary" size="sm" onClick={() => ctx.go("candidates", { status: "relevant" })}>Review recommendations</Btn><Btn size="sm" onClick={() => setModal("add")} icon={<Plus size={14} />}>Add companies</Btn></>} />
         ) : (

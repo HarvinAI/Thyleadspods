@@ -517,7 +517,7 @@ function MembersPage() {
           { label: "Pending requests", value: pending.length, icon: Clock, go: "" },
         ].map((c) => (
           <button key={c.label} type="button" disabled={!c.go} onClick={() => c.go && setView(c.go as typeof view)}
-            className={`text-left rounded-2xl border bg-white px-4 py-3.5 transition-colors ${c.go && view === c.go ? "border-[#8B2E3A]/40 ring-2 ring-[#8B2E3A]/10" : "border-slate-200"} ${c.go ? "hover:border-slate-300" : "cursor-default"} ${c.label === "Pending requests" && c.value > 0 ? "border-amber-300 bg-amber-50/60" : ""}`}>
+            className={`text-left rounded-2xl border bg-white px-4 py-3.5 transition-colors ${c.go && view === c.go ? "border-[var(--select-border)] ring-2 ring-[var(--select-border)]" : "border-slate-200"} ${c.go ? "hover:border-slate-300" : "cursor-default"} ${c.label === "Pending requests" && c.value > 0 ? "border-amber-300 bg-amber-50/60" : ""}`}>
             <p className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5"><c.icon size={13} className="text-slate-400" /> {c.label}</p>
             <p className="text-[24px] font-bold text-slate-900 tabular-nums mt-1 leading-none">{c.value}</p>
           </button>

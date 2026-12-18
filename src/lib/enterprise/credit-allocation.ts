@@ -66,9 +66,11 @@ export async function releaseFor(companyId: string, actor: string, amount: numbe
   await CreditAllocation.updateOne({ companyId, email: e, used: { $gt: 0 } }, [{ $set: { used: { $max: [0, { $subtract: ["$used", amount] }] } } }], { updatePipeline: true });
 }
 
-export async function recordSpend(companyId: string, actor: string, amount: number, periodKey: string): Promise<void> {
+export type SpendMeta = { feature: string; action: string; description?: string };
+
+export async function recordSpend(companyId: string, actor: string, amount: number, periodKey: string, meta?: SpendMeta): Promise<void> {
   if (!amount) return;
-  await CreditSpend.create({ companyId, actor: String(actor || "").trim().toLowerCase(), amount, periodKey }).catch(() => undefined);
+  await CreditSpend.create({ companyId, actor: String(actor || "").trim().toLowerCase(), amount, periodKey, feature: meta?.feature || "", action: meta?.action || "", description: String(meta?.description || "").slice(0, 200) }).catch(() => undefined);
 }
 
 export async function spentByActor(companyId: string, periodKey: string): Promise<Map<string, number>> {

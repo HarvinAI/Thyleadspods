@@ -166,7 +166,7 @@ export default function CampaignSettingsPanel({
                   key={t.key}
                   onClick={() => setTab(t.key)}
                   className={`w-full flex items-center gap-2 px-3 py-2 text-[12.5px] rounded-lg transition-colors text-left ${
-                    active ? "bg-[#8B2E3A] text-white font-semibold shadow-sm" : "text-slate-700 hover:bg-slate-100"
+                    active ? "bg-[var(--select-fill)] text-[var(--select-ink)] font-semibold shadow-sm" : "text-slate-700 hover:bg-slate-100"
                   }`}
                 >
                   <Icon size={13} className="shrink-0" />
@@ -310,7 +310,7 @@ function SequenceTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
             <button
               type="button"
               onClick={() => setViewMode("preview")}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 ${viewMode === "preview" ? "bg-[#8B2E3A] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 ${viewMode === "preview" ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "bg-white text-slate-600 hover:bg-slate-50"}`}
               title="See how the recipient will read the email"
             >
               <Eye size={11} /> Client view
@@ -318,7 +318,7 @@ function SequenceTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
             <button
               type="button"
               onClick={() => setViewMode("source")}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 border-l border-slate-200 ${viewMode === "source" ? "bg-[#8B2E3A] text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 border-l border-slate-200 ${viewMode === "source" ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "bg-white text-slate-600 hover:bg-slate-50"}`}
               title="Edit raw HTML"
             >
               <Code size={11} /> HTML source
@@ -496,7 +496,7 @@ function ScheduleTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlead
             const on = days.has(d.value);
             return (
               <button key={d.value} type="button" onClick={() => toggleDay(d.value)} className={`px-3 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${
-                on ? "bg-[#8B2E3A] text-white border-[#8B2E3A]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                on ? "bg-[var(--select-fill)] text-[var(--select-ink)] border-[var(--select-border)]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
               }`}>{d.label}</button>
             );
           })}
@@ -620,8 +620,8 @@ function MailboxesTab({ smartleadCampaignId, actorEmail, onChanged }: { smartlea
             const wasAssigned = assigned.has(a.id);
             const rep = a.warmup_details?.warmup_reputation || "";
             return (
-              <label key={a.id} className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-slate-50/80 ${checked ? "bg-[#FAEFF1]/30" : ""}`}>
-                <input type="checkbox" checked={checked} onChange={() => toggle(a.id)} className="h-4 w-4 accent-[#8B2E3A]" />
+              <label key={a.id} className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer hover:bg-slate-50/80 ${checked ? "bg-[var(--select-soft)]" : ""}`}>
+                <input type="checkbox" checked={checked} onChange={() => toggle(a.id)} className="h-4 w-4 accent-[var(--select)]" />
                 <div className="flex-1 min-w-0">
                   <p className="text-[13px] font-semibold text-slate-900 truncate">{a.from_email || `#${a.id}`}</p>
                   <p className="text-[11px] text-slate-500 truncate">
@@ -711,7 +711,7 @@ function LeadsTab({ smartleadCampaignId, projectId, actorEmail, onChanged }: { s
             const active = source === t.key;
             return (
               <button key={t.key} onClick={() => setSource(t.key)} className={`w-full flex items-center gap-2 px-3 py-2 text-[12.5px] rounded-lg transition-colors ${
-                active ? "bg-[#8B2E3A] text-white font-semibold" : "text-slate-700 hover:bg-slate-100"
+                active ? "bg-[var(--select-fill)] text-[var(--select-ink)] font-semibold" : "text-slate-700 hover:bg-slate-100"
               }`}>
                 <Icon size={13} /> {t.label}
               </button>
@@ -831,8 +831,8 @@ function ExistingPanel({ projectId, actorEmail, onStage }: { projectId: string; 
             const checked = picked.has(r.id);
             const email = emailKey ? r.extras?.[emailKey] : Object.values(r.extras || {}).find((v) => /^[^\s@]+@[^\s@]+/.test(String(v)));
             return (
-              <label key={r.id} className={`flex items-center gap-3 px-3 py-1.5 cursor-pointer hover:bg-slate-50 ${checked ? "bg-[#FAEFF1]/30" : ""}`}>
-                <input type="checkbox" checked={checked} onChange={() => toggle(r.id)} className="h-3.5 w-3.5 accent-[#8B2E3A]" />
+              <label key={r.id} className={`flex items-center gap-3 px-3 py-1.5 cursor-pointer hover:bg-slate-50 ${checked ? "bg-[var(--select-soft)]" : ""}`}>
+                <input type="checkbox" checked={checked} onChange={() => toggle(r.id)} className="h-3.5 w-3.5 accent-[var(--select)]" />
                 <span className="text-[12px] text-slate-700 truncate">{String(email || "—")}</span>
               </label>
             );
@@ -1003,7 +1003,7 @@ function StatusTab({ smartleadCampaignId, actorEmail, onChanged }: { smartleadCa
     kind === "paused" ? "bg-amber-100 text-amber-800 border-amber-200" :
     kind === "stopped" ? "bg-rose-100 text-rose-800 border-rose-200" :
     kind === "completed" ? "bg-slate-200 text-slate-700 border-slate-300" :
-    kind === "draft" ? "bg-[#F2D6DA] text-[#8B2E3A] border-[#E7B2B9]" :
+    kind === "draft" ? "bg-[#F2D6DA] text-[var(--select)] border-[#E7B2B9]" :
     "bg-slate-100 text-slate-600 border-slate-200";
   const StatusIcon = kind === "active" ? Play : kind === "paused" ? Pause : kind === "stopped" ? Square : Power;
   const isActive = kind === "active";

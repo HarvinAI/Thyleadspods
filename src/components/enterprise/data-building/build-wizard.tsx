@@ -1,13 +1,14 @@
 "use client";
 
 import { withBase } from "@/lib/base-path";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, Loader2, Plus } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, Check, ChevronDown, Loader2, Pencil, Plus, Search } from "lucide-react";
+import CompanyAvatar from "@/components/company-avatar";
 import { cx } from "@/components/enterprise/head/kit";
 import { useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
 import IcpForm, { CRITERION_ADDON, EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile, targetingErrors, withFreeCriteria, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
 import SheetCard, { ACCT_PREFIX, canonicalRows, coverage, fieldsFor, uploadProblems, type SheetUpload } from "@/components/enterprise/data-building/column-mapper";
-import CompanyProfile, { NewCompany, SellsToPicker, useCompanyContext } from "@/components/enterprise/data-building/company-profile";
+import CompanyProfile, { NewCompany, SellsToPicker, useCompanyContext, type CompanyProfileRow } from "@/components/enterprise/data-building/company-profile";
 import { sellsToOf } from "@/lib/enterprise/data-building-rules";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { ACCOUNT_FIELDS, DEFAULT_TITLES, LEAD_FIELDS, PREMIUM_CHECK_ACCOUNTS, estimateMinutes, normDomain, premiumPrice, resolveColumn } from "@/lib/enterprise/build-fields";
@@ -74,35 +75,8 @@ function SecondaryButton({ children, onClick }: { children: ReactNode; onClick: 
   return <button type="button" onClick={onClick} className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-md border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50">{children}</button>;
 }
 
-function Stepper({ steps, step, maxStep, locked, onGo, openFrom = Infinity }: { steps: Step[]; step: number; maxStep: number; locked: boolean; onGo: (i: number) => void; openFrom?: number }) {
-  return (
-    <nav aria-label="Steps" className="mb-6 overflow-x-auto">
-      <ol className="flex items-center gap-2 min-w-max">
-        {steps.map((s, i) => {
-          const on = i === step, done = i < step || (i <= maxStep && i !== step), can = locked ? i === step || (i >= openFrom && i <= maxStep) : i <= maxStep;
-          return (
-            <li key={s.key} className="flex items-center gap-2">
-              <button type="button" disabled={!can} onClick={() => onGo(i)} aria-current={on ? "step" : undefined} title={s.sub}
-                className={cx("inline-flex items-center gap-2 h-8 pl-1 pr-2 rounded-md text-[13px] disabled:cursor-default", can && !on && "hover:bg-slate-100")}>
-                <span className={cx("w-5 h-5 rounded-full grid place-items-center text-[11px] font-semibold shrink-0",
-                  on ? "bg-slate-900 text-white" : done ? "bg-emerald-600 text-white" : "border border-slate-300 text-slate-400")}>
-                  {done && !on ? <Check size={11} strokeWidth={3} /> : i + 1}
-                </span>
-                <span className={cx("whitespace-nowrap", on ? "font-semibold text-slate-900" : done ? "text-slate-700" : "text-slate-400")}>{s.title}</span>
-              </button>
-              {i < steps.length - 1 && <span className="w-8 h-px bg-slate-200 shrink-0" />}
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
-  );
-}
-
-
 export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = "", onExit, onStarted }: { ctx: Ctx; journey: "enrich" | "generate"; fromRun?: string; lookalike?: string; onExit: () => void; onStarted: (id: string) => void }) {
   const [step, setStep] = useState(0);
-  const [maxStep, setMaxStep] = useState(0);
   const [icp, setIcp] = useState<IcpDraft>(journey === "generate" ? { ...EMPTY_ICP, criteria: [] } : EMPTY_ICP);
   const [accounts, setAccounts] = useState<SheetUpload | null>(null);
   const [leads, setLeads] = useState<SheetUpload | null>(null);
@@ -162,9 +136,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
   const steps: Step[] = journey === "generate"
     ? [
       { key: "target", title: "Target companies", sub: "Who to find" },
-      { key: "review", title: "Review", sub: "Harvin finds and scores the companies" },
-      { key: "pick", title: "Pick companies", sub: "Choose which companies get people" },
-      { key: "leads", title: "People", sub: "Job titles, location and details" },
+      { key: "review", title: "Review", sub: "Harvin finds the companies" },
     ]
     : noPeople
       ? [
@@ -237,7 +209,6 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
   function goTo(n: number) {
     for (let i = 0; i < n; i++) if (!validate(steps[i].key)) { setStep(i); return; }
     setStep(n);
-    setMaxStep((m) => Math.max(m, n));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -265,7 +236,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
       missing: (kind === "accounts" ? acctCov : leadCov).filter((c) => c.pct < 100).map((c) => c.label),
     } : null;
     const body = journey === "generate"
-      ? { journey, scoring: scoreAccounts, leadMode: "selected", profileId: final.profileId, icp: { ...final, titles: [], description: final.customerProfile, leadLocations: [], leadsPerAccount: perAccount }, ...(addons.length ? { fields: { accounts: [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...addons], leads: [] } } : {}), profileFields: { leads: [], accounts: [] } }
+      ? { journey, scoring: false, leadMode: "selected", profileId: final.profileId, icp: { ...final, titles: [], description: final.customerProfile, leadLocations: [], leadsPerAccount: perAccount }, ...(addons.length ? { fields: { accounts: [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...addons], leads: [] } } : {}), profileFields: { leads: [], accounts: [] } }
       : {
         journey, scoring, profileId: "", leadMode: noPeople ? "none" : scoring ? leadMode : "all",
         icp: { titles: noPeople ? [] : titles, leadLocations: leadCodes, leadsPerAccount: perAccount },
@@ -289,8 +260,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
     }
     ctx.refresh();
     if (needSellsTo) setCtxVersion((v) => v + 1);
-    if (pickMode) { setRunId(String(j.id)); setStep(3); setMaxStep(3); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
-    if (journey === "generate") { setRunId(String(j.id)); setStep(2); setMaxStep(2); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if (pickMode) { setRunId(String(j.id)); setStep(3); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     onStarted(String(j.id));
   }
 
@@ -313,11 +283,11 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
   );
   const isLast = cur === "review";
   const nextLabel = isLast
-    ? journey === "generate" ? (runId ? "Back to companies" : "Find companies") : noPeople ? (skipLeads ? "Score companies" : "Start enrichment") : pickMode ? (runId ? "Back to company picker" : "Score companies") : "Start enrichment"
+    ? journey === "generate" ? "Find companies" : noPeople ? (skipLeads ? "Score companies" : "Start enrichment") : pickMode ? (runId ? "Back to company picker" : "Score companies") : "Start enrichment"
     : "Continue";
 
   const peopleBlock = (
-    <section className={cx("rounded-lg border px-4 py-3 flex flex-wrap items-center gap-3", skipLeads ? "border-[#8B2E3A]/40 bg-[#8B2E3A]/5" : "border-slate-200")}>
+    <section className={cx("rounded-lg border px-4 py-3 flex flex-wrap items-center gap-3", skipLeads ? "border-[var(--select-border)] bg-[var(--select-soft)]" : "border-slate-200")}>
       <span className="min-w-0 flex-1">
         <span className="block text-[13.5px] font-medium text-slate-900">{skipLeads ? "Skipping people search" : "Find people at each company"}</span>
         <span className="block text-[12.5px] text-slate-500">{skipLeads ? "Harvin only fills company details and scores each company. You can find people later from the list." : "Harvin finds the people you choose next, following your job title order."}</span>
@@ -345,33 +315,16 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
         <button type="button" onClick={onExit} className="inline-flex items-center gap-1.5 text-[13px] text-slate-500 hover:text-slate-900"><ArrowLeft size={14} />Data Building</button>
         <HeadCorner />
       </div>
-      <div className="mb-4">
-        <h1 className="text-[22px] leading-tight font-semibold tracking-tight text-slate-900">{journey === "enrich" ? "Enrich existing data" : "Create a new list"}</h1>
-        <p className="text-[13.5px] text-slate-500 mt-1">{journey === "enrich" ? "Upload companies or people. Harvin fills missing data, finds the right contacts and, if you choose, scores every company." : "Describe your ideal companies. Harvin finds and scores them, then surfaces the right contacts."}</p>
-      </div>
-      {company.profiles.length > 0 && !runId && (
-        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-slate-200 bg-white px-4 py-3">
-          <span className="text-[13px] font-medium text-slate-700">Building this list for</span>
-          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Company this list is for">
-            {company.profiles.map((p) => {
-              const on = forProfile?.id === p.id;
-              return (
-                <button key={p.id} type="button" role="radio" aria-checked={on} onClick={() => setForCompany(p.id)} disabled={!p.context.overview}
-                  title={p.context.overview ? undefined : "Fill in this Company Profile first"}
-                  className={cx("inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-[13px] font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed",
-                    on ? "border-[#8B2E3A] bg-[#8B2E3A]/10 text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900")}>
-                  {on && <Check size={13} strokeWidth={2.5} />}{p.own ? `${p.name} (you)` : p.name}
-                </button>
-              );
-            })}
-            {company.data?.head && (
-              <button type="button" onClick={() => { setAddingProfile(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-dashed border-slate-300 text-[13px] font-medium text-slate-600 hover:border-[#8B2E3A] hover:text-[#8B2E3A]">
-                <Plus size={13} />Add a company profile
-              </button>
-            )}
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 mb-5">
+        <div className="min-w-0">
+          <h1 className="text-[22px] leading-tight font-semibold tracking-tight text-slate-900">{journey === "enrich" ? "Enrich existing data" : "Create a new list"}</h1>
+          {journey === "enrich" && <p className="text-[13.5px] text-slate-500 mt-1">Upload companies or people. Harvin fills missing data, finds the right contacts and, if you choose, scores every company.</p>}
         </div>
-      )}
+        {company.profiles.length > 0 && !runId && forProfile && (
+          <ForCompanyPicker profiles={company.profiles} selected={forProfile} onPick={setForCompany}
+            onAdd={company.data?.head ? () => { setAddingProfile(true); window.scrollTo({ top: 0, behavior: "smooth" }); } : undefined} />
+        )}
+      </div>
 
       {needSellsTo && !runId && forProfile && (
         <div className="mb-4 rounded-lg border border-[#8B2E3A]/40 bg-[#8B2E3A]/[0.04] px-4 py-3.5">
@@ -381,7 +334,6 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
         </div>
       )}
 
-      <Stepper steps={steps} step={step} maxStep={maxStep} locked={!!runId} openFrom={journey === "generate" ? 2 : Infinity} onGo={(i) => (runId ? (setStep(i), window.scrollTo({ top: 0, behavior: "smooth" })) : goTo(i))} />
 
       <div className="min-w-0 space-y-4">
         {cur === "upload" && (
@@ -423,7 +375,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
         )}
 
         {cur === "pick" && runId && (journey === "generate"
-          ? <BuildPick ctx={ctx} runId={runId} onDone={() => onStarted(runId)} onPicked={(d) => { setChosen(d); setStep(3); setMaxStep(3); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
+          ? <BuildPick ctx={ctx} runId={runId} onDone={() => onStarted(runId)} onPicked={(d) => { setChosen(d); setStep(3); window.scrollTo({ top: 0, behavior: "smooth" }); }} />
           : <BuildPick ctx={ctx} runId={runId} onDone={() => onStarted(runId)} />)}
 
         {cur === "leads" && runId && (
@@ -442,29 +394,50 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
         )}
 
         {cur === "review" && (
-          <>
-            {journey === "generate" ? (
-              <>
-                <Section title="Target companies">
-                  <dl>
-                    <Row k="Industries" v={final.industries.join(", ")} />
-                    {(final.locations.length > 0 || final.excludeLocations.length > 0) && <Row k="Company Location" v={[final.locations.join(", "), final.excludeLocations.length ? `Excluding ${final.excludeLocations.join(", ")}` : ""].filter(Boolean).join(" · ")} />}
-                    {(final.staffLocations.length > 0 || (final.excludeStaffLocations || []).length > 0) && <Row k="Workforce location" v={[final.staffLocations.length ? `${final.staffLocations.join(", ")}${(final.staffMinPct ?? 10) > 10 ? ` (at least ${final.staffMinPct}% of staff)` : ""}` : "", (final.excludeStaffLocations || []).length ? `Excluding ${final.excludeStaffLocations.join(", ")}${(final.staffMinPct ?? 10) > 10 ? ` (${final.staffMinPct}% or more of staff)` : ""}` : ""].filter(Boolean).join(" · ")} />}
-                    {range(final.sizeMin, final.sizeMax) && <Row k="Company size" v={range(final.sizeMin, final.sizeMax, false, " employees")} />}
-                    {range(final.revenueMin, final.revenueMax) && <Row k="Annual revenue" v={range(final.revenueMin, final.revenueMax, true)} />}
-                    {range(final.mauMin, final.mauMax) && <Row k="MAU" v={range(final.mauMin, final.mauMax)} />}
-                    {final.fundingStages.length > 0 && <Row k="Funding stage" v={final.fundingStages.join(", ")} />}
-                    {sellsToOf(pickedSellsTo || forProfile?.context.sellsTo) && <Row k="Business model" v={<>{sellsToOf(pickedSellsTo || forProfile?.context.sellsTo).split(",").join(", ")} companies only<br /><span className="text-slate-500 text-[12.5px]">From the Company Profile. Other business models are moved to Excluded.</span></>} />}
-                    {range(final.storesMin, final.storesMax) && <Row k="Store count" v={range(final.storesMin, final.storesMax)} />}
-                    {final.categories.length > 0 && <Row k="Category" v={final.categories.join(", ")} />}
-                    {addons.length > 0 && <Row k="Premium columns" v={<>{addonLabels.join(", ")}<br /><span className="text-slate-500 text-[12.5px]">{addons.map((k) => `${ACCOUNT_FIELDS.find((f) => f.key === k)?.label} ${premiumPrice(k)}`).join(" + ")} credit{addons.reduce((n, k) => n + premiumPrice(k), 0) === 1 ? "" : "s"} per account where a value is found.</span></>} />}
-                    <Row k={forProfile && !forProfile.own ? "Built for" : "Your company"} v={<>{forProfile && !forProfile.own ? <><span className="font-medium">{forProfile.name}</span><br />{forProfile.context.overview}</> : company.context.overview}<br /><span className="text-slate-500 text-[12.5px]">From the Company Profile.</span></>} />
-                  </dl>
-                </Section>
-
-              </>
-            ) : (
-              <Section title="Uploaded data">
+          <div className="grid grid-cols-1 @min-[1000px]:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
+            <div className="min-w-0 space-y-5">
+              {journey === "generate" ? (
+                <section className="rounded-xl border border-slate-200 bg-white">
+                  <div className="flex items-center justify-between gap-3 px-6 pt-5 pb-4">
+                    <div>
+                      <h2 className="text-[16px] text-slate-900">Target companies</h2>
+                      <p className="mt-0.5 text-[13px] text-slate-500">{icp.lookalike ? `Companies like ${icp.lookalike.name || icp.lookalike.domain}` : "Who Harvin will look for"}</p>
+                    </div>
+                    <button type="button" onClick={() => setStep(0)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50"><Pencil size={13} />Edit</button>
+                  </div>
+                  <div className="px-6 pb-6 grid grid-cols-1 @min-[640px]:grid-cols-2 gap-3">
+                    {([
+                      ["Industries", final.industries.join(", ") || "Any"],
+                      ["Company size", range(final.sizeMin, final.sizeMax, false, " employees") || "Any size"],
+                      ["Company location", [final.locations.join(", "), final.excludeLocations.length ? `Excluding ${final.excludeLocations.join(", ")}` : ""].filter(Boolean).join(" · ") || "Anywhere"],
+                      ["Workforce location", [final.staffLocations.length ? `${final.staffLocations.join(", ")}${(final.staffMinPct ?? 10) > 10 ? ` (at least ${final.staffMinPct}% of staff)` : ""}` : "", (final.excludeStaffLocations || []).length ? `Excluding ${final.excludeStaffLocations.join(", ")}` : ""].filter(Boolean).join(" · ") || "Anywhere"],
+                      ...(range(final.revenueMin, final.revenueMax) ? [["Annual revenue", range(final.revenueMin, final.revenueMax, true)]] : []),
+                      ...(range(final.mauMin, final.mauMax) ? [["MAU", range(final.mauMin, final.mauMax)]] : []),
+                      ...(range(final.storesMin, final.storesMax) ? [["Store count", range(final.storesMin, final.storesMax)]] : []),
+                      ...(final.fundingStages.length ? [["Funding stage", final.fundingStages.join(", ")]] : []),
+                      ...(final.categories.length ? [["Category", final.categories.join(", ")]] : []),
+                      ...(sellsToOf(pickedSellsTo || forProfile?.context.sellsTo) ? [["Business model", `${sellsToOf(pickedSellsTo || forProfile?.context.sellsTo).split(",").join(", ")} companies only`]] : []),
+                    ] as Array<[string, string]>).map(([k, v]) => (
+                      <div key={k} className="rounded-xl bg-slate-50 px-4 py-3 min-w-0">
+                        <p className="text-[12.5px] text-slate-500">{k}</p>
+                        <p className="mt-0.5 text-[14px] text-slate-900 break-words">{v}</p>
+                      </div>
+                    ))}
+                    {addons.length > 0 && (
+                      <div className="@min-[640px]:col-span-2 rounded-xl bg-slate-50 px-4 py-3">
+                        <p className="text-[12.5px] text-slate-500">Premium columns</p>
+                        <p className="mt-0.5 text-[14px] text-slate-900">{addonLabels.join(", ")}</p>
+                        <p className="mt-0.5 text-[12px] text-slate-500">{addons.map((k) => `${ACCOUNT_FIELDS.find((f) => f.key === k)?.label} ${premiumPrice(k)}`).join(" + ")} credit{addons.reduce((n, k) => n + premiumPrice(k), 0) === 1 ? "" : "s"} per account where a value is found.</p>
+                      </div>
+                    )}
+                    <div className="@min-[640px]:col-span-2 rounded-xl border border-slate-200 px-4 py-3">
+                      <p className="text-[12.5px] text-slate-500">{forProfile && !forProfile.own ? `Built for ${forProfile.name}` : "Your company"} · from the Company Profile</p>
+                      <p className="mt-1 text-[13px] leading-relaxed text-slate-700 line-clamp-3">{forProfile && !forProfile.own ? forProfile.context.overview : company.context.overview}</p>
+                    </div>
+                  </div>
+                </section>
+              ) : (
+                <Section title="Uploaded data">
                 <dl>
                   {accounts && <Row k="Company file" v={<>{accounts.fileName} · {acctRows.length.toLocaleString()} accounts<br /><span className="text-slate-500 text-[12.5px]">{acctCov.filter((c) => c.column).map((c) => `${c.label} ← ${c.column}`).join(" · ")}</span></>} />}
                   {leads && <Row k="People file" v={<>{leads.fileName} · {leadRows.length.toLocaleString()} leads{fromLeads ? ` (${fromLeads} companies from leads)` : ""}<br /><span className="text-slate-500 text-[12.5px]">{leadCov.filter((c) => c.column).map((c) => `${c.label} ← ${c.column}`).join(" · ")}</span></>} />}
@@ -476,11 +449,14 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
                   {!leadsOnly && <Row k="Lead search" v={skipLeads ? "Skipped. Find people later from the list" : pickMode ? "Score first, then choose which accounts get leads" : "Find leads for every account"} />}
                 </dl>
                 <p className="text-[12.5px] text-slate-500 mt-3">Values Harvin can&apos;t confirm are marked as estimates. Anything it can&apos;t find stays empty.</p>
-              </Section>
-            )}
-            {(journey === "generate" || journey === "enrich") && (
-              <Section title="Fit scoring" sub={journey === "generate" ? "Choose whether Harvin scores each company it finds against your Target Profile." : `Choose whether Harvin scores each uploaded company against ${forProfile && !forProfile.own ? `${forProfile.name}'s` : "your"} Company Profile.`}>
-                <div role="radiogroup" aria-label="Fit scoring" className="grid grid-cols-1 @min-[720px]:grid-cols-2 gap-3">
+                </Section>
+              )}
+              {journey !== "generate" && <section className="rounded-xl border border-slate-200 bg-white">
+                <div className="px-6 pt-5 pb-4">
+                  <h2 className="text-[16px] text-slate-900">Fit scoring</h2>
+                  <p className="mt-0.5 text-[13px] text-slate-500">{journey === "generate" ? "Choose whether Harvin scores each company it finds against your Target Profile." : `Choose whether Harvin scores each uploaded company against ${forProfile && !forProfile.own ? `${forProfile.name}'s` : "your"} Company Profile.`}</p>
+                </div>
+                <div role="radiogroup" aria-label="Fit scoring" className="px-6 grid grid-cols-1 @min-[720px]:grid-cols-2 gap-3">
                   {([
                     { on: false, title: "Don't score", tag: "Free", body: journey === "generate" ? "Find the companies without a fit score. Harvin still puts the best matches at the top of the list." : "Fill in the missing details without a fit score." },
                     { on: true, title: "Score every company", tag: "Uses credits", body: "Each company gets a 0–100 fit score and the reason it fits, so you can sort and filter by fit." },
@@ -488,25 +464,26 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
                     const active = scoreAccounts === o.on;
                     return (
                       <button key={o.title} type="button" role="radio" aria-checked={active} onClick={() => setScoreAccounts(o.on)}
-                        className={cx("relative text-left rounded-xl border-2 p-4 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B2E3A]/40",
-                          active ? "border-[#8B2E3A] bg-[#8B2E3A]/[0.05]" : "border-slate-200 bg-white hover:border-slate-300")}>
+                        className={cx("relative text-left rounded-xl border px-4 py-4 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
+                          active ? "border-[var(--select-border)] bg-[var(--select-soft)] ring-1 ring-[var(--select-border)]" : "border-slate-200 bg-white hover:border-slate-300")}>
                         <span className="flex items-center gap-2.5">
-                          <span className={cx("grid place-items-center w-5 h-5 rounded-full border-2 shrink-0", active ? "border-[#8B2E3A]" : "border-slate-300")}>
-                            {active && <span className="w-2.5 h-2.5 rounded-full bg-[#8B2E3A]" />}
+                          <span className={cx("grid place-items-center w-5 h-5 rounded-full border-2 shrink-0", active ? "border-[var(--select-border)]" : "border-slate-300")}>
+                            {active && <span className="w-2.5 h-2.5 rounded-full bg-[var(--select)]" />}
                           </span>
-                          <span className="text-[14px] font-semibold text-slate-900">{o.title}</span>
-                          <span className={cx("ml-auto text-[11.5px] font-semibold rounded-full px-2 py-0.5", o.on ? "bg-amber-50 text-amber-700 border border-amber-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200")}>{o.tag}</span>
+                          <span className="text-[14px] text-slate-900">{o.title}</span>
+                          <span className="ml-auto inline-flex items-center h-6 px-2.5 rounded-md border border-slate-200 text-[11.5px] text-slate-600">{o.tag}</span>
                         </span>
-                        <span className="block text-[12.5px] text-slate-600 mt-2 pl-[30px]">{o.body}</span>
+                        <span className="block text-[12.5px] text-slate-500 mt-2 pl-[30px]">{o.body}</span>
                       </button>
                     );
                   })}
                 </div>
-                <p className="text-[12px] text-slate-500 mt-3">You can also score a finished list later from its page.</p>
-              </Section>
-            )}
-            <Section title="Expected output">
-              <dl>
+                <p className="px-6 pt-3 pb-5 text-[12.5px] text-slate-500">You can also score a finished list later from its page.</p>
+              </section>}
+            </div>
+            <aside className="rounded-xl border border-slate-200 bg-white @min-[1000px]:sticky @min-[1000px]:top-4">
+              <h2 className="px-6 pt-5 pb-1 text-[16px] text-slate-900">What you&apos;ll get</h2>
+              <dl className="px-6 pb-5 [&>div]:grid-cols-1 [&>div]:gap-0.5 [&>div]:py-3 [&_dt]:text-[12.5px] [&_dd]:text-[13.5px] [&_dd]:leading-relaxed">
                 {journey === "enrich" ? (
                   <>
                     <Row k="Accounts" v={`${allAccounts.toLocaleString()}, details filled${scoring ? " and each scored against your Company Profile" : ""}`} />
@@ -516,7 +493,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
                 ) : (
                   <>
                     <Row k="Accounts" v={`Every company that matches your Target Profile${scoreAccounts ? ", each scored 0–100" : ""}. Companies found by your other lists can appear again.`} />
-                    <Row k="Leads" v="None yet. After Harvin finds the accounts, you pick the ones you want and choose the job titles, people location and lead details." />
+                    <Row k="Leads" v="None yet. When the companies are found, name the list to save it, then select companies and choose Find people." />
                     <Row k="Excluded" v="Active customers, existing domains, Do Not Contact and your own company" />
                   </>
                 )}
@@ -524,8 +501,8 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
                 <Row k="Credits" v={<>{journey === "enrich" ? (creditCap + researchCap > 0 ? `Up to ${(creditCap + researchCap).toLocaleString()} credits` : emailGaps || phoneGaps ? "" : "No credits needed") + (creditCap + researchCap > 0 && (emailGaps || phoneGaps) ? ", plus " : "") + [emailGaps ? `${CREDIT_RATES.verifiedEmail} per email found` : "", phoneGaps ? `${CREDIT_RATES.phone} per phone found` : ""].filter(Boolean).join(" and ") : icp.lookalike ? [`Look-alikes: ${LOOKALIKE_RATE_TEXT}`, scoreAccounts ? SCORING_RATE_TEXT.replace(/^1/, "scoring: 1") : ""].filter(Boolean).join("; ") : company.plan.free ? "Free preview" : scoreAccounts ? SCORING_RATE_TEXT.replace(/^1/, "Scoring: 1") : "Finding companies is free"}<br /><span className="text-slate-500 text-[12.5px]">{journey === "enrich" ? enrichCreditNote : `Harvin finds up to ${DISCOVER_BATCH_SIZE.toLocaleString()} of the best-matching companies in the background${scoreAccounts ? " and scores them until your credits run out" : ""}. Finding people is free.${addons.length ? ` Your research criteria (${addonLabels.join(", ")}) also use credits per company where a value is found; the list needs enough credits for the first ${PREMIUM_CHECK_ACCOUNTS.toLocaleString()} companies to start.` : ""}`}</span></>} />
                 <Row k="Estimated time" v={`About ${estimate < 60 ? `${estimate} minutes` : `${Math.round(estimate / 6) / 10} hours`}. Runs in the background.${health.busy ? " The enrichment service is busy, so it may start a little later." : ""}${health.down ? " The enrichment service isn't responding. The job starts once it's available." : ""}`} />
               </dl>
-            </Section>
-          </>
+            </aside>
+          </div>
         )}
 
         {cur !== "pick" && cur !== "leads" && (
@@ -533,7 +510,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
             {step === 0 ? <SecondaryButton onClick={onExit}>Cancel</SecondaryButton> : <SecondaryButton onClick={() => setStep(step - 1)}><ArrowLeft size={14} />Back</SecondaryButton>}
             {isLast && pickMode && !runId && <span className="text-[12.5px] text-slate-500 mr-auto ml-1">Starts scoring now. No people are searched until you pick companies.</span>}
             <span className="inline-flex items-center gap-2">
-              {cur === "titles" && <SecondaryButton onClick={() => { setSkipLeads(true); setErrors({}); setMaxStep((m) => Math.max(m, 1)); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Skip finding people</SecondaryButton>}
+              {cur === "titles" && <SecondaryButton onClick={() => { setSkipLeads(true); setErrors({}); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Skip finding people</SecondaryButton>}
               <PrimaryButton onClick={isLast ? () => void submit() : () => goTo(step + 1)} busy={busy}>{nextLabel}</PrimaryButton>
             </span>
           </div>
@@ -564,4 +541,76 @@ function useHealth(actor: string) {
     return () => { off = true; };
   }, [actor]);
   return h;
+}
+
+
+function ForCompanyPicker({ profiles, selected, onPick, onAdd }: { profiles: CompanyProfileRow[]; selected: CompanyProfileRow; onPick: (id: string) => void; onAdd?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", h); document.addEventListener("keydown", k);
+    return () => { document.removeEventListener("mousedown", h); document.removeEventListener("keydown", k); };
+  }, [open]);
+  const needle = q.trim().toLowerCase();
+  const list = profiles.filter((p) => !needle || p.name.toLowerCase().includes(needle) || (p.domain || "").toLowerCase().includes(needle));
+  return (
+    <div className="min-w-0 max-w-full rounded-xl border border-slate-200 bg-white">
+      <div className="flex items-center gap-3 pl-2.5 pr-2 py-2">
+        <span className="theme-static shrink-0 grid place-items-center w-10 h-10 rounded-lg bg-white border border-slate-200"><CompanyAvatar domain={selected.domain} company={selected.name} size={30} /></span>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <p className="text-[17px] leading-tight font-semibold tracking-tight text-slate-900 truncate">{selected.name}</p>
+            {selected.own && <span className="shrink-0 text-[11px] font-medium px-1.5 py-0.5 rounded bg-[#8B2E3A]/10 text-[#8B2E3A]">Your company</span>}
+          </div>
+          {selected.domain && <p className="text-[12.5px] text-slate-500 truncate mt-0.5">{selected.domain}</p>}
+        </div>
+        <div ref={ref} className="relative shrink-0 ml-3 pl-3 border-l border-slate-200">
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={open}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50">
+            Switch<span className="text-slate-400 tabular-nums">· {profiles.length}</span><ChevronDown size={14} className={cx("text-slate-400 transition-transform", open && "rotate-180")} />
+          </button>
+          {open && (
+            <div className="absolute right-0 top-11 z-40 w-[340px] rounded-xl border border-slate-200 bg-white shadow-[0_12px_32px_rgba(15,23,42,0.16)] overflow-hidden">
+              <div className="p-2 border-b border-slate-100">
+                <label className="flex items-center gap-2 h-9 px-2.5 rounded-md border border-slate-200 bg-white focus-within:border-slate-400">
+                  <Search size={14} className="text-slate-400 shrink-0" />
+                  <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search companies" aria-label="Search companies" className="w-full bg-transparent text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
+                </label>
+              </div>
+              <ul role="listbox" aria-label="Company this list is for" className="max-h-[320px] overflow-auto py-1">
+                {list.map((p) => {
+                  const on = p.id === selected.id;
+                  const ready = !!p.context.overview.trim();
+                  return (
+                    <li key={p.id} role="option" aria-selected={on}>
+                      <button type="button" disabled={!ready} onClick={() => { onPick(p.id); setOpen(false); setQ(""); }}
+                        title={ready ? undefined : "Fill in this Company Profile first"}
+                        className={cx("w-full flex items-center gap-2.5 px-3 py-2 text-left disabled:opacity-45 disabled:cursor-not-allowed", on ? "bg-[var(--select-soft)]" : "hover:bg-slate-50")}>
+                        <span className="theme-static shrink-0 grid place-items-center w-7 h-7 rounded-md bg-white border border-slate-200"><CompanyAvatar domain={p.domain} company={p.name} size={22} /></span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[13px] font-medium text-slate-900 truncate">{p.name}{p.own && <span className="font-normal text-slate-500"> · you</span>}</span>
+                          <span className="block text-[11.5px] text-slate-500 truncate">{ready ? p.domain || "No website" : "Profile not filled in yet"}</span>
+                        </span>
+                        {on && <Check size={14} className="shrink-0 text-[#8B2E3A]" />}
+                      </button>
+                    </li>
+                  );
+                })}
+                {list.length === 0 && <li className="px-3 py-3 text-[12.5px] text-slate-500">No company matches &ldquo;{q}&rdquo;.</li>}
+              </ul>
+              {onAdd && (
+                <button type="button" onClick={() => { setOpen(false); onAdd(); }} className="w-full flex items-center gap-2 px-3 py-2.5 border-t border-slate-100 text-[13px] font-medium text-[#8B2E3A] hover:bg-slate-50">
+                  <Plus size={14} />Add a company profile
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }

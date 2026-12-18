@@ -57,11 +57,11 @@ export function Stepper<K extends string>({ steps, step, done, onJump }: {
               className={`inline-flex items-center gap-2 ${reachable ? "cursor-pointer" : "cursor-default"}`}
             >
               <span className={`h-5 w-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                isDone ? "bg-[#8B2E3A] text-white" : isActive ? "border-2 border-[#8B2E3A] text-[#8B2E3A]" : "border-2 border-slate-300 text-slate-400"
+                isDone ? "bg-[#8B2E3A] text-white" : isActive ? "border-2 border-[var(--select-border)] text-[var(--select)]" : "border-2 border-slate-300 text-slate-400"
               }`}>
                 {isDone ? <Check size={11} /> : i + 1}
               </span>
-              <span className={`text-[13px] font-semibold ${isActive ? "text-[#8B2E3A]" : isDone ? "text-slate-700" : "text-slate-400"}`}>{s.label}</span>
+              <span className={`text-[13px] font-semibold ${isActive ? "text-[var(--select)]" : isDone ? "text-slate-700" : "text-slate-400"}`}>{s.label}</span>
             </button>
             {i < steps.length - 1 && <span className="w-10 h-px bg-slate-200 mx-3" />}
           </div>
@@ -234,7 +234,7 @@ export function WatchlistPicker({ projectId, actorEmail, alreadyStaged, channel 
             <button
               key={w.id}
               onClick={() => { setActiveId(w.id); setQ(""); }}
-              className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${activeId === w.id ? "border-[#8B2E3A] bg-[#FAEFF1]/60" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+              className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${activeId === w.id ? "border-[var(--select-border)] bg-[var(--select-soft)]" : "border-slate-200 bg-white hover:bg-slate-50"}`}
             >
               <div className="flex items-center gap-2">
                 <Star size={14} className="text-amber-500 shrink-0" />
@@ -283,8 +283,8 @@ export function WatchlistPicker({ projectId, actorEmail, alreadyStaged, channel 
                     const on = picked.has(k);
                     const already = alreadyStaged.has(k);
                     return (
-                      <tr key={k} onClick={() => setPicked((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; })} className={`border-t border-slate-50 cursor-pointer ${on ? "bg-[#FAEFF1]/50" : "hover:bg-slate-50"}`}>
-                        <td className="w-10 px-3 py-2 text-center"><input type="checkbox" readOnly checked={on} className="w-3.5 h-3.5 cursor-pointer accent-[#8B2E3A]" /></td>
+                      <tr key={k} onClick={() => setPicked((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n; })} className={`border-t border-slate-50 cursor-pointer ${on ? "bg-[var(--select-soft)]" : "hover:bg-slate-50"}`}>
+                        <td className="w-10 px-3 py-2 text-center"><input type="checkbox" readOnly checked={on} className="w-3.5 h-3.5 cursor-pointer accent-[var(--select)]" /></td>
                         <td className="px-4 py-2 font-semibold text-slate-800">
                           {c.name || "—"}
                           {already && <span className="ml-2 text-[9.5px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5">already added</span>}

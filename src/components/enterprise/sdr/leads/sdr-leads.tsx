@@ -87,7 +87,7 @@ function StatCard({ icon: Icon, tile, value, label, stat, invert, active, onClic
   return (
     <button type="button" onClick={onClick} aria-pressed={active}
       className={cx("@container text-left bg-white rounded-2xl border px-4 py-4 min-w-0 transition-all shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
-        active ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15 bg-[#FDF8F9]" : "border-slate-200/80 hover:border-slate-300 hover:shadow-sm")}>
+        active ? "border-[var(--select-border)] ring-2 ring-[var(--select-border)] bg-[var(--select-soft)]" : "border-slate-200/80 hover:border-slate-300 hover:shadow-sm")}>
       <div className="flex items-center gap-3.5">
         <span className={cx("hidden @min-[230px]:grid w-14 h-14 rounded-2xl place-items-center shrink-0", tile)}><Icon size={26} strokeWidth={1.8} /></span>
         <div className="min-w-0">
@@ -120,7 +120,7 @@ function MoreFilters({ location, setLocation, locations, hasPhone, setHasPhone, 
     <div ref={box} className="relative shrink-0">
       <button type="button" onClick={() => setOpen((o) => !o)}
         className={cx("inline-flex items-center gap-2 h-[52px] px-3.5 rounded-xl border bg-white text-[13px] font-semibold whitespace-nowrap",
-          active ? "border-[#E9C3C8] text-[#8B2E3A]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
+          active ? "border-[#E9C3C8] text-[var(--select)]" : "border-slate-200 text-slate-700 hover:bg-slate-50")}>
         <Filter size={15} /> More filters{active ? ` (${active})` : ""}
       </button>
       {open && (
@@ -138,8 +138,8 @@ function MoreFilters({ location, setLocation, locations, hasPhone, setHasPhone, 
               <option value="no">Not in a campaign yet</option>
             </select>
           </Field>
-          <label className="flex items-center gap-2.5 text-[13px] text-slate-700"><input type="checkbox" className="w-4 h-4 accent-[#8B2E3A]" checked={hasPhone} onChange={(e) => setHasPhone(e.target.checked)} /> Has a phone number</label>
-          <label className="flex items-center gap-2.5 text-[13px] text-slate-700"><input type="checkbox" className="w-4 h-4 accent-[#8B2E3A]" checked={hasLinkedin} onChange={(e) => setHasLinkedin(e.target.checked)} /> Has a LinkedIn profile</label>
+          <label className="flex items-center gap-2.5 text-[13px] text-slate-700"><input type="checkbox" className="w-4 h-4 accent-[var(--select)]" checked={hasPhone} onChange={(e) => setHasPhone(e.target.checked)} /> Has a phone number</label>
+          <label className="flex items-center gap-2.5 text-[13px] text-slate-700"><input type="checkbox" className="w-4 h-4 accent-[var(--select)]" checked={hasLinkedin} onChange={(e) => setHasLinkedin(e.target.checked)} /> Has a LinkedIn profile</label>
           <div className="flex justify-between pt-1">
             <button type="button" onClick={() => { setLocation(""); setHasPhone(false); setHasLinkedin(false); setInCampaign(""); }} className="text-[12.5px] font-semibold text-slate-500 hover:text-slate-800">Reset</button>
             <button type="button" onClick={() => setOpen(false)} className="h-8 px-3 rounded-lg bg-[#8B2E3A] text-white text-[12.5px] font-semibold">Done</button>
@@ -347,7 +347,7 @@ export default function SdrLeads() {
         {TABS.map((t) => (
           <button key={t.key} type="button" onClick={() => pickTab(t.key)}
             className={cx("h-10 px-5 rounded-full text-[13.5px] font-semibold border transition-colors",
-              tab === t.key ? "bg-[#8B2E3A] border-[#8B2E3A] text-white shadow-sm" : "bg-white border-slate-200 text-slate-700 hover:border-slate-300")}>
+              tab === t.key ? "bg-[var(--select-fill)] border-[var(--select-border)] text-[var(--select-ink)] shadow-sm" : "bg-white border-slate-200 text-slate-700 hover:border-slate-300")}>
             {t.label} ({tabCount(t.key).toLocaleString()})
           </button>
         ))}
@@ -399,7 +399,7 @@ export default function SdrLeads() {
             <thead>
               <tr className="text-left text-[12.5px] font-semibold text-slate-500 border-y border-slate-200 bg-slate-50/70">
                 <th className="pl-4 pr-2 py-3 w-10">
-                  <input type="checkbox" className="w-4 h-4 accent-[#8B2E3A] align-middle" checked={allOnPage} aria-label="Select page"
+                  <input type="checkbox" className="w-4 h-4 accent-[var(--select)] align-middle" checked={allOnPage} aria-label="Select page"
                     onChange={(e) => setChecked((p) => { const n = new Map(p); for (const r of rows) { if (e.target.checked) n.set(r.id, r); else n.delete(r.id); } return n; })} />
                 </th>
                 {["Lead name", "Account name", "Title", "Company", "Industry", "Location", "LinkedIn", "Email", "Phone", "Status", "Owner"].map((h) => (
@@ -428,7 +428,7 @@ export default function SdrLeads() {
               {rows.map((l) => (
                 <tr key={l.id} className={cx("hover:bg-slate-50/70", checked.has(l.id) && "bg-[#FDF8F9]")}>
                   <td className="pl-4 pr-2 py-3">
-                    <input type="checkbox" className="w-4 h-4 accent-[#8B2E3A] align-middle" checked={checked.has(l.id)} aria-label={`Select ${l.name}`}
+                    <input type="checkbox" className="w-4 h-4 accent-[var(--select)] align-middle" checked={checked.has(l.id)} aria-label={`Select ${l.name}`}
                       onChange={(e) => setChecked((p) => { const n = new Map(p); if (e.target.checked) n.set(l.id, l); else n.delete(l.id); return n; })} />
                   </td>
                   <td className="px-3 py-3">

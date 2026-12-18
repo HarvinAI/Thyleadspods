@@ -145,11 +145,11 @@ export default function ConfigForm({ pilotId, initial, eligibleCount, canEdit, p
                 key={p.key}
                 onClick={() => applyPreset(p)}
                 disabled={!canEdit}
-                className={`text-left rounded-lg p-3 border transition-colors ${active ? "border-[#8B2E3A] bg-[#FAEFF1] ring-1 ring-[#8B2E3A]/20" : "border-slate-200 bg-white hover:border-slate-300"} ${!canEdit ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+                className={`text-left rounded-lg p-3 border transition-colors ${active ? "border-[var(--select-border)] bg-[var(--select-soft)] ring-1 ring-[var(--select-border)]" : "border-slate-200 bg-white hover:border-slate-300"} ${!canEdit ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
               >
                 <div className="flex items-center gap-1.5">
-                  <Icon size={12} className={active ? "text-[#8B2E3A]" : "text-slate-500"} />
-                  <p className={`text-xs font-bold ${active ? "text-[#8B2E3A]" : "text-slate-800"}`}>{p.label}</p>
+                  <Icon size={12} className={active ? "text-[var(--select)]" : "text-slate-500"} />
+                  <p className={`text-xs font-bold ${active ? "text-[var(--select)]" : "text-slate-800"}`}>{p.label}</p>
                 </div>
                 <p className="text-[10px] text-slate-500 mt-0.5">{p.enrichSubsetCap.toLocaleString()} → {p.topNAfterScore.toLocaleString()}</p>
                 <p className="text-[10px] text-slate-400 mt-0.5 leading-tight">{p.blurb}</p>
@@ -224,7 +224,7 @@ function ToggleField({ label, sub, checked, onChange, disabled }: { label: strin
         type="button"
         onClick={() => !disabled && onChange(!checked)}
         disabled={disabled}
-        className={`shrink-0 w-9 h-5 rounded-full relative transition-colors ${checked ? "bg-[#8B2E3A]" : "bg-slate-300"} ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+        className={`shrink-0 w-9 h-5 rounded-full relative transition-colors ${checked ? "bg-[var(--select-fill)]" : "bg-slate-300"} ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
       >
         <span className={`absolute top-0.5 ${checked ? "right-0.5" : "left-0.5"} w-4 h-4 rounded-full bg-white shadow transition-all`} />
       </button>

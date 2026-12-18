@@ -2,7 +2,7 @@
 
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, CheckCircle2, CircleAlert, FileSpreadsheet, Loader2, Plus, RefreshCw, Sparkles, Trash2, Users, Building2, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, CircleAlert, FileSpreadsheet, Loader2, Plus, RefreshCw, Trash2, Users, Building2, X, Zap } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { ACCOUNT_FIELDS, LEAD_FIELDS, autoMap, normDomain, resolveColumn, type BuildField, type Mapping } from "@/lib/enterprise/build-fields";
 import { CREDIT_RATES, creditsLabel } from "@/lib/enterprise/pricing";
@@ -111,7 +111,7 @@ function FieldRow({ f, u, onPick, cov, onRemove, note }: { f: BuildField; u: She
   const tone = toneOf(f, cov);
   const t = TONE[tone];
   const text = tone === "later" ? "Reveal later" : tone === "harvin" ? (added ? "Harvin researches this" : "Harvin fills this") : tone === "done" ? "Already existed" : phone ? `${cov.pct}% filled` : `${cov.pct}% filled · Harvin fills the rest`;
-  const Icon = tone === "done" ? CheckCircle2 : Sparkles;
+  const Icon = tone === "done" ? CheckCircle2 : Zap;
   const samples = samplesOf(u, cov.column);
   return (
     <div className="group relative grid grid-cols-[minmax(240px,1.25fr)_28px_minmax(170px,0.9fr)_minmax(210px,0.95fr)_32px] items-center gap-x-3 px-4 py-3 border-t border-slate-100 hover:bg-slate-50/60">

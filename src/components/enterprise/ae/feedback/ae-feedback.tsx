@@ -25,7 +25,7 @@ function FilterPill({ icon, label, value, options, onChange }: {
     <div className="relative">
       <button type="button" onClick={() => setOpen((o) => !o)}
         className={cx("inline-flex items-center justify-between gap-3 h-11 px-4 rounded-xl border bg-white text-[13.5px] min-w-[150px] hover:border-slate-300",
-          value ? "border-[#F3B79A] text-[#8B2E3A] font-semibold" : "border-slate-200 text-slate-800")}>
+          value ? "border-[#F3B79A] text-[var(--select)] font-semibold" : "border-slate-200 text-slate-800")}>
         <span className="inline-flex items-center gap-2 truncate max-w-[200px]">{icon && <CalendarDays size={16} className="text-slate-500" />}{value ? shown : label}</span>
         <ChevronDown size={15} className="text-slate-400 shrink-0" />
       </button>

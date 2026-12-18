@@ -119,8 +119,8 @@ export function ViewCard({ on, icon: Icon, title, sub, onClick }: { on: boolean;
   return (
     <button type="button" onClick={onClick} aria-pressed={on}
       className={cx("flex items-center gap-3.5 w-full @min-[820px]:w-[300px] @min-[1250px]:w-[340px] h-[70px] px-4 rounded-2xl border text-left transition-colors",
-        on ? "bg-[#FAEFF1] border-[#8B2E3A]/45 shadow-[0_1px_0_rgba(139, 46, 58,0.08)]" : "bg-white border-slate-200 hover:border-slate-300")}>
-      <span className={cx("w-11 h-11 rounded-xl grid place-items-center shrink-0", on ? "bg-[#F2D6DA] text-[#8B2E3A]" : "bg-slate-100 text-slate-500")}>
+        on ? "bg-[var(--select-soft)] border-[var(--select-border)] shadow-[0_1px_0_rgba(139, 46, 58,0.08)]" : "bg-white border-slate-200 hover:border-slate-300")}>
+      <span className={cx("w-11 h-11 rounded-xl grid place-items-center shrink-0", on ? "bg-[#F2D6DA] text-[var(--select)]" : "bg-slate-100 text-slate-500")}>
         <Icon size={21} />
       </span>
       <span className="min-w-0">
@@ -152,7 +152,7 @@ export function ChannelSwitch({ value, onChange }: { value: "email" | "linkedin"
         return (
           <button key={o.key} type="button" onClick={() => onChange(o.key)} aria-pressed={on}
             className={cx("inline-flex items-center gap-2 h-10 px-5 rounded-xl text-[14px] font-semibold transition-colors",
-              on ? "bg-[#FAEFF1] border border-[#8B2E3A]/45 text-[#8B2E3A]" : "border border-transparent text-slate-600 hover:text-slate-900")}>
+              on ? "bg-[var(--select-soft)] border border-[var(--select-border)] text-[var(--select)]" : "border border-transparent text-slate-600 hover:text-slate-900")}>
             {o.key === "linkedin" ? <LinkedInGlyph size={18} /> : <Mail size={18} className="text-slate-500" />}{o.label}
           </button>
         );

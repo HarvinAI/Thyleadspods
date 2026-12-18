@@ -277,10 +277,10 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
             <li key={e.id}>
               <div role="button" tabIndex={0} onClick={() => e.folder === "drafts" ? setCompose({ to: e.to, cc: "", subject: e.subject, body: e.html || e.body.map((p) => `<p>${escapeHtml(p)}</p>`).join(""), draftId: e.id }) : open(e.id)}
                 onKeyDown={(ev) => { if (ev.key === "Enter") open(e.id); }}
-                className={cx("flex gap-3 px-3 py-3.5 rounded-xl cursor-pointer transition-colors", on ? "bg-[#FAEFF1]" : "hover:bg-slate-50")}>
+                className={cx("flex gap-3 px-3 py-3.5 rounded-xl cursor-pointer transition-colors", on ? "bg-[var(--select-soft)]" : "hover:bg-slate-50")}>
                 <input type="checkbox" checked={checked.has(e.id)} aria-label={`Select ${e.subject}`} onClick={(ev) => ev.stopPropagation()}
                   onChange={() => setChecked((p) => { const n = new Set(p); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n; })}
-                  className="mt-3 w-4 h-4 accent-[#8B2E3A] shrink-0" />
+                  className="mt-3 w-4 h-4 accent-[var(--select)] shrink-0" />
                 <Initials name={e.folder === "sent" || e.folder === "drafts" ? e.to : e.fromName} size={40} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline gap-2">
@@ -467,9 +467,9 @@ export default function WorkEmail({ toast, registerSync }: { toast: ToastFn; reg
               const n = f.key === "inbox" ? counts.inbox : f.key === "drafts" ? counts.drafts : f.key === "spam" ? counts.spam : 0;
               return (
                 <button key={f.key} type="button" onClick={() => { setFolder(f.key); setLabel(""); setSearch(""); setChecked(new Set()); }}
-                  className={cx("w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[14px]", on ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
-                  <span className="flex items-center gap-3"><Icon size={16} className={on ? "text-[#8B2E3A]" : "text-slate-400"} />{f.label}</span>
-                  {n > 0 && <span className={cx("text-[12.5px] tabular-nums", on ? "text-[#8B2E3A]" : "text-slate-400")}>{n}</span>}
+                  className={cx("w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[14px]", on ? "bg-[var(--select-soft)] text-[var(--select)] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
+                  <span className="flex items-center gap-3"><Icon size={16} className={on ? "text-[var(--select)]" : "text-slate-400"} />{f.label}</span>
+                  {n > 0 && <span className={cx("text-[12.5px] tabular-nums", on ? "text-[var(--select)]" : "text-slate-400")}>{n}</span>}
                 </button>
               );
             })}

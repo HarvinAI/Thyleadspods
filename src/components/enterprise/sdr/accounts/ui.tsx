@@ -143,7 +143,7 @@ export function LabeledSelect({ label, value, options, onChange, allLabel = "All
     <div className="shrink-0" style={{ width }}>
       <button ref={anchor} type="button" onClick={() => { setOpen((o) => !o); setQ(""); }}
         className={cx("w-full h-[52px] px-3.5 rounded-xl border bg-white text-left flex items-center justify-between gap-2 transition-colors",
-          open ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/10" : value ? "border-[#E9C3C8]" : "border-slate-200 hover:border-slate-300")}>
+          open ? "border-[var(--focus)] ring-2 ring-[var(--focus-ring)]" : value ? "border-[#E9C3C8]" : "border-slate-200 hover:border-slate-300")}>
         <span className="min-w-0">
           <span className="block text-[11.5px] font-medium text-slate-500 leading-tight">{label}</span>
           <span className={cx("block text-[13.5px] leading-tight mt-0.5 truncate", value ? "font-semibold text-slate-900" : "text-slate-800")}>{shown}</span>
@@ -263,7 +263,7 @@ export function Pager({ page, pages, onPage: setPage, per, onPer, summary, locke
         {pageWindow(page, pages).map((n, i) => n === "gap"
           ? <span key={`g${i}`} className="px-1 text-slate-400">…</span>
           : <button key={n} type="button" onClick={() => onPage(n)}
-              className={cx(btn, n === page ? "border border-[#8B2E3A] text-[#8B2E3A] bg-[#FAEFF1]" : "border border-slate-200 text-slate-600 hover:bg-slate-50")}>{n}</button>)}
+              className={cx(btn, n === page ? "border border-[var(--select-border)] text-[var(--select)] bg-[var(--select-soft)]" : "border border-slate-200 text-slate-600 hover:bg-slate-50")}>{n}</button>)}
         <button type="button" disabled={page >= pages} onClick={() => onPage(page + 1)} className={cx(btn, "border border-slate-200 text-slate-500 hover:bg-slate-50 disabled:opacity-40")} aria-label="Next page"><ChevronRight size={15} /></button>
       </div>
       {locked ? <button type="button" onClick={() => requestUpgrade()} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#8B2E3A] hover:underline"><Lock size={13} />Upgrade to see all</button> : <label className="flex items-center gap-2.5 text-[13px] text-slate-500">

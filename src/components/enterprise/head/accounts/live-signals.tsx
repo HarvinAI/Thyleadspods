@@ -200,7 +200,7 @@ export default function HeadLiveSignals() {
               const n = c === "All" ? model.news.length : model.news.filter((x) => x.cats.includes(c)).length;
               return (
                 <button key={c} type="button" onClick={() => setNewsTab(c)}
-                  className={cx("px-3.5 py-1.5 rounded-lg text-[13px] border", newsTab === c ? "border-[#8B2E3A] text-[#8B2E3A] bg-[#FAEFF1] font-semibold" : "border-slate-200 text-slate-600")}>
+                  className={cx("px-3.5 py-1.5 rounded-lg text-[13px] border", newsTab === c ? "border-[var(--select-border)] text-[var(--select)] bg-[var(--select-soft)] font-semibold" : "border-slate-200 text-slate-600")}>
                   {c} ({n})
                 </button>
               );
@@ -275,7 +275,7 @@ export default function HeadLiveSignals() {
           </div>
         </div>
         <Table head={[
-          <input key="c" type="checkbox" className="w-4 h-4 accent-[#8B2E3A]" checked={rankedShown.length > 0 && rankedShown.every((r) => checked.has(r.domain))}
+          <input key="c" type="checkbox" className="w-4 h-4 accent-[var(--select)]" checked={rankedShown.length > 0 && rankedShown.every((r) => checked.has(r.domain))}
             onChange={(e) => setChecked(e.target.checked ? new Set(rankedShown.map((r) => r.domain)) : new Set())} />,
           "Account", <span key="s" className="inline-flex items-center gap-1">Score <ArrowUpDown size={12} /></span>, "Signals", "Latest evidence", "Source", "Date", "Actions",
         ]}>
@@ -287,7 +287,7 @@ export default function HeadLiveSignals() {
           )}
           {rankedShown.map((r) => (
             <tr key={r.domain}>
-              <Td><input type="checkbox" className="w-4 h-4 accent-[#8B2E3A]" checked={checked.has(r.domain)}
+              <Td><input type="checkbox" className="w-4 h-4 accent-[var(--select)]" checked={checked.has(r.domain)}
                 onChange={(e) => setChecked((p) => { const n = new Set(p); if (e.target.checked) n.add(r.domain); else n.delete(r.domain); return n; })} /></Td>
               <Td><span className="flex items-center gap-3"><Logo domain={r.domain} name={r.name} size={30} rounded="rounded-lg" /><span><span className="block font-semibold text-slate-800">{r.name}</span><span className="block text-[12px] text-slate-500">{r.domain}</span></span></span></Td>
               <Td className="font-semibold text-slate-900">{r.score}</Td>

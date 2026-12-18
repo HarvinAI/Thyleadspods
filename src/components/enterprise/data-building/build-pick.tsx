@@ -145,7 +145,7 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
           const active = bucket === b.key;
           return (
             <button key={b.key} type="button" onClick={() => { setBucket(active && b.key !== "all" ? "all" : b.key); setShown(100); }} aria-pressed={active}
-              className={cx("text-left rounded-xl border px-4 py-3.5 transition-colors", active ? "border-[#8B2E3A] bg-[#FBF2F4] ring-1 ring-[#8B2E3A]/30" : "border-slate-200 bg-white hover:bg-slate-50")}>
+              className={cx("text-left rounded-xl border px-4 py-3.5 transition-colors", active ? "border-[var(--select-border)] bg-[#FBF2F4] ring-1 ring-[var(--select-border)]" : "border-slate-200 bg-white hover:bg-slate-50")}>
               <p className="text-[12.5px] font-medium text-slate-500 flex items-center gap-1.5"><span className={cx("w-2 h-2 rounded-full", b.dot)} />{b.label}</p>
               <p className={cx("text-[24px] font-bold tabular-nums mt-1", b.tone)}>{counts[b.key].toLocaleString()}</p>
             </button>

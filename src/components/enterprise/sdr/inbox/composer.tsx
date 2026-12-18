@@ -1,10 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  Bold, CalendarClock, ChevronDown, Eraser, Image as ImageIcon, Italic, Link2, List, Loader2, MoreHorizontal,
-  Paperclip, PenLine, Send, Smile, Sparkles, Type, Underline, X, Archive,
-} from "lucide-react";
+import { Bold, CalendarClock, ChevronDown, Eraser, Image as ImageIcon, Italic, Link2, List, Loader2, MoreHorizontal, Paperclip, PenLine, Send, Smile, Type, Underline, X, Archive, Zap } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { SDR_EMOJIS } from "@/lib/enterprise/sdr-demo-inbox";
 import { MenuItem, Popover, escapeHtml, type ToastFn } from "./parts";
@@ -233,7 +230,7 @@ export function Composer({
           )}
           {onGenerate && (
             <button type="button" title="Draft a reply with AI" onClick={() => void generate()} disabled={busy === "ai"} className={toolBtn}>
-              {busy === "ai" ? <Loader2 size={17} className="animate-spin" /> : <Sparkles size={17} />}
+              {busy === "ai" ? <Loader2 size={17} className="animate-spin" /> : <Zap size={17} />}
             </button>
           )}
           <div className="relative">

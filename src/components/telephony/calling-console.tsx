@@ -391,7 +391,7 @@ function Dial({ scope, actor, data, post }: { scope: Scope; actor: string; data:
           <div className="mt-3 flex flex-wrap gap-2">
             {QUICK_OUTCOMES.map((o) => (
               <button key={o} type="button" disabled={!target} onClick={() => { setOutcome(o); setSaved(""); }}
-                className={cx("h-9 px-3.5 rounded-lg border text-[12.5px] font-semibold transition-shadow disabled:opacity-40", outcomeTone(o), outcome === o ? "ring-2 ring-offset-1 ring-[#8B2E3A]/50" : "opacity-90 hover:opacity-100")}>
+                className={cx("h-9 px-3.5 rounded-lg border text-[12.5px] font-semibold transition-shadow disabled:opacity-40", outcomeTone(o), outcome === o ? "ring-2 ring-offset-1 ring-[var(--select-border)]" : "opacity-90 hover:opacity-100")}>
                 {o}
               </button>
             ))}
@@ -783,7 +783,7 @@ function Settings({ data, post }: { data: Snapshot; post: ReturnType<typeof useT
             <div className="flex flex-wrap gap-1.5 max-h-[220px] overflow-y-auto">
               {data.countries.map((c) => (
                 <button key={c.iso} type="button" onClick={() => toggle(c.iso)}
-                  className={cx("px-2.5 py-1 rounded-full text-[12px] border", allowed.includes(c.iso) ? "bg-[#FAEFF1] border-[var(--primary)] text-[var(--primary)] font-semibold" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
+                  className={cx("px-2.5 py-1 rounded-full text-[12px] border", allowed.includes(c.iso) ? "bg-[var(--select-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
                   {flagOf(c.iso)} {c.name} +{c.code}
                 </button>
               ))}

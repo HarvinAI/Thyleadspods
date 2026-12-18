@@ -2,20 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  BarChart3,
-  CalendarDays,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Download,
-  Lightbulb,
-  Loader2,
-  Phone,
-  Sparkles,
-  Target,
-} from "lucide-react";
+import { ArrowUpRight, BarChart3, CalendarDays, CheckCircle2, ChevronDown, ChevronUp, Download, Lightbulb, Loader2, Phone, Target } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { PageLoader } from "@/components/page-loader";
 import { RangePicker } from "@/components/enterprise/command-center/command-center-topbar";
@@ -392,7 +379,7 @@ export default function MeetingsBooked() {
 
             <Panel
               title="AI insights"
-              action={<Sparkles size={16} className="text-violet-400" />}
+              action={<Lightbulb size={16} className="text-violet-400" />}
             >
               <div className="flex-1 flex flex-col justify-between gap-2.5">
                 {data.insights.map((it, i) => {

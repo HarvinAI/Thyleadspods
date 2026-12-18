@@ -230,10 +230,10 @@ export function HeyReachWorkspace({ projectId, clientName = "", actorEmail, canM
   return (
     <div className="space-y-4">
       <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
-        <button onClick={() => setView("dashboard")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${view === "dashboard" ? "bg-[#8B2E3A] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+        <button onClick={() => setView("dashboard")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${view === "dashboard" ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "text-slate-600 hover:bg-slate-100"}`}>
           <BarChart3 size={14} /> Dashboard
         </button>
-        <button onClick={() => { setCampaignsMounted(true); setView("campaigns"); }} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${view === "campaigns" ? "bg-[#8B2E3A] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+        <button onClick={() => { setCampaignsMounted(true); setView("campaigns"); }} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${view === "campaigns" ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "text-slate-600 hover:bg-slate-100"}`}>
           <Megaphone size={14} /> Campaigns
         </button>
       </div>
@@ -480,8 +480,8 @@ export function HeyReachCampaigns({ projectId, clientName = "", actorEmail, canM
               ) : allCampaigns.map((c) => {
                 const on = picked.has(c.id);
                 return (
-                  <button key={c.id} onClick={() => setPicked((prev) => { const n = new Set(prev); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n; })} className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-colors ${on ? "bg-[#8B2E3A]/5" : "hover:bg-slate-50"}`}>
-                    <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${on ? "bg-[#8B2E3A] text-white" : "bg-slate-100 text-transparent"}`}><Check size={13} /></span>
+                  <button key={c.id} onClick={() => setPicked((prev) => { const n = new Set(prev); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n; })} className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left transition-colors ${on ? "bg-[var(--select-soft)]" : "hover:bg-slate-50"}`}>
+                    <span className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${on ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "bg-slate-100 text-transparent"}`}><Check size={13} /></span>
                     <span className="text-[13px] text-slate-800 truncate flex-1">{c.name}</span>
                     <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0">{c.status}</span>
                   </button>

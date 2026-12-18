@@ -140,7 +140,7 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
                   <button
                     key={g.key}
                     onClick={() => { setActiveKey(g.key); setOptSearch(""); }}
-                    className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${isActive ? "border-[#8B2E3A] bg-[#FAEFF1]/40" : "border-slate-200 hover:bg-slate-50"}`}
+                    className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${isActive ? "border-[var(--select-border)] bg-[var(--select-soft)]" : "border-slate-200 hover:bg-slate-50"}`}
                   >
                     <div className="flex items-center gap-2">
                       <GroupIcon icon={g.icon} />
@@ -211,7 +211,7 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
                               checked={allVisibleSelected}
                               ref={(el) => { if (el) el.indeterminate = visibleSelectedCount > 0 && !allVisibleSelected; }}
                               onChange={toggleAllRejected}
-                              className="w-3.5 h-3.5 cursor-pointer accent-[#8B2E3A]"
+                              className="w-3.5 h-3.5 cursor-pointer accent-[var(--select)]"
                             />
                           </th>
                           <th className="px-3 py-2 text-left border-b border-slate-200 whitespace-nowrap">Missing</th>
@@ -224,9 +224,9 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
                         {rejectedRows.map(({ r, i }) => {
                           const on = rejectedSelected.has(i);
                           return (
-                            <tr key={i} className={on ? "bg-[#FAEFF1]/40" : "hover:bg-slate-50/70"}>
-                              <td className={`sticky left-0 z-10 px-3 py-2 text-center border-b border-slate-100 align-top ${on ? "bg-[#FAEFF1]" : "bg-white"}`}>
-                                <input type="checkbox" checked={on} onChange={() => toggleRejectedRow(i)} className="w-3.5 h-3.5 cursor-pointer accent-[#8B2E3A]" />
+                            <tr key={i} className={on ? "bg-[var(--select-soft)]" : "hover:bg-slate-50/70"}>
+                              <td className={`sticky left-0 z-10 px-3 py-2 text-center border-b border-slate-100 align-top ${on ? "bg-[var(--select-soft)]" : "bg-white"}`}>
+                                <input type="checkbox" checked={on} onChange={() => toggleRejectedRow(i)} className="w-3.5 h-3.5 cursor-pointer accent-[var(--select)]" />
                               </td>
                               <td className="px-3 py-2 border-b border-slate-100 align-top">
                                 <div className="flex flex-wrap gap-1">
@@ -284,7 +284,7 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
                         {filteredOptions.map((o) => {
                           const on = (active.values || []).includes(o.value);
                           return (
-                            <button key={o.value} onClick={() => active.onToggle?.(o.value)} className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-[13px] font-medium transition-colors ${on ? "border-[#8B2E3A] bg-[#FAEFF1]/50 text-[#8B2E3A]" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
+                            <button key={o.value} onClick={() => active.onToggle?.(o.value)} className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-[13px] font-medium transition-colors ${on ? "border-[var(--select-border)] bg-[var(--select-soft)] text-[var(--select)]" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}>
                               <Checkbox on={on} /> <span className="truncate">{o.label}</span>
                             </button>
                           );
@@ -318,7 +318,7 @@ export default function AccountsFiltersModal({ viewLabel, groups, resultCount, o
 
 function Checkbox({ on }: { on: boolean }) {
   return (
-    <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${on ? "bg-[#8B2E3A] border-[#8B2E3A]" : "border-slate-300 bg-white"}`}>
+    <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${on ? "bg-[var(--select-fill)] border-[var(--select-border)]" : "border-slate-300 bg-white"}`}>
       {on && <Check size={11} className="text-white" strokeWidth={3} />}
     </span>
   );

@@ -300,7 +300,7 @@ function AgencyTemplateLibraryPage() {
                   <p className="px-1.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Group by</p>
                   <div className="grid grid-cols-3 gap-1">
                     {(["persona", "segment", "client"] as const).map((g) => (
-                      <button key={g} onClick={() => { setGroupBy(g); setActiveShelf(null); }} className={`px-2 py-1.5 text-[11.5px] font-semibold rounded-lg capitalize transition-colors ${groupBy === g ? "bg-[#8B2E3A] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{g}</button>
+                      <button key={g} onClick={() => { setGroupBy(g); setActiveShelf(null); }} className={`px-2 py-1.5 text-[11.5px] font-semibold rounded-lg capitalize transition-colors ${groupBy === g ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{g}</button>
                     ))}
                   </div>
                 </div>
@@ -397,10 +397,10 @@ function AgencyTemplateLibraryPage() {
 
 function RailItem({ active, icon, label, count, onClick }: { active: boolean; icon: ReactNode; label: string; count?: number; onClick: () => void }) {
   return (
-    <button onClick={onClick} className={`w-full flex items-center gap-2 px-2.5 py-1.5 text-left text-[12.5px] font-semibold rounded-lg transition-colors ${active ? "bg-[#FAEFF1] text-[#8B2E3A]" : "text-slate-600 hover:bg-slate-100"}`}>
-      <span className={active ? "text-[#8B2E3A]" : "text-slate-400"}>{icon}</span>
+    <button onClick={onClick} className={`w-full flex items-center gap-2 px-2.5 py-1.5 text-left text-[12.5px] font-semibold rounded-lg transition-colors ${active ? "bg-[var(--select-soft)] text-[var(--select)]" : "text-slate-600 hover:bg-slate-100"}`}>
+      <span className={active ? "text-[var(--select)]" : "text-slate-400"}>{icon}</span>
       <span className="truncate flex-1" title={label}>{label}</span>
-      {typeof count === "number" && <span className={`text-[11px] tabular-nums shrink-0 ${active ? "text-[#8B2E3A]/70" : "text-slate-400"}`}>{count}</span>}
+      {typeof count === "number" && <span className={`text-[11px] tabular-nums shrink-0 ${active ? "text-[var(--select)]/70" : "text-slate-400"}`}>{count}</span>}
     </button>
   );
 }
@@ -425,11 +425,11 @@ function FilterSelect({ value, onChange, options, icon }: { value: string; onCha
   const LeadIcon = icon === "segment" ? LayoutGrid : icon === "persona" ? UserSquare : icon === "author" ? UserRound : icon === "client" ? Building2 : null;
   return (
     <div className="relative">
-      {LeadIcon && <LeadIcon size={13} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#8B2E3A]" : "text-slate-400"}`} />}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={`appearance-none text-[12.5px] font-semibold rounded-lg ${LeadIcon ? "pl-8" : "pl-3"} pr-8 py-1.5 focus:outline-none cursor-pointer transition-colors ${active ? "text-[#8B2E3A] bg-[#FAEFF1] border border-[#8B2E3A]/30" : "text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 focus:border-[#8B2E3A]"}`}>
+      {LeadIcon && <LeadIcon size={13} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[var(--select)]" : "text-slate-400"}`} />}
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={`appearance-none text-[12.5px] font-semibold rounded-lg ${LeadIcon ? "pl-8" : "pl-3"} pr-8 py-1.5 focus:outline-none cursor-pointer transition-colors ${active ? "text-[var(--select)] bg-[var(--select-soft)] border border-[var(--select-border)]" : "text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 focus:border-[#8B2E3A]"}`}>
         {options.map(([val, lbl]) => <option key={val} value={val}>{lbl}</option>)}
       </select>
-      <ChevronDown size={13} className={`absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#8B2E3A]" : "text-slate-400"}`} />
+      <ChevronDown size={13} className={`absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[var(--select)]" : "text-slate-400"}`} />
     </div>
   );
 }

@@ -427,7 +427,7 @@ function AssignedMembersCell({ members, owner, editable, onSave }: { members: st
                           setDraft((prev) => [...prev, firstName]);
                         }
                       }}
-                      className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${isSelected ? "bg-[#FAEFF1]" : ""}`}
+                      className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${isSelected ? "bg-[var(--select-soft)]" : ""}`}
                     >
                       <div className="min-w-0">
                         <p className="font-medium text-slate-900 truncate">{u.name}</p>
@@ -876,7 +876,7 @@ export default function ProjectTable({ selectedMonths, selectedYear }: ProjectTa
                                   setNewClientMembers((prev) => [...prev, firstName]);
                                 }
                               }}
-                              className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${isSelected ? "bg-[#FAEFF1]" : ""}`}
+                              className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${isSelected ? "bg-[var(--select-soft)]" : ""}`}
                             >
                               <div className="min-w-0">
                                 <p className="font-medium text-slate-900 truncate">{u.name}</p>

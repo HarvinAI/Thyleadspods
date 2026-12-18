@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { Loader2, Send, X, Check, Bold, Italic, Underline, Strikethrough, List, ListOrdered, AlignLeft, AlignCenter, AlignRight, Link2, Paperclip, RemoveFormatting, Sparkles, CalendarClock } from "lucide-react";
+import { Loader2, Send, X, Check, Bold, Italic, Underline, Strikethrough, List, ListOrdered, AlignLeft, AlignCenter, AlignRight, Link2, Paperclip, RemoveFormatting, CalendarClock, Zap } from "lucide-react";
 import { paragraphsFromHtml, paragraphsFromPaste, paragraphsFromText, editorHtml, emailHtml } from "@/lib/compose-html";
 
 const TIMEZONES = ["UTC", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "Europe/London", "Europe/Berlin", "Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Asia/Tokyo", "Australia/Sydney"];
@@ -353,7 +353,7 @@ export function RichReplyComposer({
             <div className="flex items-center gap-2">
               {onGenerate && !isForward && (
                 <button onClick={generate} disabled={generating} className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[13px] font-semibold text-[#8B2E3A] bg-[#FAEFF1] rounded-lg hover:bg-[#F2D6DA] disabled:opacity-60 transition-colors">
-                  {generating ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />} {generating ? "Generating…" : "Generate Reply"}
+                  {generating ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} />} {generating ? "Generating…" : "Generate Reply"}
                 </button>
               )}
               {error ? <span className="inline-flex items-center gap-1 text-[11px] text-rose-600"><X size={12} /> {error}</span>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, Headphones, Loader2, PhoneCall, ShieldCheck, Sparkles, X } from "lucide-react";
+import { ArrowRight, CheckCircle2, Headphones, Loader2, PhoneCall, ShieldCheck, X, Zap } from "lucide-react";
 import { aeSend, fmtDate, useAeActor } from "@/components/enterprise/ae/ae-ui";
 
 const COUNTRIES = ["India", "United States", "United Kingdom", "Australia", "Canada", "Singapore", "United Arab Emirates", "Germany"];
@@ -55,7 +55,7 @@ export default function NumberRequestCard() {
       )}
       <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[12.5px] text-slate-600">
         <span className="inline-flex items-center gap-1.5"><ShieldCheck size={14} className="text-[#8B2E3A]" /> Verified numbers</span>
-        <span className="inline-flex items-center gap-1.5"><Sparkles size={14} className="text-[#8B2E3A]" /> Fast setup</span>
+        <span className="inline-flex items-center gap-1.5"><Zap size={14} className="text-[#8B2E3A]" /> Fast setup</span>
         <span className="inline-flex items-center gap-1.5"><Headphones size={14} className="text-[#8B2E3A]" /> Dedicated support</span>
       </div>
       {open && (

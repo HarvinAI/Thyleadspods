@@ -160,7 +160,7 @@ export default function Clients() {
               <Field label="Contract start"><input type="date" value={form.contractStart} onChange={(e) => setForm({ ...form, contractStart: e.target.value })} className={inputCls} /></Field>
               <Field label="Contract end"><input type="date" value={form.contractEnd} onChange={(e) => setForm({ ...form, contractEnd: e.target.value })} className={inputCls} /></Field>
             </div>
-            <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={form.autoRenew} onChange={(e) => setForm({ ...form, autoRenew: e.target.checked })} className="accent-[#8B2E3A]" />Renews automatically when the contract ends</label>
+            <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={form.autoRenew} onChange={(e) => setForm({ ...form, autoRenew: e.target.checked })} className="accent-[var(--select)]" />Renews automatically when the contract ends</label>
             <Field label="Additional billing" hint="Optional, e.g. $50 per extra meeting"><input value={form.additionalBilling} onChange={(e) => setForm({ ...form, additionalBilling: e.target.value })} className={inputCls} /></Field>
             <div>
               <span className="block text-[12px] font-medium text-slate-600 mb-1.5">Invoice contacts</span>

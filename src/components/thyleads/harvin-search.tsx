@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Building2, Loader2, Mail, Pause, Phone, Play, RefreshCw, Search, Sparkles, Users } from "lucide-react";
+import { Building2, Loader2, Mail, Pause, Phone, Play, RefreshCw, Search, Users } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
 type Chip = { kind: string; label: string };
@@ -106,7 +106,7 @@ export default function HarvinSearch() {
   return (
     <div className="p-6 space-y-5 max-w-[1280px] @container">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="w-10 h-10 rounded-xl bg-orange-50 text-orange-700 flex items-center justify-center"><Sparkles size={18} /></span>
+        <span className="w-10 h-10 rounded-xl bg-orange-50 text-orange-700 flex items-center justify-center"><Search size={18} /></span>
         <div className="flex-1 min-w-[260px]">
           <h1 className="text-[19px] font-extrabold text-slate-900 tracking-tight leading-tight">Harvin Search <span className="ml-1 align-middle text-[11px] font-semibold uppercase tracking-wide text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">Test</span></h1>
           <p className="text-[12px] text-slate-500">Search the harvest database in plain English. Keyword relevance, meaning, typo-tolerant names and filters in one query. No credits are used.</p>

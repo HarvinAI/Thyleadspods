@@ -80,7 +80,7 @@ async function chargeLeadExportInner(companyId: string, actor: string, leads: Ex
     pay = fresh.slice(0, Math.floor(balance / rate));
   }
   if (pay.length > 0) {
-    const paid = await spendExactly(companyId, pay.length * rate, actor);
+    const paid = await spendExactly(companyId, pay.length * rate, actor, { feature: "Exports", action: "Contact export", description: `${pay.length.toLocaleString("en-US")} contact${pay.length === 1 ? "" : "s"}` });
     if (!paid.ok) return tooFew((await walletOf(companyId, actor)).balance);
     let claimed = 0;
     for (let i = 0; i < pay.length; i += 1000) {
@@ -167,7 +167,7 @@ async function chargeExportInner(companyId: string, actor: string, groups: Expor
   }
   const cost = pay.reduce((n, d) => n + d.rate, 0);
   if (cost > 0) {
-    const paid = await spendExactly(companyId, cost, actor);
+    const paid = await spendExactly(companyId, cost, actor, { feature: "Exports", action: "Company export", description: `${pay.length.toLocaleString("en-US")} compan${pay.length === 1 ? "y" : "ies"}` });
     if (!paid.ok) return tooFew((await walletOf(companyId, actor)).balance);
     let over = 0;
     for (let i = 0; i < pay.length; i += 1000) {

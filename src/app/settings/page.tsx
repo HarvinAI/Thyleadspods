@@ -175,7 +175,7 @@ export default function SettingsPage() {
             aria-label="Two-step verification"
             disabled={saving}
             onClick={() => void toggleTwoFactor(!on)}
-            className={`relative w-12 h-7 rounded-full transition-colors shrink-0 disabled:opacity-60 ${on ? "bg-[#8B2E3A]" : "bg-slate-300"}`}
+            className={`relative w-12 h-7 rounded-full transition-colors shrink-0 disabled:opacity-60 ${on ? "bg-[var(--select-fill)]" : "bg-slate-300"}`}
           >
             <span className={`absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow transition-transform ${on ? "translate-x-5" : ""}`} />
           </button>

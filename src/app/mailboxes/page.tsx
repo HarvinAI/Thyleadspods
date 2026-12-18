@@ -688,7 +688,7 @@ function WarmupSplit({ active, complete, total, onSelect, current }: { active: n
           const isActive = current === r.key;
           return (
             <li key={r.key}>
-              <button onClick={() => onSelect(isActive ? "all" : r.key)} className={`w-full flex items-center justify-between text-[11.5px] px-1 py-0.5 rounded hover:bg-slate-50 -mx-1 ${isActive ? "font-bold text-[#8B2E3A]" : "text-slate-700"}`}>
+              <button onClick={() => onSelect(isActive ? "all" : r.key)} className={`w-full flex items-center justify-between text-[11.5px] px-1 py-0.5 rounded hover:bg-slate-50 -mx-1 ${isActive ? "font-bold text-[var(--select)]" : "text-slate-700"}`}>
                 <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: r.color }} /> {r.label}</span>
                 <span className="tabular-nums font-bold text-slate-900">{r.value}</span>
               </button>
@@ -716,7 +716,7 @@ function ProviderBars({ google, microsoft, other, active, onSelect }: { google: 
           <li key={r.key}>
             <button onClick={() => onSelect(r.key)} className="w-full text-left group">
               <div className="flex items-center justify-between text-[11.5px] mb-1">
-                <span className={`inline-flex items-center gap-1.5 ${isActive ? "font-bold text-[#8B2E3A]" : "text-slate-700 group-hover:text-slate-900"}`}>
+                <span className={`inline-flex items-center gap-1.5 ${isActive ? "font-bold text-[var(--select)]" : "text-slate-700 group-hover:text-slate-900"}`}>
                   <span className="w-2 h-2 rounded-full" style={{ background: r.color }} /> {r.label}
                 </span>
                 <span className="tabular-nums font-semibold text-slate-900">{r.value} <span className="text-slate-400 font-normal text-[10px]">{pct.toFixed(0)}%</span></span>
@@ -745,7 +745,7 @@ function BarList({ items, accent, active, onClick }: { items: Array<{ label: str
           <li key={it.label}>
             <button onClick={() => onClick?.(it.label)} className="w-full text-left group" disabled={!onClick}>
               <div className="flex items-center justify-between text-[11.5px] mb-0.5">
-                <span className={`truncate max-w-[180px] ${isActive ? "font-bold text-[#8B2E3A]" : "text-slate-700 group-hover:text-slate-900"}`} title={it.label}>{it.label}</span>
+                <span className={`truncate max-w-[180px] ${isActive ? "font-bold text-[var(--select)]" : "text-slate-700 group-hover:text-slate-900"}`} title={it.label}>{it.label}</span>
                 <span className="tabular-nums text-slate-700 font-semibold ml-2">{it.value}</span>
               </div>
               <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
@@ -765,7 +765,7 @@ function ClientChips({ items, active, onClick }: { items: Array<{ projectId: str
       {items.map((it) => {
         const isActive = active === it.projectId;
         return (
-          <button key={it.projectId} onClick={() => onClick(it.projectId)} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all ${isActive ? "bg-[#8B2E3A] text-white" : "bg-white border border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50"}`}>
+          <button key={it.projectId} onClick={() => onClick(it.projectId)} className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all ${isActive ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "bg-white border border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50"}`}>
             <span className="truncate max-w-[160px]">{it.label}</span>
             <span className={`tabular-nums px-1 rounded text-[10px] ${isActive ? "bg-white/20" : "bg-slate-100"}`}>{it.value}</span>
           </button>

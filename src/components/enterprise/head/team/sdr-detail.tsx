@@ -5,10 +5,7 @@ import Link from "next/link";
 import { enterSdrView } from "@/lib/enterprise/sdr-view";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import {
-  AlertCircle, BarChart3, CalendarDays, Check, Database, ExternalLink, Mail, MoreHorizontal, Phone, Plus,
-  RefreshCw, Sparkles, Target, Users,
-} from "lucide-react";
+import { AlertCircle, BarChart3, CalendarDays, Check, Database, ExternalLink, Mail, MoreHorizontal, Phone, Plus, RefreshCw, Target, Users, GraduationCap, Lightbulb } from "lucide-react";
 import {
   Avatar, Badge, BarChart, Breadcrumb, Button, Card, ChartLegend, HBars, Kpi, KpiRow, LineChart, Page, SelectPill, Table, Tabs, Td,
   TONE, ViewLink, cx, type Tone,
@@ -124,7 +121,7 @@ function Header({ sdr, profile, onCoaching }: { sdr: TeamSdr; profile: SdrProfil
           <div className="flex items-center gap-2">
             <Button href={`mailto:${sdr.email}`}>Send message</Button>
             <button type="button" onClick={onCoaching} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl text-[13.5px] font-semibold bg-white border border-violet-300 text-violet-700 hover:bg-violet-50">
-              <Sparkles size={15} />Create coaching plan
+              <GraduationCap size={15} />Create coaching plan
             </button>
             <div className="relative">
               <button type="button" onClick={() => setMenu((m) => !m)} className="w-10 h-10 rounded-xl border border-slate-200 grid place-items-center text-slate-600 hover:bg-slate-50"><MoreHorizontal size={18} /></button>
@@ -217,13 +214,13 @@ function VsTeamCard({ p, first }: { p: SdrProfile; first: string }) {
 function AiSummary({ p, onCoaching }: { p: SdrProfile; onCoaching: () => void }) {
   if (p.takeaways.length === 0) {
     return (
-      <Card title={<span className="inline-flex items-center gap-2"><Sparkles size={18} className="text-violet-600" />AI summary</span>}>
+      <Card title={<span className="inline-flex items-center gap-2"><Lightbulb size={18} className="text-violet-600" />AI summary</span>}>
         <Blank text="A summary appears once this SDR has calls, meetings and AE feedback to analyze." />
       </Card>
     );
   }
   return (
-    <Card title={<span className="inline-flex items-center gap-2"><Sparkles size={18} className="text-violet-600" />AI summary</span>}>
+    <Card title={<span className="inline-flex items-center gap-2"><Lightbulb size={18} className="text-violet-600" />AI summary</span>}>
       <div className="rounded-xl bg-slate-50/80 p-3.5">
         <p className="text-[14px] font-semibold text-slate-900 mb-2">Key takeaways</p>
         <ul className="space-y-1.5">

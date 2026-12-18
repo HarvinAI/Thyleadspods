@@ -284,13 +284,13 @@ export default function WatchlistMakers({ id }: { id: string }) {
             <p className="text-[12px] font-semibold text-slate-500 uppercase tracking-wide mb-2">Minimum fit score</p>
             <div className="flex flex-wrap gap-2 mb-4">
               {[0, 60, 70, 80, 90].map((v) => (
-                <button key={v} type="button" onClick={() => { setMinFit(v); setPage(1); }} className={cx("h-8 px-3 rounded-lg border text-[12.5px] font-medium", minFit === v ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{v ? `${v}+` : "Any"}</button>
+                <button key={v} type="button" onClick={() => { setMinFit(v); setPage(1); }} className={cx("h-8 px-3 rounded-lg border text-[12.5px] font-medium", minFit === v ? "border-[var(--select-border)] bg-[var(--select-soft)] text-[var(--select)]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{v ? `${v}+` : "Any"}</button>
               ))}
             </div>
             <p className="text-[12px] font-semibold text-slate-500 uppercase tracking-wide mb-2">Account signal</p>
             <div className="flex flex-wrap gap-2">
               {["", "Hiring", "Funding", "Tech stack", "Expansion", "News"].map((v) => (
-                <button key={v || "any"} type="button" onClick={() => { setSignal(v); setPage(1); }} className={cx("h-8 px-3 rounded-lg border text-[12.5px] font-medium", signal === v ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{v || "Any"}</button>
+                <button key={v || "any"} type="button" onClick={() => { setSignal(v); setPage(1); }} className={cx("h-8 px-3 rounded-lg border text-[12.5px] font-medium", signal === v ? "border-[var(--select-border)] bg-[var(--select-soft)] text-[var(--select)]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{v || "Any"}</button>
               ))}
             </div>
           </Popover>

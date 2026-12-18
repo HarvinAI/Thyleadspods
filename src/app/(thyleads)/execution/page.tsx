@@ -316,7 +316,7 @@ export default function ExecutionControlCenter() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {visible.map((r) => (
-                  <tr key={r.id} className={`hover:bg-slate-50/60 ${sel.includes(r.id) ? "bg-[#8B2E3A]/5" : ""}`}>
+                  <tr key={r.id} className={`hover:bg-slate-50/60 ${sel.includes(r.id) ? "bg-[var(--select-soft)]" : ""}`}>
                     <td className="px-3 py-2">
                       <input type="checkbox" disabled={!r.ready} checked={sel.includes(r.id)}
                         onChange={(e) => setSel((p) => e.target.checked ? [...p, r.id] : p.filter((x) => x !== r.id))} />

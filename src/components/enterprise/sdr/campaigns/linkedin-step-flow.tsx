@@ -32,7 +32,7 @@ const SPINE = "w-[260px]";
 function VLine({ on, h, arrow }: { on: boolean; h: number; arrow?: boolean }) {
   return (
     <div className="flex flex-col items-center shrink-0" aria-hidden>
-      <div className={cx("w-0.5 transition-colors", on ? "bg-[#8B2E3A]" : "bg-slate-300")} style={{ height: h }} />
+      <div className={cx("w-0.5 transition-colors", on ? "bg-[var(--select-fill)]" : "bg-slate-300")} style={{ height: h }} />
       {arrow && <div className={cx("w-0 h-0 border-x-[5px] border-x-transparent border-t-[7px] transition-colors", on ? "border-t-[#8B2E3A]" : "border-t-slate-300")} />}
     </div>
   );
@@ -41,7 +41,7 @@ function VLine({ on, h, arrow }: { on: boolean; h: number; arrow?: boolean }) {
 function HLine({ on, w, arrow }: { on: boolean; w: number; arrow?: boolean }) {
   return (
     <div className="flex items-center shrink-0" aria-hidden>
-      <div className={cx("h-0.5 transition-colors", on ? "bg-[#8B2E3A]" : "bg-slate-300")} style={{ width: w }} />
+      <div className={cx("h-0.5 transition-colors", on ? "bg-[var(--select-fill)]" : "bg-slate-300")} style={{ width: w }} />
       {arrow && <div className={cx("w-0 h-0 border-y-[5px] border-y-transparent border-l-[7px] transition-colors", on ? "border-l-[#8B2E3A]" : "border-l-slate-300")} />}
     </div>
   );
@@ -50,7 +50,7 @@ function HLine({ on, w, arrow }: { on: boolean; w: number; arrow?: boolean }) {
 function Wait({ label, on }: { label: string; on: boolean }) {
   return (
     <span className={cx("inline-flex items-center gap-1.5 rounded-full border bg-white px-2.5 py-1 text-[11.5px] font-semibold whitespace-nowrap transition-colors",
-      on ? "border-[#8B2E3A]/40 text-[#8B2E3A]" : "border-slate-200 text-slate-500")}>
+      on ? "border-[var(--select-border)] text-[var(--select)]" : "border-slate-200 text-slate-500")}>
       <Clock size={12} />{label}
     </span>
   );
@@ -88,8 +88,8 @@ function Node({ id, kind, ui, label, children }: { id: NodeId; kind: "start" | "
         kind === "action" ? "w-[260px] rounded-xl bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.05)]"
           : kind === "start" ? "w-[210px] rounded-full bg-[#8B2E3A] text-white px-3 py-2"
             : "w-[180px] rounded-full bg-slate-50 px-3 py-2",
-        selected ? "ring-2 ring-[#8B2E3A]/25 border-[#8B2E3A]"
-          : on ? "border-[#8B2E3A]/60"
+        selected ? "ring-2 ring-[var(--select-border)] border-[var(--select-border)]"
+          : on ? "border-[var(--select-border)]"
             : kind === "start" ? "border-[#8B2E3A] hover:bg-[#7A2833]" : "border-slate-200 hover:border-slate-300",
         dim && "opacity-40")}>
       {children}

@@ -133,7 +133,7 @@ export function Dropdown({ value, onChange, options, placeholder = "Select…", 
       <button ref={btn} type="button" disabled={disabled} aria-haspopup="listbox" aria-expanded={open} aria-label={ariaLabel} title={title}
         onClick={() => (open ? close() : openMenu())} onKeyDown={onKey}
         className={cx("relative inline-flex items-center text-left transition-colors focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed", TRIGGER[variant],
-          variant !== "bare" && (open ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15" : invalid ? "border-rose-300" : "border-slate-200 hover:border-slate-300 focus-visible:border-[#8B2E3A] focus-visible:ring-2 focus-visible:ring-[#8B2E3A]/15"),
+          variant !== "bare" && (open ? "border-[var(--focus)] ring-2 ring-[var(--focus-ring)]" : invalid ? "border-rose-300" : "border-slate-200 hover:border-slate-300 focus-visible:border-[#8B2E3A] focus-visible:ring-2 focus-visible:ring-[#8B2E3A]/15"),
           className)}>
         {prefix}
         <span className={cx("min-w-0 flex-1 truncate", !current && "text-slate-400")}>{current ? current.label : placeholder}</span>

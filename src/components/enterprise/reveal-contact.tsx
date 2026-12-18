@@ -8,7 +8,7 @@ import { cx } from "@/components/enterprise/head/kit";
 import { CREDIT_RATES, creditsLabel } from "@/lib/enterprise/pricing";
 import { contactKeyOf, costLabel, type RevealInput, type RevealKind } from "@/lib/enterprise/reveal-rules";
 
-type Wallet = { monthlyAllowance: number; allowanceLeft: number; topupLeft: number; balance: number; teamBalance?: number; scoped?: "member" | "head" | ""; periodKey: string };
+type Wallet = { monthlyAllowance: number; allowanceLeft: number; topupLeft: number; balance: number; teamBalance?: number; scoped?: "member" | "head" | ""; periodKey: string; tier?: string };
 
 const STALE_MS = 15_000;
 const credits: { actor: string; wallet: Wallet | null; at: number; inflight: Promise<void> | null; recheck: ReturnType<typeof setTimeout> | null } = { actor: "", wallet: null, at: 0, inflight: null, recheck: null };
@@ -72,12 +72,8 @@ export function CreditsPill({ compact }: { compact?: boolean } = {}) {
   if (compact) {
     return (
       <div title={`${w.allowanceLeft.toLocaleString()} of ${w.monthlyAllowance.toLocaleString()} monthly credits left${w.topupLeft ? `, plus ${w.topupLeft.toLocaleString()} top-up credits` : ""}. A verified email costs ${creditsLabel(CREDIT_RATES.verifiedEmail)}, a phone ${creditsLabel(CREDIT_RATES.phone)}. Nothing is charged when nothing is found.`}
-        className={cx("flex items-center gap-2.5 h-10 pl-1.5 pr-3 rounded-xl border", low ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-white")}>
-        <span className={cx("w-7 h-7 rounded-lg grid place-items-center shrink-0", low ? "bg-amber-500 text-white" : "bg-[#FAEFF1] text-[#8B2E3A]")}><Coins size={15} /></span>
-        <span className="flex flex-col justify-center gap-1">
-          <span className="text-[13px] leading-none whitespace-nowrap"><b className={cx("tabular-nums font-bold", low ? "text-amber-800" : "text-slate-900")}>{w.balance.toLocaleString()}</b> <span className="text-slate-500">credits</span></span>
-          <span className="w-20 h-1 rounded-full bg-slate-200 overflow-hidden"><span className={cx("block h-full rounded-full", low ? "bg-amber-500" : "bg-[#8B2E3A]")} style={{ width: `${100 - usedPct}%` }} /></span>
-        </span>
+        className={cx("inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border text-[14px] whitespace-nowrap", low ? "border-amber-300 bg-amber-50 text-amber-800" : "border-slate-200 bg-white text-slate-800")}>
+        <span className="tabular-nums font-semibold">{w.balance.toLocaleString()}</span><span className={low ? "text-amber-700" : "text-slate-500"}>credits</span>
       </div>
     );
   }
@@ -116,7 +112,7 @@ export function WaterfallBuffer({ kind, className, since }: { kind: RevealKind |
       title={steps.map((s, i) => `${i + 1}. ${s}`).join("  →  ")} role="status" aria-live="polite">
       <Loader2 size={12} className="animate-spin shrink-0" />
       <span className="flex items-center gap-0.5" aria-hidden>
-        {steps.map((s, i) => <span key={s} className={cx("h-1.5 w-3 rounded-full transition-colors", i < step ? "bg-[#8B2E3A]" : i === step ? "bg-[#8B2E3A] animate-pulse" : "bg-[#8B2E3A]/20")} />)}
+        {steps.map((s, i) => <span key={s} className={cx("h-1.5 w-3 rounded-full transition-colors", i < step ? "bg-[var(--select-fill)]" : i === step ? "bg-[var(--select-fill)] animate-pulse" : "bg-[#8B2E3A]/20")} />)}
       </span>
       <span>{steps[Math.max(0, step)]}…</span>
     </span>

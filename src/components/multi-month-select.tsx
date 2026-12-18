@@ -36,7 +36,7 @@ export default function MultiMonthSelect({ selected, onChange, size = "md", alig
           {MONTHS.map((m) => {
             const on = selected.includes(m);
             return (
-              <button key={m} type="button" onClick={() => toggle(m)} className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] ${on ? "bg-[#8B2E3A]/5 text-[#8B2E3A] font-semibold" : "text-slate-700 hover:bg-slate-50"}`}>
+              <button key={m} type="button" onClick={() => toggle(m)} className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] ${on ? "bg-[var(--select-soft)] text-[var(--select)] font-semibold" : "text-slate-700 hover:bg-slate-50"}`}>
                 {m} {on && <Check size={14} className="text-[#8B2E3A]" />}
               </button>
             );

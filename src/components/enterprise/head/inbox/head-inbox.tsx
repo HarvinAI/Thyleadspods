@@ -15,8 +15,8 @@ function ViewCard({ on, icon: Icon, title, sub, onClick }: { on: boolean; icon: 
   return (
     <button type="button" onClick={onClick}
       className={cx("flex items-center gap-4 w-[340px] h-[72px] px-4 rounded-2xl border text-left transition-colors",
-        on ? "bg-[#FAEFF1] border-[#8B2E3A]/50" : "bg-white border-slate-200 hover:border-slate-300")}>
-      <span className={cx("w-12 h-12 rounded-xl grid place-items-center shrink-0", on ? "bg-[#F2D6DA] text-[#8B2E3A]" : "bg-slate-100 text-slate-500")}>
+        on ? "bg-[var(--select-soft)] border-[var(--select-border)]" : "bg-white border-slate-200 hover:border-slate-300")}>
+      <span className={cx("w-12 h-12 rounded-xl grid place-items-center shrink-0", on ? "bg-[#F2D6DA] text-[var(--select)]" : "bg-slate-100 text-slate-500")}>
         <Icon size={22} />
       </span>
       <span className="min-w-0">

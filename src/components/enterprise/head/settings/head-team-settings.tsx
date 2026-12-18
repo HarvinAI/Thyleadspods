@@ -65,7 +65,7 @@ function AePicker({ options, value, onChange }: { options: Member[]; value: stri
           return (
             <li key={a.id}>
               <button type="button" onClick={() => toggle(a.email.toLowerCase())} className={cx("w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-slate-50", on && "bg-[#FBF2F4]")}>
-                <span className={cx("w-4 h-4 rounded border grid place-items-center shrink-0", on ? "bg-[#8B2E3A] border-[#8B2E3A] text-white" : "border-slate-300")}>{on && <Check size={11} strokeWidth={3} />}</span>
+                <span className={cx("w-4 h-4 rounded border grid place-items-center shrink-0", on ? "bg-[var(--select-fill)] border-[var(--select-border)] text-[var(--select-ink)]" : "border-slate-300")}>{on && <Check size={11} strokeWidth={3} />}</span>
                 <Avatar name={a.name || a.email} size={28} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] font-medium text-slate-800 truncate">{a.name || a.email}</span>
@@ -107,7 +107,7 @@ function CellDropdown({ label, disabled, title, children }: { label: ReactNode; 
 
 function MenuOption({ on, onClick, children }: { on?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className={cx("flex w-full items-center gap-2 px-3.5 py-2 text-[13px] hover:bg-slate-50", on ? "font-semibold text-[#8B2E3A]" : "text-slate-700")}>
+    <button type="button" onClick={onClick} className={cx("flex w-full items-center gap-2 px-3.5 py-2 text-[13px] hover:bg-slate-50", on ? "font-semibold text-[var(--select)]" : "text-slate-700")}>
       <span className="flex-1 min-w-0 truncate">{children}</span>{on && <Check size={13} className="shrink-0" />}
     </button>
   );

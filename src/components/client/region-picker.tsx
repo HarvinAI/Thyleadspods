@@ -18,7 +18,7 @@ export default function RegionPicker({ timezone, start, end, onPick }: {
           return (
             <button key={r.key} type="button" onClick={() => onPick(r)} title={`${r.city} · ${offsetLabel(r.tz)}`}
               className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-full border text-[12.5px] font-semibold transition-colors ${
-                on ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"}`}>
+                on ? "border-[var(--select-border)] bg-[var(--select-soft)] text-[var(--select)]" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"}`}>
               <span aria-hidden>{r.flag}</span>{r.label}
             </button>
           );

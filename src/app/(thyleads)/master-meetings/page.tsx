@@ -270,7 +270,7 @@ export default function MasterMeetingsPage() {
                   setScope(s);
                 }}
                 className={`px-2.5 py-1 text-[12.5px] font-semibold rounded-md transition-colors ${
-                  scope === s ? "bg-[#FAEFF1] text-[#8B2E3A]" : "text-slate-500 hover:text-slate-800"
+                  scope === s ? "bg-[var(--select-soft)] text-[var(--select)]" : "text-slate-500 hover:text-slate-800"
                 }`}
               >
                 {s === "day" ? "Day" : "Month"}
@@ -485,7 +485,7 @@ export default function MasterMeetingsPage() {
 function FilterSelect({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: Array<[string, string]> }) {
   const active = value !== "all";
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className={`text-[12.5px] font-semibold rounded-lg px-3 py-1.5 focus:outline-none cursor-pointer border transition-colors ${active ? "text-[#8B2E3A] bg-[#FAEFF1] border-[#8B2E3A]/30" : "text-slate-600 bg-white border-slate-200 hover:bg-slate-50"}`}>
+    <select value={value} onChange={(e) => onChange(e.target.value)} className={`text-[12.5px] font-semibold rounded-lg px-3 py-1.5 focus:outline-none cursor-pointer border transition-colors ${active ? "text-[var(--select)] bg-[var(--select-soft)] border-[var(--select-border)]" : "text-slate-600 bg-white border-slate-200 hover:bg-slate-50"}`}>
       {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
     </select>
   );

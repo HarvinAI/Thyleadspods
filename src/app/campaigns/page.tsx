@@ -251,12 +251,12 @@ function AgencyCampaignsPage() {
                   onClick={() => setTab(t.key)}
                   className={`pb-2.5 -mb-px text-[12.5px] font-semibold uppercase tracking-wide transition-colors border-b-2 ${
                     active
-                      ? "text-[#8B2E3A] border-[#8B2E3A]"
+                      ? "text-[var(--select)] border-[var(--select-border)]"
                       : "text-slate-500 hover:text-slate-700 border-transparent"
                   }`}
                 >
                   {t.label}
-                  <span className={`ml-1.5 ${active ? "text-[#8B2E3A]" : "text-slate-400"}`}>
+                  <span className={`ml-1.5 ${active ? "text-[var(--select)]" : "text-slate-400"}`}>
                     ({t.count ?? 0})
                   </span>
                 </button>

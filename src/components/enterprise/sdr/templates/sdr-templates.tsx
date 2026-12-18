@@ -64,10 +64,10 @@ function SideItem({ icon: Icon, label, count, active, onClick }: { icon: LucideI
   return (
     <button type="button" onClick={onClick}
       className={cx("w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13.5px] text-left",
-        active ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-700 hover:bg-slate-50")}>
-      <Icon size={16} className={active ? "text-[#8B2E3A]" : "text-slate-500"} />
+        active ? "bg-[var(--select-soft)] text-[var(--select)] font-semibold" : "text-slate-700 hover:bg-slate-50")}>
+      <Icon size={16} className={active ? "text-[var(--select)]" : "text-slate-500"} />
       <span className="flex-1 truncate">{label}</span>
-      {count !== undefined && <span className={cx("text-[12px] tabular-nums", active ? "text-[#8B2E3A]" : "text-slate-500")}>{count}</span>}
+      {count !== undefined && <span className={cx("text-[12px] tabular-nums", active ? "text-[var(--select)]" : "text-slate-500")}>{count}</span>}
     </button>
   );
 }
@@ -395,7 +395,7 @@ export default function SdrTemplates() {
       <div className="flex items-center gap-8 border-b border-slate-200 mb-5">
         {([["email", "Email"], ["linkedin", "LinkedIn"], ["call", "Cold call"]] as Array<[TemplateChannel, string]>).map(([k, l]) => (
           <button key={k} type="button" onClick={() => { setChannelTab(k); setCategory(""); setSelected(new Set()); setSegment("All segments"); setPersona("All personas"); }}
-            className={cx("relative pb-3 text-[14.5px] font-semibold transition-colors", channelTab === k ? "text-[#8B2E3A]" : "text-slate-600 hover:text-slate-900")}>
+            className={cx("relative pb-3 text-[14.5px] font-semibold transition-colors", channelTab === k ? "text-[var(--select)]" : "text-slate-600 hover:text-slate-900")}>
             {l}
             {channelTab === k && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#8B2E3A] rounded" />}
           </button>
@@ -493,7 +493,7 @@ export default function SdrTemplates() {
                 <thead>
                   <tr className="text-left text-[12.5px] font-semibold text-slate-600 border-b border-slate-200">
                     <th className="pl-4 pr-2 py-3 w-10">
-                      <input type="checkbox" aria-label="Select all" checked={allChecked} onChange={() => setSelected(allChecked ? new Set() : new Set(filtered.map((t) => t.id)))} className="w-4 h-4 rounded border-slate-300 accent-[#8B2E3A]" />
+                      <input type="checkbox" aria-label="Select all" checked={allChecked} onChange={() => setSelected(allChecked ? new Set() : new Set(filtered.map((t) => t.id)))} className="w-4 h-4 rounded border-slate-300 accent-[var(--select)]" />
                     </th>
                     {["Name", "Channel", "Category", "Persona", "Used", "Status", "Last updated", "Actions"].map((h) => <th key={h} className="px-3 py-3 whitespace-nowrap">{h}</th>)}
                   </tr>
@@ -532,7 +532,7 @@ function GroupRows({ group, groupBy, items, selected, onToggle, onOpen, onAction
       {items.map((t) => (
         <tr key={t.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50/60 cursor-pointer" onClick={() => onOpen(t)}>
           <td className="pl-4 pr-2 py-3" onClick={(e) => e.stopPropagation()}>
-            <input type="checkbox" aria-label={`Select ${t.name}`} checked={selected.has(t.id)} onChange={() => onToggle(t.id)} className="w-4 h-4 rounded border-slate-300 accent-[#8B2E3A]" />
+            <input type="checkbox" aria-label={`Select ${t.name}`} checked={selected.has(t.id)} onChange={() => onToggle(t.id)} className="w-4 h-4 rounded border-slate-300 accent-[var(--select)]" />
           </td>
           <td className="px-3 py-3 min-w-[240px] max-w-[380px]">
             <p className="text-[13.5px] font-semibold text-slate-900 truncate flex items-center gap-1.5">

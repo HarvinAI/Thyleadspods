@@ -83,7 +83,7 @@ function CompanyResults({ actor, priorities, companiesTotal, refreshKey }: { act
   const pages = res ? Math.max(1, Math.ceil(res.total / res.pageSize)) : 1;
   const tab = (key: "found" | "none" | "all", label: string, count?: number) => (
     <button type="button" onClick={() => { setStatus(key); setPage(1); }}
-      className={`h-8 px-3 rounded-lg border text-[12.5px] font-semibold ${status === key ? "border-[#8B2E3A]/40 bg-[#FAEFF1] text-[#70232E]" : "border-slate-200 text-slate-600 bg-white hover:bg-slate-50"}`}>
+      className={`h-8 px-3 rounded-lg border text-[12.5px] font-semibold ${status === key ? "border-[var(--select-border)] bg-[var(--select-soft)] text-[#70232E]" : "border-slate-200 text-slate-600 bg-white hover:bg-slate-50"}`}>
       {label}{typeof count === "number" ? <span className="ml-1 font-normal tabular-nums">{n(count)}</span> : null}
     </button>
   );
@@ -244,7 +244,7 @@ export default function PeopleHarvest() {
             <p className="text-[12.5px] text-slate-500 mt-0.5">A CSV or tab-separated file with one title per row, in a column named <b>search_title</b> (or Title); the other columns are kept with each title. Saved in the harvest DB, collection <code className="text-[12px]">finance_title</code>. Put a title in square brackets, e.g. <code className="text-[12px]">[CFO]</code>, to match it exactly.</p>
           </div>
           <label className="inline-flex items-center gap-2 text-[12.5px] text-slate-700 select-none cursor-pointer">
-            <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} className="w-4 h-4 accent-[#8B2E3A]" />
+            <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} className="w-4 h-4 accent-[var(--select)]" />
             Replace the current list
           </label>
           <input ref={file} type="file" accept=".csv,text/csv,text/plain" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
@@ -340,8 +340,8 @@ export default function PeopleHarvest() {
               {data.priorities.map((p) => {
                 const on = !skip.includes(p.priority);
                 return (
-                  <label key={p.priority || "none"} className={`inline-flex items-center gap-2 h-8 px-3 rounded-lg border text-[12.5px] cursor-pointer select-none ${on ? "border-[#8B2E3A]/40 bg-[#FAEFF1] text-[#70232E] font-semibold" : "border-slate-200 text-slate-500"}`}>
-                    <input type="checkbox" checked={on} onChange={() => setSkip((s) => (on ? [...s, p.priority] : s.filter((x) => x !== p.priority)))} className="w-3.5 h-3.5 accent-[#8B2E3A]" />
+                  <label key={p.priority || "none"} className={`inline-flex items-center gap-2 h-8 px-3 rounded-lg border text-[12.5px] cursor-pointer select-none ${on ? "border-[var(--select-border)] bg-[var(--select-soft)] text-[#70232E] font-semibold" : "border-slate-200 text-slate-500"}`}>
+                    <input type="checkbox" checked={on} onChange={() => setSkip((s) => (on ? [...s, p.priority] : s.filter((x) => x !== p.priority)))} className="w-3.5 h-3.5 accent-[var(--select)]" />
                     {pLabel(p.priority)} <span className="font-normal text-slate-500">{n(p.count)}</span>
                   </label>
                 );

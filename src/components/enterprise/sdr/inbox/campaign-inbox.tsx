@@ -246,9 +246,9 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
               return (
                 <button key={f.key} type="button" onClick={() => setFolder(f.key)}
                   className={cx("w-full flex items-center justify-between gap-2 px-2.5 py-[7px] rounded-lg text-[13.5px] transition-colors",
-                    on ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
-                  <span className="flex items-center gap-2.5 min-w-0"><Icon size={15} className={on ? "text-[#8B2E3A] shrink-0" : "text-slate-400 shrink-0"} /><span className="truncate">{f.label}</span></span>
-                  {n > 0 && <span className={cx("text-[11.5px] tabular-nums", on ? "text-[#8B2E3A]" : "text-slate-400")}>{n}</span>}
+                    on ? "bg-[var(--select-soft)] text-[var(--select)] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
+                  <span className="flex items-center gap-2.5 min-w-0"><Icon size={15} className={on ? "text-[var(--select)] shrink-0" : "text-slate-400 shrink-0"} /><span className="truncate">{f.label}</span></span>
+                  {n > 0 && <span className={cx("text-[11.5px] tabular-nums", on ? "text-[var(--select)]" : "text-slate-400")}>{n}</span>}
                 </button>
               );
             })}
@@ -276,9 +276,9 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
                 return (
                   <button key={c.key} type="button" onClick={() => setCats((p) => on ? p.filter((x) => x !== c.key) : [...p, c.key])}
                     className={cx("w-full flex items-center justify-between gap-2 px-2.5 py-[7px] rounded-lg text-[13.5px]",
-                      on ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
-                    <span className="flex items-center gap-2.5 min-w-0"><Filter size={13} className={on ? "text-[#8B2E3A] shrink-0" : "text-slate-400 shrink-0"} /><span className="truncate">{c.key}</span></span>
-                    <span className={cx("text-[11.5px] tabular-nums", on ? "text-[#8B2E3A]" : "text-slate-400")}>{c.count}</span>
+                      on ? "bg-[var(--select-soft)] text-[var(--select)] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
+                    <span className="flex items-center gap-2.5 min-w-0"><Filter size={13} className={on ? "text-[var(--select)] shrink-0" : "text-slate-400 shrink-0"} /><span className="truncate">{c.key}</span></span>
+                    <span className={cx("text-[11.5px] tabular-nums", on ? "text-[var(--select)]" : "text-slate-400")}>{c.count}</span>
                   </button>
                 );
               })}
@@ -297,7 +297,7 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
             <div className="space-y-0.5">
               <button type="button" onClick={() => setCampaign("all")}
                 className={cx("w-full flex items-center justify-between gap-2 px-2.5 py-[7px] rounded-lg text-[13px]",
-                  campaign === "all" ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
+                  campaign === "all" ? "bg-[var(--select-soft)] text-[var(--select)] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
                 <span>All campaigns</span>
                 <span className="text-[11.5px] tabular-nums">{(data?.facets.campaigns ?? []).reduce((n, c) => n + c.count, 0) || ""}</span>
               </button>
@@ -306,9 +306,9 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
                 return (
                   <button key={c.id} type="button" onClick={() => setCampaign(on ? "all" : String(c.id))} title={c.name}
                     className={cx("w-full flex items-center justify-between gap-2 px-2.5 py-[7px] rounded-lg text-[13px]",
-                      on ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
+                      on ? "bg-[var(--select-soft)] text-[var(--select)] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
                     <span className="truncate">{c.name}</span>
-                    <span className={cx("text-[11.5px] tabular-nums shrink-0", on ? "text-[#8B2E3A]" : "text-slate-400")}>{c.count}</span>
+                    <span className={cx("text-[11.5px] tabular-nums shrink-0", on ? "text-[var(--select)]" : "text-slate-400")}>{c.count}</span>
                   </button>
                 );
               })}
@@ -451,11 +451,11 @@ export default function CampaignInbox({ toast, registerSync }: { toast: ToastFn;
           return (
             <li key={t.threadKey}>
               <div role="button" tabIndex={0} onClick={() => void open(t)} onKeyDown={(e) => { if (e.key === "Enter") void open(t); }}
-                className={cx("group flex gap-3 px-3 py-3.5 rounded-xl cursor-pointer transition-colors", on ? "bg-[#FAEFF1]" : "hover:bg-slate-50")}>
+                className={cx("group flex gap-3 px-3 py-3.5 rounded-xl cursor-pointer transition-colors", on ? "bg-[var(--select-soft)]" : "hover:bg-slate-50")}>
                 <input type="checkbox" checked={checked.has(t.threadKey)} aria-label={`Select ${name}`}
                   onClick={(e) => e.stopPropagation()}
                   onChange={() => setChecked((p) => { const n = new Set(p); if (n.has(t.threadKey)) n.delete(t.threadKey); else n.add(t.threadKey); return n; })}
-                  className="mt-3 w-4 h-4 accent-[#8B2E3A] shrink-0" />
+                  className="mt-3 w-4 h-4 accent-[var(--select)] shrink-0" />
                 <Initials name={name} size={44} gold={on} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">

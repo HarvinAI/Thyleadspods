@@ -223,7 +223,7 @@ export default function OpportunityDetail({ id }: { id: string }) {
       <div className="bg-white rounded-2xl border border-slate-200/80 px-5 mb-5 flex items-center gap-8 overflow-x-auto">
         {TABS.map((t) => (
           <button key={t.k} type="button" onClick={() => { setTab(t.k); router.replace(`/ae/opportunities/${id}${t.k === "overview" ? "" : `?tab=${t.k}`}`); }}
-            className={cx("relative py-3.5 text-[14px] font-semibold whitespace-nowrap", tab === t.k ? "text-[#8B2E3A]" : "text-slate-600 hover:text-slate-900")}>
+            className={cx("relative py-3.5 text-[14px] font-semibold whitespace-nowrap", tab === t.k ? "text-[var(--select)]" : "text-slate-600 hover:text-slate-900")}>
             {t.t}{t.k === "stakeholders" && opp.contacts.length ? ` (${opp.contacts.length})` : ""}{t.k === "meetings" && meetings.length ? ` (${meetings.length})` : ""}
             {tab === t.k && <span className="absolute left-0 right-0 bottom-0 h-[2px] bg-[#8B2E3A] rounded" />}
           </button>

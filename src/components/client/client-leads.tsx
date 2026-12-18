@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type Compo
 import { useCachedFetch } from "@/lib/use-cached-fetch";
 import { useAuth } from "@/lib/auth-context";
 import { PageLoader } from "@/components/page-loader";
-import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Sparkles, Mail, ChevronDown, Briefcase, Zap, Ban, Filter, CalendarDays, FileSpreadsheet, Pencil, FileText } from "lucide-react";
+import { Search, X, Loader2, UploadCloud, Link2, RefreshCw, AlertTriangle, Settings2, Users, CheckCircle2, Save, Plus, Trash2, Download, Check, Table as TableIcon, Sheet as SheetIcon, GripVertical, BadgeCheck, Mail, ChevronDown, Briefcase, Zap, Ban, Filter, CalendarDays, FileSpreadsheet, Pencil, FileText, UserPlus } from "lucide-react";
 import SheetTemplateModal from "@/components/client/sheet-template-modal";
 import EditRowModal from "@/components/thyleads/client/edit-row-modal";
 import DeleteRowsModal from "@/components/thyleads/delete-rows-modal";
@@ -114,7 +114,7 @@ const CARD_TONE: Record<string, { chip: string; bar: string }> = {
 };
 
 const LEAD_CARDS: Array<{ key: string; label: string; tone: string; icon: ComponentType<{ size?: number; className?: string }>; clickable: boolean }> = [
-  { key: "net_new", label: "Net New Leads", tone: "amber", icon: Sparkles, clickable: true },
+  { key: "net_new", label: "Net New Leads", tone: "amber", icon: UserPlus, clickable: true },
   { key: "junk", label: "Junk Leads", tone: "slate", icon: Trash2, clickable: true },
   { key: "dnc", label: "DNC Leads", tone: "rose", icon: Ban, clickable: true },
 ];
@@ -1041,7 +1041,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
               <button
                 onClick={() => setStageFilter("all")}
                 title="Every lead in this project"
-                className={`text-left rounded-2xl border bg-white px-4 py-3.5 transition-all ${on ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15" : "border-slate-200 hover:border-slate-300"}`}
+                className={`text-left rounded-2xl border bg-white px-4 py-3.5 transition-all ${on ? "border-[var(--select-border)] ring-2 ring-[var(--select-border)]" : "border-slate-200 hover:border-slate-300"}`}
               >
                 <div className="flex items-start justify-between">
                   <span className="w-8 h-8 rounded-md flex items-center justify-center bg-slate-100 text-slate-600"><Users size={15} /></span>
@@ -1074,7 +1074,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
               </>
             );
             return card.clickable ? (
-              <button key={card.key} onClick={() => setStageFilter(on ? "all" : card.key)} className={`text-left rounded-2xl border bg-white px-4 py-3.5 transition-all ${on ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15" : "border-slate-200 hover:border-slate-300"}`}>{content}</button>
+              <button key={card.key} onClick={() => setStageFilter(on ? "all" : card.key)} className={`text-left rounded-2xl border bg-white px-4 py-3.5 transition-all ${on ? "border-[var(--select-border)] ring-2 ring-[var(--select-border)]" : "border-slate-200 hover:border-slate-300"}`}>{content}</button>
             ) : (
               <div key={card.key} className="rounded-2xl border border-slate-200 bg-white px-4 py-3.5">{content}</div>
             );
@@ -1346,7 +1346,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                     checked={allVisibleSelected}
                     ref={(el) => { if (el) el.indeterminate = someVisibleSelected; }}
                     onChange={toggleAllVisible}
-                    className="w-3.5 h-3.5 cursor-pointer accent-[#8B2E3A]"
+                    className="w-3.5 h-3.5 cursor-pointer accent-[var(--select)]"
                   />
                   )}
                 </th>
@@ -1405,9 +1405,9 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                 <tr
                   key={r.id || i}
                   ref={(el) => { if (el && r.id) rowRefs.current.set(r.id, el); }}
-                  className={`group transition-colors ${isFocused ? "bg-[#FAEFF1] ring-2 ring-inset ring-[#8B2E3A]" : isSelected ? "bg-[#FAEFF1]/40" : "hover:bg-slate-50/70"} ${noLinkedin ? "opacity-55" : ""}`}
+                  className={`group transition-colors ${isFocused ? "bg-[var(--select-soft)] ring-2 ring-inset ring-[var(--select-border)]" : isSelected ? "bg-[var(--select-soft)]" : "hover:bg-slate-50/70"} ${noLinkedin ? "opacity-55" : ""}`}
                 >
-                  <td className={`sticky left-0 z-10 w-10 px-3 py-2.5 text-center border-b border-r border-slate-100 border-r-slate-200 ${isSelected || isFocused ? "bg-[#FAEFF1]" : "bg-white group-hover:bg-slate-50"}`}>
+                  <td className={`sticky left-0 z-10 w-10 px-3 py-2.5 text-center border-b border-r border-slate-100 border-r-slate-200 ${isSelected || isFocused ? "bg-[var(--select-soft)]" : "bg-white group-hover:bg-slate-50"}`}>
                     {!readOnly && (
                     <input
                       type="checkbox"
@@ -1416,7 +1416,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                       disabled={noLinkedin}
                       onChange={() => toggleRow(r.id)}
                       title={noLinkedin ? "No LinkedIn profile URL — can't be added to a LinkedIn campaign" : undefined}
-                      className={`w-3.5 h-3.5 accent-[#8B2E3A] ${noLinkedin ? "cursor-not-allowed" : "cursor-pointer"}`}
+                      className={`w-3.5 h-3.5 accent-[var(--select)] ${noLinkedin ? "cursor-not-allowed" : "cursor-pointer"}`}
                     />
                     )}
                   </td>
@@ -1428,7 +1428,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                       const st = effectiveLeadStatus(r);
                       return (
                         <Fragment key={c.key}>
-                        <td className={`sticky left-10 z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 w-[230px] min-w-[230px] max-w-[230px] ${isSelected || isFocused ? "bg-[#FAEFF1]" : "bg-white group-hover:bg-slate-50"}`}>
+                        <td className={`sticky left-10 z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 w-[230px] min-w-[230px] max-w-[230px] ${isSelected || isFocused ? "bg-[var(--select-soft)]" : "bg-white group-hover:bg-slate-50"}`}>
                           <div className="flex items-center gap-2.5 min-w-0">
                             <LeadAvatar name={v} />
                             <div className="min-w-0 flex-1">
@@ -1447,7 +1447,7 @@ export default function ClientLeads({ projectId, clientName, actorEmail, focusLe
                             )}
                           </div>
                         </td>
-                        <td className={`sticky left-[270px] z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 w-[124px] min-w-[124px] max-w-[124px] ${isSelected || isFocused ? "bg-[#FAEFF1]" : "bg-white group-hover:bg-slate-50"}`}>
+                        <td className={`sticky left-[270px] z-10 px-3 py-2 border-b border-r border-slate-100 border-r-slate-200 w-[124px] min-w-[124px] max-w-[124px] ${isSelected || isFocused ? "bg-[var(--select-soft)]" : "bg-white group-hover:bg-slate-50"}`}>
                           <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${st.cls}`} title={r.replyStatus?.repliedAt ? `${st.label} · ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : st.label}>
                             <span className={`w-1.5 h-1.5 rounded-full ${st.dot}`} /> {st.label}
                           </span>
@@ -1744,7 +1744,7 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
             const active = step === s;
             return (
               <div key={s} className="flex items-center gap-2 flex-1">
-                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${active ? "bg-[#8B2E3A] text-white" : reached ? "bg-[#FAEFF1] text-[#8B2E3A]" : "bg-slate-200 text-slate-500"}`}>{idx + 1}</span>
+                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${active ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : reached ? "bg-[#FAEFF1] text-[#8B2E3A]" : "bg-slate-200 text-slate-500"}`}>{idx + 1}</span>
                 <span className={`text-[11px] font-semibold ${active ? "text-slate-900" : reached ? "text-slate-600" : "text-slate-400"}`}>
                   {s === "url" ? "Sheet URL" : s === "tab" ? "Pick tab" : "Map columns"}
                 </span>
@@ -1842,9 +1842,9 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
                 <p className="text-[11px] text-slate-500 mt-0.5 mb-2">{tabs.length} {tabs.length === 1 ? "tab" : "tabs"} found in this sheet.</p>
                 <div className="space-y-1.5 max-h-72 overflow-y-auto">
                   {tabs.map((t) => (
-                    <button key={t.title} onClick={() => setSelectedTab(t.title)} className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors flex items-center justify-between gap-2 ${selectedTab === t.title ? "border-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200 hover:bg-slate-50"}`}>
+                    <button key={t.title} onClick={() => setSelectedTab(t.title)} className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors flex items-center justify-between gap-2 ${selectedTab === t.title ? "border-[var(--select-border)] bg-[var(--select-soft)]" : "border-slate-200 hover:bg-slate-50"}`}>
                       <span className="flex items-center gap-2 min-w-0">
-                        <span className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 ${selectedTab === t.title ? "border-[#8B2E3A] bg-[#8B2E3A]" : "border-slate-300"}`} />
+                        <span className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 ${selectedTab === t.title ? "border-[var(--select-border)] bg-[var(--select-fill)]" : "border-slate-300"}`} />
                         <span className="text-[13px] font-semibold text-slate-900 truncate">{t.title}</span>
                       </span>
                       <span className="text-[10px] text-slate-500 tabular-nums shrink-0">{t.rowCount} rows · {t.columnCount} cols</span>
@@ -1872,8 +1872,8 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
                 {fields.map((f) => {
                   const sample = String(samplePreview[f.header] ?? "");
                   return (
-                    <div key={f.header} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 transition-colors ${f.include ? (f.role !== "none" ? "border-[#8B2E3A]/50 bg-[#FAEFF1]/40" : "border-slate-200 bg-white") : "border-slate-200 bg-slate-50/60 opacity-60"}`}>
-                      <button type="button" onClick={() => patchField(f.header, { include: !f.include })} className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${f.include ? "bg-[#8B2E3A] border-[#8B2E3A]" : "border-slate-300 bg-white"}`} aria-label={f.include ? "Exclude column" : "Include column"}>
+                    <div key={f.header} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 transition-colors ${f.include ? (f.role !== "none" ? "border-[var(--select-border)] bg-[var(--select-soft)]" : "border-slate-200 bg-white") : "border-slate-200 bg-slate-50/60 opacity-60"}`}>
+                      <button type="button" onClick={() => patchField(f.header, { include: !f.include })} className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${f.include ? "bg-[var(--select-fill)] border-[var(--select-border)]" : "border-slate-300 bg-white"}`} aria-label={f.include ? "Exclude column" : "Include column"}>
                         {f.include && <Check size={10} className="text-white" strokeWidth={3} />}
                       </button>
                       <div className="min-w-0 w-[30%]">
@@ -1885,7 +1885,7 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
                         <option value="text">Text</option>
                         <option value="url">URL</option>
                       </select>
-                      <select value={f.role} onChange={(e) => setFieldRole(f.header, e.target.value as LeadSheetField["role"])} className={`px-2 py-1.5 text-[11.5px] font-semibold rounded-lg border focus:outline-none focus:border-[#8B2E3A] shrink-0 ${f.role !== "none" ? "border-[#8B2E3A] text-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200 bg-white text-slate-500"}`}>
+                      <select value={f.role} onChange={(e) => setFieldRole(f.header, e.target.value as LeadSheetField["role"])} className={`px-2 py-1.5 text-[11.5px] font-semibold rounded-lg border focus:outline-none focus:border-[#8B2E3A] shrink-0 ${f.role !== "none" ? "border-[var(--select-border)] text-[var(--select)] bg-[var(--select-soft)]" : "border-slate-200 bg-white text-slate-500"}`}>
                         <option value="none">Field</option>
                         <option value="email">Email ✉</option>
                         <option value="website">Website</option>
@@ -2221,7 +2221,7 @@ function LeadsCampaignModal({ actor, projectId, emails, creating, onCreateNew, o
           ) : (
             <div className="space-y-1 max-h-[300px] overflow-y-auto">
               {campaigns.map((c) => (
-                <button key={c.smartleadCampaignId} onClick={() => setPicked(c.smartleadCampaignId ?? null)} className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-left ${picked === c.smartleadCampaignId ? "border-[#8B2E3A] bg-[#FAEFF1]/50" : "border-slate-200 hover:border-slate-300"}`}>
+                <button key={c.smartleadCampaignId} onClick={() => setPicked(c.smartleadCampaignId ?? null)} className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-left ${picked === c.smartleadCampaignId ? "border-[var(--select-border)] bg-[var(--select-soft)]" : "border-slate-200 hover:border-slate-300"}`}>
                   <span className="text-[13px] font-semibold text-slate-800 truncate">{c.name || "Untitled campaign"}</span>
                   {picked === c.smartleadCampaignId && <Check size={14} className="text-[#8B2E3A] shrink-0" />}
                 </button>

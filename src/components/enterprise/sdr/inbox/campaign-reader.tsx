@@ -429,8 +429,8 @@ export default function CampaignReader({
           <p className="text-[13px] text-slate-600 mb-3">Choose this lead&apos;s stage. This updates their category and adds a row to your meetings pipeline.</p>
           <div className="space-y-1.5">
             {(posCats.length ? posCats : categories).map((c) => (
-              <label key={`${c.id}-${c.name}`} className={cx("flex items-center gap-3 px-3 py-2.5 rounded-xl border cursor-pointer", dealStage === c.name ? "border-[#8B2E3A]/50 bg-[#FAEFF1]" : "border-slate-200 hover:bg-slate-50")}>
-                <input type="radio" name="deal-stage" checked={dealStage === c.name} onChange={() => setDealStage(c.name)} className="accent-[#8B2E3A]" />
+              <label key={`${c.id}-${c.name}`} className={cx("flex items-center gap-3 px-3 py-2.5 rounded-xl border cursor-pointer", dealStage === c.name ? "border-[var(--select-border)] bg-[var(--select-soft)]" : "border-slate-200 hover:bg-slate-50")}>
+                <input type="radio" name="deal-stage" checked={dealStage === c.name} onChange={() => setDealStage(c.name)} className="accent-[var(--select)]" />
                 <span className="text-[13.5px] font-medium text-slate-800 flex-1">{c.name}</span>
                 <span className={cx("px-1.5 py-0.5 rounded border text-[10.5px] font-semibold", categoryTone(c.name))}>{prettyCategory(c.name)}</span>
               </label>

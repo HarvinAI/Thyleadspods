@@ -50,7 +50,7 @@ function StatCard({ icon: Icon, iconCls, value, label, labelCls, extra, active, 
   return (
     <button type="button" onClick={onClick}
       className={cx("@container w-full min-w-0 text-left bg-white rounded-2xl border px-4 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors",
-        active ? "border-[#8B2E3A]/50 ring-2 ring-[#8B2E3A]/10" : "border-slate-200/80 hover:border-slate-300")}>
+        active ? "border-[var(--select-border)] ring-2 ring-[var(--select-border)]" : "border-slate-200/80 hover:border-slate-300")}>
       <div className="flex items-center gap-4">
         <span className={cx("hidden @min-[170px]:grid w-12 h-12 rounded-xl place-items-center shrink-0", iconCls)}><Icon size={23} strokeWidth={1.8} /></span>
         <div className="min-w-0">
@@ -323,7 +323,7 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
               <table className="w-full text-[13px] min-w-[880px]">
                 <thead>
                   <tr className="text-left text-[13px] font-semibold text-slate-600 bg-slate-50/70 border-b border-slate-200">
-                    <th className="pl-4 pr-2 py-3 w-10"><input type="checkbox" className="w-4 h-4 accent-[#8B2E3A]" checked={allOnPage}
+                    <th className="pl-4 pr-2 py-3 w-10"><input type="checkbox" className="w-4 h-4 accent-[var(--select)]" checked={allOnPage}
                       onChange={(e) => setSelected((prev) => { const n = new Set(prev); for (const t of tasks) { if (e.target.checked) n.add(t.id); else n.delete(t.id); } return n; })} /></th>
                     <th className="px-3 py-3">Task</th>
                     <th className="px-3 py-3">Related to</th>
@@ -364,7 +364,7 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
                     const dl = dueLabel(t.dueAt, done);
                     return (
                       <tr key={t.id} className={cx("hover:bg-slate-50/60", selected.has(t.id) && "bg-orange-50/40")}>
-                        <td className="pl-4 pr-2 py-3"><input type="checkbox" className="w-4 h-4 accent-[#8B2E3A]" checked={selected.has(t.id)} onChange={() => toggle(t.id)} /></td>
+                        <td className="pl-4 pr-2 py-3"><input type="checkbox" className="w-4 h-4 accent-[var(--select)]" checked={selected.has(t.id)} onChange={() => toggle(t.id)} /></td>
                         <td className="px-3 py-3 max-w-[320px]">
                           <button type="button" onClick={() => setDrawer(draftFrom(t))} className="block text-left max-w-full">
                             <span className={cx("block text-[13.5px] font-semibold truncate", done ? "text-slate-400 line-through" : "text-slate-900 hover:text-[#8B2E3A]")}>{t.title}</span>
@@ -459,7 +459,7 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
               <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="w-9 h-9 rounded-lg border border-slate-200 grid place-items-center text-slate-500 hover:bg-slate-50 disabled:opacity-40"><ChevronLeft size={15} /></button>
               {nums.map((n) => (
                 <button key={n} type="button" onClick={() => setPage(n)}
-                  className={cx("w-9 h-9 rounded-lg text-[13px] font-semibold", n === page ? "bg-[#8B2E3A] text-white" : "border border-slate-200 text-slate-600 hover:bg-slate-50")}>{n}</button>
+                  className={cx("w-9 h-9 rounded-lg text-[13px] font-semibold", n === page ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "border border-slate-200 text-slate-600 hover:bg-slate-50")}>{n}</button>
               ))}
               <button type="button" disabled={page >= pages} onClick={() => setPage((p) => Math.min(pages, p + 1))} className="w-9 h-9 rounded-lg border border-slate-200 grid place-items-center text-slate-500 hover:bg-slate-50 disabled:opacity-40"><ChevronRight size={15} /></button>
             </div>

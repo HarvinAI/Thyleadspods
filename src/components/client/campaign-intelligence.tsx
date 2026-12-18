@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { X, Loader2, Pencil, Download, ArrowLeft, ChevronRight, Send, MessageSquare, Calendar, CheckCircle2, ThumbsUp, ThumbsDown, Activity, Layers, Users, BarChart3, FileText, Sparkles, Settings, ThumbsUp as PositiveIcon, Building2, Globe, Briefcase, Mail, Trash2, ArrowDownRight } from "lucide-react";
+import { X, Loader2, Pencil, Download, ArrowLeft, ChevronRight, Send, MessageSquare, Calendar, CheckCircle2, ThumbsUp, ThumbsDown, Activity, Layers, Users, BarChart3, FileText, Settings, ThumbsUp as PositiveIcon, Building2, Globe, Briefcase, Mail, Trash2, ArrowDownRight, Radar } from "lucide-react";
 import type { LocalCampaign } from "@/components/client/campaign-details";
 import CampaignSettingsPanel from "@/components/client/campaign-settings-panel";
 import { PageLoader } from "@/components/page-loader";
@@ -107,7 +107,7 @@ const TABS: Array<{ key: Tab; label: string; icon: React.ComponentType<{ size?: 
   { key: "performance", label: "Performance", icon: Activity },
   { key: "analytics", label: "Analytics", icon: BarChart3 },
   { key: "leads", label: "Lead List", icon: Users },
-  { key: "signals", label: "Signals & Angles", icon: Sparkles },
+  { key: "signals", label: "Signals & Angles", icon: Radar },
   { key: "templates", label: "Templates", icon: FileText },
 ];
 
@@ -344,11 +344,11 @@ export default function CampaignIntelligence({
               type="button"
               onClick={() => setTab(t.key)}
               className={`pb-3 -mb-px text-[12.5px] font-semibold transition-colors border-b-2 inline-flex items-center gap-1.5 whitespace-nowrap ${
-                active ? "text-[#8B2E3A] border-[#8B2E3A]" : "text-slate-500 hover:text-slate-700 border-transparent"
+                active ? "text-[var(--select)] border-[var(--select-border)]" : "text-slate-500 hover:text-slate-700 border-transparent"
               }`}
             >
               <Icon size={12} /> {t.label}
-              {typeof count === "number" && <span className={active ? "text-[#8B2E3A]/70" : "text-slate-400"}>({count})</span>}
+              {typeof count === "number" && <span className={active ? "text-[var(--select)]/70" : "text-slate-400"}>({count})</span>}
             </button>
           );
         })}
@@ -536,7 +536,7 @@ function OverviewTab({
                     type="button"
                     onClick={() => onRangeChange(opt.value)}
                     className={`px-2.5 py-1 text-[10.5px] font-semibold transition-colors ${
-                      active ? "bg-[#8B2E3A] text-white" : "bg-white text-slate-600 hover:bg-slate-50"
+                      active ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "bg-white text-slate-600 hover:bg-slate-50"
                     }`}
                   >
                     {opt.label}
@@ -1428,7 +1428,7 @@ function LeadListTab({ audience, loading, campaignId, actorEmail, canWrite, onDe
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         {tabs.map((t) => (
-          <button key={t.key} onClick={() => setTab(t.key)} className={`text-[12.5px] font-medium px-3 py-1.5 rounded-lg border transition ${tab === t.key ? "bg-[#8B2E3A] text-white border-[#8B2E3A]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"}`}>
+          <button key={t.key} onClick={() => setTab(t.key)} className={`text-[12.5px] font-medium px-3 py-1.5 rounded-lg border transition ${tab === t.key ? "bg-[var(--select-fill)] text-[var(--select-ink)] border-[var(--select-border)]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"}`}>
             {t.label} <span className={tab === t.key ? "opacity-90" : "text-slate-400"}>({t.n})</span>
           </button>
         ))}
@@ -1455,7 +1455,7 @@ function LeadListTab({ audience, loading, campaignId, actorEmail, canWrite, onDe
                     checked={rows.length > 0 && rows.every(({ l }) => picked.has(l.email))}
                     ref={(el) => { if (el) el.indeterminate = picked.size > 0 && !rows.every(({ l }) => picked.has(l.email)); }}
                     onChange={(e) => setPicked(e.target.checked ? new Set(rows.map(({ l }) => l.email)) : new Set())}
-                    className="w-3.5 h-3.5 cursor-pointer accent-[#8B2E3A]"
+                    className="w-3.5 h-3.5 cursor-pointer accent-[var(--select)]"
                   />
                 </th>
               )}
@@ -1474,14 +1474,14 @@ function LeadListTab({ audience, loading, campaignId, actorEmail, canWrite, onDe
                 const pct = cat === "completed" ? 100 : cat === "not_contacted" ? 0 : steps > 0 ? Math.min(100, Math.round((reached / steps) * 100)) : 50;
                 const name = [l.firstName, l.lastName].filter(Boolean).join(" ") || l.email.split("@")[0];
                 return (
-                  <tr key={l.email + i} onClick={() => setDetailLead(l)} className={`border-t border-slate-50 cursor-pointer ${picked.has(l.email) ? "bg-[#FAEFF1]/60" : "hover:bg-[#FAEFF1]/50"}`}>
+                  <tr key={l.email + i} onClick={() => setDetailLead(l)} className={`border-t border-slate-50 cursor-pointer ${picked.has(l.email) ? "bg-[var(--select-soft)]" : "hover:bg-[#FAEFF1]/50"}`}>
                     {canWrite && (
                       <td className="w-10 px-3 py-2.5 text-center" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
                           checked={picked.has(l.email)}
                           onChange={() => setPicked((prev) => { const n = new Set(prev); if (n.has(l.email)) n.delete(l.email); else n.add(l.email); return n; })}
-                          className="w-3.5 h-3.5 cursor-pointer accent-[#8B2E3A]"
+                          className="w-3.5 h-3.5 cursor-pointer accent-[var(--select)]"
                         />
                       </td>
                     )}
@@ -1591,7 +1591,7 @@ function LeadDetailPanel({ lead, campaignId, sequences, senders, steps, onClose 
         </div>
         <div className="px-5 border-b border-slate-100 flex items-center gap-4 text-[12.5px] font-semibold overflow-x-auto">
           {tabs.map((t) => (
-            <button key={t.k} onClick={() => setTab(t.k)} className={`py-2.5 border-b-2 whitespace-nowrap transition-colors ${tab === t.k ? "border-[#8B2E3A] text-[#8B2E3A]" : "border-transparent text-slate-500 hover:text-slate-800"}`}>{t.label}</button>
+            <button key={t.k} onClick={() => setTab(t.k)} className={`py-2.5 border-b-2 whitespace-nowrap transition-colors ${tab === t.k ? "border-[var(--select-border)] text-[var(--select)]" : "border-transparent text-slate-500 hover:text-slate-800"}`}>{t.label}</button>
           ))}
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">

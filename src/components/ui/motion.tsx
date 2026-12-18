@@ -31,7 +31,7 @@ export function SquashSwitch({ on, onChange, disabled, label, size = "md", class
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled}
       onClick={() => { setMoved((n) => n + 1); onChange(!on); }}
-      className={cx("relative inline-flex shrink-0 rounded-full transition-colors duration-300 disabled:opacity-40", track, on ? "bg-[#8B2E3A]" : "bg-slate-300", className)}>
+      className={cx("relative inline-flex shrink-0 rounded-full transition-colors duration-300 disabled:opacity-40", track, on ? "bg-[var(--select-fill)]" : "bg-slate-300", className)}>
       <span className="absolute top-0.5 left-0.5 transition-transform duration-[380ms] ease-[cubic-bezier(.5,0,.2,1)]"
         style={{ width: knob, height: knob, transform: `translateX(${on ? travel : 0}px)` }}>
         <span key={moved} className={cx("block w-full h-full rounded-full bg-white shadow", moved > 0 && (on ? "mo-squash-r" : "mo-squash-l"))} />

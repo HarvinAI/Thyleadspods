@@ -242,7 +242,7 @@ export default function SheetTemplateModal({ kind, projectId, actorEmail, client
                             onClick={() => toggleInclude(col.key)}
                             disabled={col.mandatory}
                             title={col.mandatory ? "Mandatory column — always included" : "Include / exclude this column"}
-                            className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${col.mandatory ? "cursor-not-allowed opacity-70" : "cursor-pointer"} ${col.included ? "bg-[#8B2E3A] border-[#8B2E3A] text-white" : "bg-white border-slate-300"}`}
+                            className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${col.mandatory ? "cursor-not-allowed opacity-70" : "cursor-pointer"} ${col.included ? "bg-[var(--select-fill)] border-[var(--select-border)] text-[var(--select-ink)]" : "bg-white border-slate-300"}`}
                           >
                             {col.included && <Check size={11} />}
                           </button>

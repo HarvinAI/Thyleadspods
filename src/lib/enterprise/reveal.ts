@@ -227,7 +227,7 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
       return out("not_found", "", 0, kind === "email" ? "The only email found for this person bounced before. No credits used." : "The only phone number found for this person was invalid. No credits used.", (await walletOf(companyId, actor)).balance);
     }
     const free = await takeFreeReveal(companyId);
-    const s = free ? null : await spend(companyId, price, actor);
+    const s = free ? null : await spend(companyId, price, actor, { feature: "Contacts", action: kind === "email" ? "Email reveal" : "Phone reveal", description: [splitName(input).full, input.company].filter(Boolean).join(" · ") });
     if (s && !s.ok) { const w = await walletOf(companyId, actor); return out("no_credits", "", price, shortMessage(w, price, "This"), w.balance); }
     const credits = free ? 0 : price;
     await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId), status: "revealed", value, credits, fromAllowance: s?.fromAllowance || 0, fromTopup: s?.fromTopup || 0, parts: s?.parts || null, freeReveal: free, source, token: "" } }, { upsert: true });
@@ -292,7 +292,7 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
   };
   if (!pipecornReady()) return lastLayer();
   const heldFree = await takeFreeReveal(companyId);
-  const held = heldFree ? { ok: true, fromAllowance: 0, fromTopup: 0, parts: null as Parts | null } : await spend(companyId, estimate, actor);
+  const held = heldFree ? { ok: true, fromAllowance: 0, fromTopup: 0, parts: null as Parts | null } : await spend(companyId, estimate, actor, { feature: "Contacts", action: kind === "email" ? "Email reveal" : "Phone reveal", description: [splitName(input).full, input.company].filter(Boolean).join(" · ") });
   if (!held.ok) { const w = await walletOf(companyId, actor); return out("no_credits", "", estimate, shortMessage(w, estimate, "This"), w.balance); }
   const { first, last } = splitName(input);
   const job = await pipecornStart(kind, { first, last, domain: normDomain(input.domain || ""), company: input.company || "", linkedin: input.linkedin || "" });

@@ -34,6 +34,8 @@ const BuildRunSchema = new Schema({
   actorName: { type: String, default: "" },
   journey: { type: String, enum: ["enrich", "generate"], required: true },
   name: { type: String, default: "" },
+  saved: { type: Boolean, default: true },
+  favorite: { type: Boolean, default: false },
   profileId: { type: String, default: "" },
   icp: { type: Schema.Types.Mixed, default: {} },
   context: { type: Schema.Types.Mixed, default: {} },

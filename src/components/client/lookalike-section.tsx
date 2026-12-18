@@ -226,8 +226,8 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
                   const disabled = !dimCol[d.key];
                   const Icon = d.icon;
                   return (
-                    <button key={d.key} onClick={() => !disabled && toggleDim(d.key)} disabled={disabled} className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors ${on ? "bg-[#FAEFF1] text-[#8B2E3A]" : "text-slate-600 hover:bg-slate-50"} ${disabled ? "opacity-40 cursor-not-allowed" : ""}`}>
-                      <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${on ? "bg-[#8B2E3A] border-[#8B2E3A]" : "border-slate-300"}`}>{on && <Check size={10} className="text-white" strokeWidth={3} />}</span>
+                    <button key={d.key} onClick={() => !disabled && toggleDim(d.key)} disabled={disabled} className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors ${on ? "bg-[var(--select-soft)] text-[var(--select)]" : "text-slate-600 hover:bg-slate-50"} ${disabled ? "opacity-40 cursor-not-allowed" : ""}`}>
+                      <span className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${on ? "bg-[var(--select-fill)] border-[var(--select-border)]" : "border-slate-300"}`}>{on && <Check size={10} className="text-white" strokeWidth={3} />}</span>
                       <Icon size={13} /> {d.label}
                     </button>
                   );
@@ -252,7 +252,7 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
                 const disabled = !dimCol[d.key];
                 const Icon = d.icon;
                 return (
-                  <button key={d.key} onClick={() => !disabled && toggleDim(d.key)} disabled={disabled} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors border ${on ? "bg-[#8B2E3A] text-white border-[#8B2E3A]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"} ${disabled ? "opacity-40 cursor-not-allowed" : ""}`}>
+                  <button key={d.key} onClick={() => !disabled && toggleDim(d.key)} disabled={disabled} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors border ${on ? "bg-[var(--select-fill)] text-[var(--select-ink)] border-[var(--select-border)]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"} ${disabled ? "opacity-40 cursor-not-allowed" : ""}`}>
                     {on && <Check size={12} />} <Icon size={12} /> {d.label}
                   </button>
                 );
@@ -261,7 +261,7 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
 
             <div className="px-5 py-2.5 border-b border-slate-100">
               <label className="inline-flex items-center gap-2.5 text-[12.5px] font-semibold text-slate-600 cursor-pointer">
-                <input type="checkbox" checked={allSel} onChange={toggleAll} className="w-4 h-4 accent-[#8B2E3A]" />
+                <input type="checkbox" checked={allSel} onChange={toggleAll} className="w-4 h-4 accent-[var(--select)]" />
                 Select all ({results.length})
               </label>
             </div>
@@ -275,8 +275,8 @@ export default function LookalikeSection({ projectId, actorEmail }: { projectId:
                 const reg = dimCol.region ? String(a.extras?.[dimCol.region] ?? "").trim() : "";
                 const name = a.company || titleCase(norm(a.domain).split(".")[0]);
                 return (
-                  <div key={a.domain} className={`flex items-center gap-3 px-5 py-3 ${sel ? "bg-[#FAEFF1]/40" : "hover:bg-slate-50"}`}>
-                    <input type="checkbox" checked={sel} onChange={() => toggleOne(a.domain)} className="w-4 h-4 accent-[#8B2E3A] shrink-0" />
+                  <div key={a.domain} className={`flex items-center gap-3 px-5 py-3 ${sel ? "bg-[var(--select-soft)]" : "hover:bg-slate-50"}`}>
+                    <input type="checkbox" checked={sel} onChange={() => toggleOne(a.domain)} className="w-4 h-4 accent-[var(--select)] shrink-0" />
                     <button onClick={() => openAccount(a.domain)} className="flex items-center gap-3 min-w-0 flex-1 text-left group">
                       <img src={`https://logo.clearbit.com/${norm(a.domain)}`} alt="" className="w-9 h-9 rounded-lg object-contain bg-slate-100 shrink-0" onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = "hidden"; }} />
                       <div className="min-w-0">

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Search, Mail, Check, AlertTriangle, ChevronRight, ChevronLeft, Copy, ExternalLink, Crown, Zap, X, Sparkles, Loader2, Upload, Layers } from "lucide-react";
+import { Search, Mail, Check, AlertTriangle, ChevronRight, ChevronLeft, Copy, ExternalLink, Crown, Zap, X, Loader2, Upload, Layers, Lightbulb } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import type { PilotLeadRow } from "./types";
 
@@ -218,7 +218,7 @@ export default function LeadsTable({ leads, pilotId, onChanged, isTest }: { lead
         <FilterTab active={filter === "emailReady"} onClick={() => setFilter("emailReady")}>Email-ready ({emailReadyCount})</FilterTab>
         {recommendedCount > 0 && (
           <FilterTab active={filter === "recommended"} onClick={() => setFilter("recommended")} accent>
-            <Sparkles size={11} className="inline -mt-px mr-1" />
+            <Lightbulb size={11} className="inline -mt-px mr-1" />
             Recommended ({recommendedCount})
           </FilterTab>
         )}
@@ -254,7 +254,7 @@ export default function LeadsTable({ leads, pilotId, onChanged, isTest }: { lead
                 >
                   {autoBusy
                     ? <><Loader2 size={13} className="animate-spin" /> Generating{autoProgress ? ` · ${autoProgress.done} done · ${autoProgress.remaining} left` : "…"}</>
-                    : <><Sparkles size={13} /> Auto-generate ({emailReadyCount})</>}
+                    : <><Zap size={13} /> Auto-generate ({emailReadyCount})</>}
                 </button>
                 <button
                   onClick={() => setBulkMode(true)}
@@ -521,7 +521,7 @@ function LeadDetail({ lead, onBack, pilotId, isTest }: { lead: PilotLeadRow; onB
           <div className="mt-3 bg-linear-to-br from-amber-50 to-white border border-amber-200 rounded-lg p-3 space-y-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <p className="text-[10px] font-bold text-amber-800 uppercase tracking-wider inline-flex items-center gap-1.5">
-                <Sparkles size={11} /> Intelligence layer
+                <Lightbulb size={11} /> Intelligence layer
               </p>
               <div className="inline-flex items-center gap-1.5">
                 {lead.shouldEmail && (

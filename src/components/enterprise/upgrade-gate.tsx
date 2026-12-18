@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Lock, Sparkles } from "lucide-react";
+import { Lock, Crown } from "lucide-react";
 import { GhostBtn, Modal, PrimaryBtn } from "@/components/enterprise/sdr/accounts/ui";
 import { FREE_PLAN } from "@/lib/enterprise/pricing";
 import { withBase } from "@/lib/base-path";
@@ -19,7 +19,7 @@ export function UpgradeHost({ canBuy }: { canBuy: boolean }) {
   return (
     <Modal title="Upgrade your plan" onClose={close} width={500}
       footer={canBuy
-        ? <><GhostBtn onClick={close}>Not now</GhostBtn><PrimaryBtn onClick={() => { window.location.href = withBase("/billing"); }}><Sparkles size={14} />See plans</PrimaryBtn></>
+        ? <><GhostBtn onClick={close}>Not now</GhostBtn><PrimaryBtn onClick={() => { window.location.href = withBase("/billing"); }}><Crown size={14} />See plans</PrimaryBtn></>
         : <PrimaryBtn onClick={close}>Got it</PrimaryBtn>}>
       <div className="space-y-4 text-[14px] leading-relaxed text-slate-700">
         <div className="flex items-start gap-3">

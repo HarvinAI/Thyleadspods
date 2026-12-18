@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronRight, FileSpreadsheet, Pencil, Plus, Trash2, Wand2 } from "lucide-react";
+import { ChevronRight, FileSpreadsheet, Pencil, Plus, Star, Trash2, Wand2 } from "lucide-react";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { Modal, fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, EmptyState } from "@/components/enterprise/data-building/shared";
@@ -124,7 +124,7 @@ export function summary(run: Run) {
   };
 }
 
-type Kind = "all" | "enrich" | "generate";
+type Kind = "all" | "saved" | "favorites" | "enrich" | "generate";
 
 const STATE_DOT: Record<string, string> = {
   done: "bg-emerald-500", partial: "bg-amber-500", draft: "bg-slate-300", error: "bg-slate-300", cancelled: "bg-slate-300",
@@ -156,7 +156,7 @@ function Criteria({ run }: { run: Run }) {
   return <p className="text-[12px] text-slate-500 truncate" title={[s.criteria, s.titles.join(", ")].filter(Boolean).join(" · ")}>{parts.length ? parts.join(" · ") : "Any company"}</p>;
 }
 
-export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "enrich" | "generate") => void }) {
+export default function BuildsList({ ctx, onStart, initialView = "all" }: { ctx: Ctx; onStart: (j?: "enrich" | "generate") => void; initialView?: "all" | "saved" }) {
   const fetched = useRuns(ctx.actor, ctx.version, 50);
   const [gone, setGone] = useState<string[]>([]);
   const [doomed, setDoomed] = useState<Run | null>(null);
@@ -187,8 +187,15 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
     ctx.say(!!r?.ok, j.message || j.error || "Couldn't rename this list. Try again.");
     if (r?.ok) { setNames((n) => ({ ...n, [editing.id]: name })); setEditing(null); ctx.refresh(true); }
   }
-  const runs = fetched ? fetched.filter((r) => !gone.includes(r.id)).map((r) => (names[r.id] ? { ...r, name: names[r.id] } : r)) : null;
-  const [kind, setKind] = useState<Kind>("all");
+  const [favs, setFavs] = useState<Record<string, boolean>>({});
+  async function toggleFav(r: Run) {
+    const on = !(favs[r.id] ?? r.favorite);
+    setFavs((f) => ({ ...f, [r.id]: on }));
+    const res = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "favorite", id: r.id, on }) }).catch(() => null);
+    if (!res?.ok) { setFavs((f) => ({ ...f, [r.id]: !on })); ctx.say(false, "Couldn't update favourites. Try again."); }
+  }
+  const runs = fetched ? fetched.filter((r) => !gone.includes(r.id)).map((r) => ({ ...r, ...(names[r.id] ? { name: names[r.id] } : {}), favorite: favs[r.id] ?? r.favorite })) : null;
+  const [kind, setKind] = useState<Kind>(initialView);
   const [state, setState] = useState("");
   const [owner, setOwner] = useState("");
   const [forCo, setForCo] = useState("");
@@ -196,7 +203,7 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
   const company = useCompanyContext(ctx.actor);
   const open = (id: string) => ctx.go("builds", { build: id });
   const all = runs || [];
-  const counts = { all: all.length, enrich: all.filter((r) => r.journey === "enrich").length, generate: all.filter((r) => r.journey !== "enrich").length };
+  const counts = { all: all.length, saved: all.filter((r) => r.saved !== false).length, favorites: all.filter((r) => r.favorite).length, enrich: all.filter((r) => r.journey === "enrich").length, generate: all.filter((r) => r.journey !== "enrich").length };
   const needle = q.trim().toLowerCase();
   const ownerOf = (r: Run) => r.actorName || "Unknown";
   const owners = Array.from(new Set(all.map(ownerOf))).sort((a, b) => a.localeCompare(b));
@@ -205,11 +212,12 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
   if (!coName.has("own")) coName.set("own", "Your company");
   for (const r of all) if (!coName.has(forOf(r))) coName.set(forOf(r), r.forCompany || "Deleted profile");
   const coOptions = Array.from(coName.entries()).map(([value, label]) => ({ value, label, count: all.filter((r) => forOf(r) === value).length }));
-  const rows = all.filter((r) => (kind === "all" || (kind === "enrich" ? r.journey === "enrich" : r.journey !== "enrich"))
+  const rows = all.filter((r) => (kind === "all" || (kind === "saved" ? r.saved !== false : kind === "favorites" ? !!r.favorite : kind === "enrich" ? r.journey === "enrich" : r.journey !== "enrich"))
     && (!state || stateOf(r) === state)
     && (!owner || ownerOf(r) === owner)
     && (!forCo || forOf(r) === forCo)
-    && (!needle || `${r.name} ${r.actorName || ""} ${summary(r).criteria}`.toLowerCase().includes(needle)));
+    && (!needle || `${r.name} ${r.actorName || ""} ${summary(r).criteria}`.toLowerCase().includes(needle)))
+    .sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite));
 
   if (runs && runs.length === 0) {
     return (
@@ -225,6 +233,8 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
       <section className="bg-white rounded-lg border border-slate-200 min-w-0 mb-5">
         <ViewTabs value={kind} onChange={setKind} tabs={[
           { key: "all", label: "All lists", count: runs ? counts.all : undefined },
+          { key: "saved", label: "Saved lists", count: runs ? counts.saved : undefined },
+          { key: "favorites", label: "Favourites", count: runs ? counts.favorites : undefined },
           { key: "generate", label: "New lists", count: runs ? counts.generate : undefined },
           { key: "enrich", label: "Enrichments", count: runs ? counts.enrich : undefined },
         ]} />
@@ -251,7 +261,7 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
       ) : (
         <div className="grid grid-cols-1 @min-[720px]:grid-cols-2 gap-4">
           {runs === null && Array.from({ length: 6 }, (_, i) => <div key={i} className="h-[200px] rounded-xl skln" />)}
-          {rows.map((r) => <ListCard key={r.id} run={r} onOpen={() => open(r.id)} onEdit={() => startEdit(r)} onDelete={r.status === "queued" || r.status === "running" ? undefined : () => setDoomed(r)} />)}
+          {rows.map((r) => <ListCard key={r.id} run={r} onFavorite={r.saved === false ? undefined : () => void toggleFav(r)} onOpen={() => open(r.id)} onEdit={() => startEdit(r)} onDelete={r.status === "queued" || r.status === "running" ? undefined : () => setDoomed(r)} />)}
         </div>
       )}
       {runs && runs.length >= 50 && <p className="mt-4 text-[12px] text-slate-500">Showing your 50 most recent lists.</p>}
@@ -280,7 +290,7 @@ export default function BuildsList({ ctx, onStart }: { ctx: Ctx; onStart: (j?: "
   );
 }
 
-function ListCard({ run, onOpen, onEdit, onDelete }: { run: Run; onOpen: () => void; onEdit: () => void; onDelete?: () => void }) {
+function ListCard({ run, onOpen, onEdit, onDelete, onFavorite }: { run: Run; onOpen: () => void; onEdit: () => void; onDelete?: () => void; onFavorite?: () => void }) {
   const s = summary(run);
   const enrich = run.journey === "enrich";
   const Icon = enrich ? FileSpreadsheet : Wand2;
@@ -293,15 +303,20 @@ function ListCard({ run, onOpen, onEdit, onDelete }: { run: Run; onOpen: () => v
         <span className={cx("grid place-items-center w-10 h-10 rounded-lg shrink-0", enrich ? "bg-sky-500/10 text-sky-600" : "bg-[#8B2E3A]/10 text-[#8B2E3A]")}><Icon size={18} strokeWidth={1.8} /></span>
         <div className="min-w-0 flex items-center gap-2 text-[12.5px]">
           <Status run={run} />
+          {onFavorite && (
+            <button type="button" onClick={(e) => { e.stopPropagation(); onFavorite(); }} onKeyDown={(e) => e.stopPropagation()} aria-pressed={!!run.favorite} title={run.favorite ? "Remove from favourites" : "Add to favourites"} aria-label={run.favorite ? `Remove ${run.name} from favourites` : `Add ${run.name} to favourites`}
+              className="grid place-items-center w-7 h-7 rounded-md hover:bg-slate-100 transition-colors"><Star size={14} className={run.favorite ? "fill-[#C9A47E] text-[#C9A47E]" : "text-slate-400"} /></button>
+          )}
           {onDelete && (
             <button type="button" onClick={(e) => { e.stopPropagation(); onDelete(); }} onKeyDown={(e) => e.stopPropagation()} title="Delete list" aria-label={`Delete ${run.name}`}
               className="grid place-items-center w-7 h-7 -mr-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"><Trash2 size={14} /></button>
           )}
         </div>
       </div>
-      <h3 className="mt-3.5 text-[15px] font-semibold leading-snug text-slate-900 line-clamp-2" title={run.name}>{run.name}</h3>
+      <h3 className="mt-3.5 text-[15px] font-semibold leading-snug text-slate-900 line-clamp-2" title={run.name}>{run.saved === false ? "Untitled list" : run.name}</h3>
       <div className="mt-1 flex items-center gap-1.5 min-w-0 text-[12px] text-slate-500">
         <span className="shrink-0">{enrich ? "Enrichment" : "New list"}</span>
+        {run.saved === false && <span className="shrink-0 inline-flex items-center h-5 px-1.5 rounded border border-slate-200 text-[11px] text-slate-500">Not saved</span>}
         {run.forCompany && <><span aria-hidden className="text-slate-300">/</span><span className="truncate">For {run.forCompany}</span></>}
       </div>
       {(s.criteria !== "Any company" || s.titles.length > 0) && <div className="mt-1.5"><Criteria run={run} /></div>}

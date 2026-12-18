@@ -287,7 +287,7 @@ export default function ClientMailboxes({ projectId, clientName, actorEmail }: {
           <button
             key={key}
             onClick={() => setTab(key)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${tab === key ? "bg-[#8B2E3A] text-white" : "text-slate-600 hover:bg-slate-100"}`}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${tab === key ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "text-slate-600 hover:bg-slate-100"}`}
           >
             <Icon size={13} /> {label}
             <span className={`text-[11px] tabular-nums ${tab === key ? "text-white/75" : "text-slate-400"}`}>{count.toLocaleString()}</span>
@@ -553,11 +553,11 @@ function FilterSelect({ icon: Icon, value, onChange, options, allLabel }: {
   const active = !!value;
   return (
     <div className="relative">
-      <Icon size={12} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#8B2E3A]" : "text-slate-400"}`} />
+      <Icon size={12} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[var(--select)]" : "text-slate-400"}`} />
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`appearance-none pl-7 pr-7 py-1.5 max-w-[190px] text-[11.5px] font-semibold rounded-lg border cursor-pointer focus:outline-none focus:border-[#8B2E3A] ${active ? "bg-[#FAEFF1] border-[#E7B2B9] text-[#561C24]" : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"}`}
+        className={`appearance-none pl-7 pr-7 py-1.5 max-w-[190px] text-[11.5px] font-semibold rounded-lg border cursor-pointer focus:outline-none focus:border-[#8B2E3A] ${active ? "bg-[var(--select-soft)] border-[#E7B2B9] text-[#561C24]" : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"}`}
       >
         <option value="">{allLabel}</option>
         {options.map((o) => <option key={o} value={o}>{o}</option>)}
@@ -611,7 +611,7 @@ function PortalMailboxRow({ m, actorEmail, limit, onLimitChange, selected, onSel
   }
 
   return (
-    <li className={`transition-colors ${banned ? "bg-rose-50/50" : selected ? "bg-[#FAEFF1]/60" : "hover:bg-slate-50/70"}`}>
+    <li className={`transition-colors ${banned ? "bg-rose-50/50" : selected ? "bg-[var(--select-soft)]" : "hover:bg-slate-50/70"}`}>
       <div className="px-4 py-2.5 flex items-center gap-3">
         <input
           type="checkbox"

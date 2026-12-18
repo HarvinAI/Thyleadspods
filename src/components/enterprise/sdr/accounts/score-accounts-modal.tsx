@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Sparkles, Loader2, Download, Check, AlertCircle, ArrowLeft, Building2, ExternalLink } from "lucide-react";
+import { Loader2, Download, Check, AlertCircle, ArrowLeft, Building2, ExternalLink, Lightbulb, Zap } from "lucide-react";
 import { Modal, GhostBtn, PrimaryBtn, Field, inputCls } from "@/components/enterprise/sdr/accounts/ui";
 
 export type CompanyInput = {
@@ -230,7 +230,7 @@ export default function ScoreAccountsModal({
           <>
             <GhostBtn onClick={onClose}>Cancel</GhostBtn>
             <PrimaryBtn onClick={handleStartScoring} busy={false}>
-              <Sparkles size={16} /> Start scoring
+              <Zap size={16} /> Start scoring
             </PrimaryBtn>
           </>
         ) : step === "preview" ? (
@@ -318,7 +318,7 @@ export default function ScoreAccountsModal({
         <div className="py-12 flex flex-col items-center justify-center text-center space-y-4">
           <div className="relative">
             <div className="w-16 h-16 rounded-full border-4 border-[#8B2E3A]/20 border-t-[#8B2E3A] animate-spin" />
-            <Sparkles size={20} className="absolute inset-0 m-auto text-[#8B2E3A]" />
+            <Lightbulb size={20} className="absolute inset-0 m-auto text-[#8B2E3A]" />
           </div>
           <div className="space-y-1">
             <h4 className="text-[16px] font-bold text-slate-900">Scoring in progress</h4>

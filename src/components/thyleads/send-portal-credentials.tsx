@@ -214,13 +214,13 @@ export default function SendPortalCredentials() {
                   key={t.id}
                   onClick={() => { setTab(t.id); resetForm(); }}
                   className={`relative px-3 py-2 text-[12.5px] font-semibold transition-colors ${
-                    tab === t.id ? "text-[#8B2E3A]" : "text-slate-500 hover:text-slate-800"
+                    tab === t.id ? "text-[var(--select)]" : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
                   {t.label}
                   {typeof t.count === "number" && (
                     <span className={`ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold rounded-full ${
-                      tab === t.id ? "bg-[#8B2E3A] text-white" : "bg-slate-100 text-slate-600"
+                      tab === t.id ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "bg-slate-100 text-slate-600"
                     }`}>
                       {t.count}
                     </span>

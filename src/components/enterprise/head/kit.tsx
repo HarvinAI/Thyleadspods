@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Download, Search, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Download, Search, Lightbulb } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 
@@ -403,7 +403,7 @@ export function Tabs({ tabs, value, onChange, className }: { tabs: Array<{ key: 
           key={t.key}
           type="button"
           onClick={() => onChange(t.key)}
-          className={cx("relative pb-3 text-[14px] font-semibold transition-colors", value === t.key ? "text-[#8B2E3A]" : "text-slate-600 hover:text-slate-900")}
+          className={cx("relative pb-3 text-[14px] font-semibold transition-colors", value === t.key ? "text-[var(--select)]" : "text-slate-600 hover:text-slate-900")}
         >
           {t.label}
           {value === t.key && <span className="absolute left-0 right-0 -bottom-px h-[2px] bg-[#8B2E3A] rounded" />}
@@ -493,7 +493,7 @@ export function Pagination({ page, pages, onChange, summary }: { page: number; p
         <button type="button" onClick={() => onChange(Math.max(1, page - 1))} className="w-9 h-9 rounded-lg border border-slate-200 grid place-items-center text-slate-500 hover:bg-slate-50"><ChevronLeft size={15} /></button>
         {nums.map((n) => (
           <button key={n} type="button" onClick={() => onChange(n)}
-            className={cx("w-9 h-9 rounded-lg text-[13px] font-semibold", n === page ? "border border-[#8B2E3A] text-[#8B2E3A] bg-[#FAEFF1]" : "text-slate-600 hover:bg-slate-50")}>{n}</button>
+            className={cx("w-9 h-9 rounded-lg text-[13px] font-semibold", n === page ? "border border-[var(--select-border)] text-[var(--select)] bg-[var(--select-soft)]" : "text-slate-600 hover:bg-slate-50")}>{n}</button>
         ))}
         {pages > 5 && <span className="px-1 text-slate-400">…</span>}
         {pages > 5 && <button type="button" onClick={() => onChange(pages)} className="w-10 h-9 rounded-lg text-[13px] font-semibold text-slate-600 hover:bg-slate-50">{pages}</button>}
@@ -528,7 +528,7 @@ export function Insights({ title = "AI insights", headline, items, action, tone 
   return (
     <section className={cx("rounded-2xl border p-5 h-full", tone === "red" ? "bg-rose-50/60 border-rose-200" : "bg-white border-slate-200/80")}>
       <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2 mb-3">
-        <Sparkles size={17} className={tone === "red" ? "text-rose-500" : "text-blue-600"} />{title}
+        <Lightbulb size={17} className={tone === "red" ? "text-rose-500" : "text-blue-600"} />{title}
       </h3>
       {headline && <p className="text-[15px] font-bold text-slate-900 leading-snug mb-3">{headline}</p>}
       <ul className="space-y-2.5">

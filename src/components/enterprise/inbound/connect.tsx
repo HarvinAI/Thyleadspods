@@ -108,7 +108,7 @@ export default function Connect({ ctx, start }: { ctx: InCtx; start: string }) {
             return (
               <button key={s.id} type="button" onClick={() => ctx.go("connect", { source: s.id })} className="text-left bg-white rounded-2xl border border-slate-200/80 p-5 hover:border-slate-300 transition-colors">
                 <div className="flex items-start justify-between gap-3">
-                  <span className={cx("w-10 h-10 rounded-xl grid place-items-center", s.kind === "snippet" ? "bg-[#FAEFF1] text-[#8B2E3A]" : "bg-slate-900 text-white")}>{s.kind === "snippet" ? <Code2 size={18} /> : <Webhook size={18} />}</span>
+                  <span className={cx("w-10 h-10 rounded-xl grid place-items-center", s.kind === "snippet" ? "bg-[#FAEFF1] text-[var(--select)]" : "bg-slate-900 text-white")}>{s.kind === "snippet" ? <Code2 size={18} /> : <Webhook size={18} />}</span>
                   <StatusBadge status={failing && s.status !== "paused" ? "failed" : s.status} label={failing && s.status !== "paused" ? "Errors" : undefined} />
                 </div>
                 <p className="mt-3 text-[15px] font-bold text-slate-900">{s.name}</p>

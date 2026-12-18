@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { connectDB } from "@/lib/mongodb";
 import { CreditGrant, CreditWallet } from "@/lib/models/reveal-credits";
-import { availableFor, recordSpend, releaseFor, reserveFor, scopeFor } from "@/lib/enterprise/credit-allocation";
+import { availableFor, recordSpend, releaseFor, reserveFor, scopeFor, type SpendMeta } from "@/lib/enterprise/credit-allocation";
 
 export const DEFAULT_ALLOWANCE = 500;
 
@@ -120,27 +120,27 @@ export function shortMessage(w: { balance: number; teamBalance: number; scoped: 
   return `${what} needs ${need} credits and you have ${have.toLocaleString()} left.`;
 }
 
-export async function spend(companyId: string, amount: number, actor = ""): Promise<SpendResult> {
+export async function spend(companyId: string, amount: number, actor = "", meta?: SpendMeta): Promise<SpendResult> {
   const none: SpendResult = { ok: false, fromAllowance: 0, fromTopup: 0, parts: NO_PARTS };
   if (!(await reserveFor(companyId, actor, amount, (await walletOf(companyId)).teamBalance))) return none;
   const paid = await spendTeam(companyId, amount);
   if (!paid.ok) await releaseFor(companyId, actor, amount);
-  else await recordSpend(companyId, actor, amount, periodKey());
+  else await recordSpend(companyId, actor, amount, periodKey(), meta);
   return paid;
 }
 
-export async function spendExactly(companyId: string, amount: number, actor = ""): Promise<SpendResult> {
+export async function spendExactly(companyId: string, amount: number, actor = "", meta?: SpendMeta): Promise<SpendResult> {
   if (amount <= 0) return { ok: true, fromAllowance: 0, fromTopup: 0, parts: NO_PARTS };
-  return spend(companyId, amount, actor);
+  return spend(companyId, amount, actor, meta);
 }
 
-export async function spendUpTo(companyId: string, amount: number, actor = ""): Promise<number> {
+export async function spendUpTo(companyId: string, amount: number, actor = "", meta?: SpendMeta): Promise<number> {
   if (amount <= 0) return 0;
   for (let i = 0; i < 4; i++) {
     const w = await walletOf(companyId, actor);
     const n = Math.min(amount, w.balance);
     if (n <= 0) return 0;
-    const s = await spend(companyId, n, actor);
+    const s = await spend(companyId, n, actor, meta);
     if (s.ok) return n;
   }
   return 0;
@@ -160,7 +160,7 @@ export async function refundParts(companyId: string, parts: Parts | null | undef
   if (Object.keys(inc).length) await CreditWallet.updateOne({ companyId }, { $inc: inc });
   for (const l of p.lots || []) await CreditWallet.updateOne({ companyId, "lots.id": l.id }, { $inc: { "lots.$.left": l.n } });
   await releaseFor(companyId, actor, total);
-  await recordSpend(companyId, actor, -total, periodKey());
+  await recordSpend(companyId, actor, -total, periodKey(), { feature: "Refund", action: "Refund" });
 }
 
 export async function refundCredits(companyId: string, fromAllowance: number, fromTopup: number, actor = "", parts?: Parts | null) {

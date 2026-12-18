@@ -105,7 +105,7 @@ export default function UploadScopePicker({ projectId, actorEmail, kind, value, 
                     key={u.batchId}
                     onClick={() => void pick(u)}
                     disabled={!!u.undoneAt || loadingId === u.batchId}
-                    className={`w-full text-left px-3 py-2 flex items-start gap-2 disabled:opacity-50 ${active ? "bg-[#FAEFF1]" : "hover:bg-slate-50"}`}
+                    className={`w-full text-left px-3 py-2 flex items-start gap-2 disabled:opacity-50 ${active ? "bg-[var(--select-soft)]" : "hover:bg-slate-50"}`}
                   >
                     <div className="min-w-0 flex-1">
                       <p className="text-[12.5px] font-semibold text-slate-800 truncate">

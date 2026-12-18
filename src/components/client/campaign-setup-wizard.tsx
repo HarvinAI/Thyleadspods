@@ -8,7 +8,7 @@ import {
 } from "@/components/client/campaign-wizard-ui";
 
 export type { LeadInput };
-import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Sparkles, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase, Trash2, Star, Users, Folder, LayoutGrid, UserSquare, Network, Server, Ban, ExternalLink } from "lucide-react";
+import { X, Loader2, Check, ArrowLeft, ArrowRight, Search, Database, Layers, Zap, AlertTriangle, Megaphone, Clock, Mail, ChevronRight, CheckCircle2, Calendar, Send, Monitor, Smartphone, ShieldCheck, Play, Building2, Briefcase, Trash2, Star, Users, Folder, LayoutGrid, UserSquare, Network, Server, Ban, ExternalLink, Lightbulb } from "lucide-react";
 import { personaOf, segmentOf, sortShelves } from "@/lib/template-grouping";
 import { sanitizeEmailHtml, normalizeComposedBodyHtml } from "@/lib/sanitize-email-html";
 import { htmlToReadableText, readableTextToHtml, expandSpintax, resolveTimeTokens, templateBodyToHtml } from "@/lib/templates-helpers";
@@ -622,7 +622,7 @@ function TemplateRail({ groupBy, setGroupBy, shelves, activeShelf, setActiveShel
             <button
               key={g}
               onClick={() => { setGroupBy(g); setActiveShelf(null); }}
-              className={`px-2 py-1.5 text-[12px] font-semibold rounded-lg capitalize transition-colors ${groupBy === g ? "bg-[#8B2E3A] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}
+              className={`px-2 py-1.5 text-[12px] font-semibold rounded-lg capitalize transition-colors ${groupBy === g ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}
             >
               {g}
             </button>
@@ -664,12 +664,12 @@ function TplRailItem({ active, icon, label, count, onClick, muted }: {
       onClick={onClick}
       title={label}
       className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left transition-colors ${
-        active ? "bg-[#FAEFF1] text-[#8B2E3A]" : muted ? "text-slate-400 hover:bg-slate-50" : "text-slate-600 hover:bg-slate-50"
+        active ? "bg-[var(--select-soft)] text-[var(--select)]" : muted ? "text-slate-400 hover:bg-slate-50" : "text-slate-600 hover:bg-slate-50"
       }`}
     >
-      <span className={active ? "text-[#8B2E3A]" : "text-slate-400"}>{icon}</span>
+      <span className={active ? "text-[var(--select)]" : "text-slate-400"}>{icon}</span>
       <span className={`flex-1 min-w-0 truncate text-[12.5px] ${active ? "font-bold" : "font-medium"}`}>{label}</span>
-      <span className={`text-[11.5px] tabular-nums ${active ? "text-[#8B2E3A]" : "text-slate-400"}`}>{count}</span>
+      <span className={`text-[11.5px] tabular-nums ${active ? "text-[var(--select)]" : "text-slate-400"}`}>{count}</span>
     </button>
   );
 }
@@ -768,7 +768,7 @@ export function TemplatePickerModal({ templates, folders, loading, onPick, onClo
         </div>
         <div className="inline-flex items-center rounded-lg border border-slate-200 p-0.5 shrink-0">
           {(["all", "hot", "mild", "cold"] as const).map((k) => (
-            <button key={k} onClick={() => setTemp(k)} className={`px-2.5 py-1 text-[12px] font-semibold rounded-md capitalize transition-colors ${temp === k ? "bg-[#8B2E3A] text-white" : "text-slate-600 hover:bg-slate-50"}`}>{k}</button>
+            <button key={k} onClick={() => setTemp(k)} className={`px-2.5 py-1 text-[12px] font-semibold rounded-md capitalize transition-colors ${temp === k ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "text-slate-600 hover:bg-slate-50"}`}>{k}</button>
           ))}
         </div>
         <select value={sort} onChange={(e) => setSort(e.target.value as "recent" | "sent" | "name")} className="shrink-0 px-2.5 py-2 text-[12.5px] bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#8B2E3A]">
@@ -817,7 +817,7 @@ export function TemplatePickerModal({ templates, folders, loading, onPick, onClo
                     key={t.id}
                     onClick={() => setActiveId(t.id)}
                     onDoubleClick={() => onPick(t)}
-                    className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${on ? "border-[#8B2E3A] bg-[#FAEFF1]/40 shadow-sm" : "border-slate-200 bg-white hover:bg-slate-50"}`}
+                    className={`w-full text-left rounded-xl border px-3 py-2.5 transition-colors ${on ? "border-[var(--select-border)] bg-[var(--select-soft)] shadow-sm" : "border-slate-200 bg-white hover:bg-slate-50"}`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <span className="text-[13px] font-bold text-slate-900 line-clamp-1 flex-1">{scrubVendorName(t.name)}</span>
@@ -1012,7 +1012,7 @@ function SequencesStep({ smartleadCampaignId, projectId, actorEmail, value, impo
                       <div className="w-px h-3 bg-slate-200" />
                     </div>
                   )}
-                  <button onClick={() => setActive(i)} className={`w-full text-left px-4 py-3 rounded-xl border transition-colors ${active === i ? "border-[#8B2E3A] bg-[#FAEFF1] ring-1 ring-[#8B2E3A]/20" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
+                  <button onClick={() => setActive(i)} className={`w-full text-left px-4 py-3 rounded-xl border transition-colors ${active === i ? "border-[var(--select-border)] bg-[var(--select-soft)] ring-1 ring-[var(--select-border)]" : "border-slate-200 bg-white hover:bg-slate-50"}`}>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[#F2D6DA] text-[#8B2E3A] shrink-0"><Mail size={12} /></span>
@@ -1171,8 +1171,8 @@ function SequencePreview({ smartleadCampaignId, actorEmail, subject, body, stepL
           <div className="flex items-center justify-between">
             <h3 className="text-[13px] font-bold text-slate-900">Email preview</h3>
             <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-0.5">
-              <button onClick={() => setDevice("desktop")} className={`p-1.5 rounded ${device === "desktop" ? "bg-[#8B2E3A] text-white" : "text-slate-500"}`}><Monitor size={15} /></button>
-              <button onClick={() => setDevice("mobile")} className={`p-1.5 rounded ${device === "mobile" ? "bg-[#8B2E3A] text-white" : "text-slate-500"}`}><Smartphone size={15} /></button>
+              <button onClick={() => setDevice("desktop")} className={`p-1.5 rounded ${device === "desktop" ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "text-slate-500"}`}><Monitor size={15} /></button>
+              <button onClick={() => setDevice("mobile")} className={`p-1.5 rounded ${device === "mobile" ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "text-slate-500"}`}><Smartphone size={15} /></button>
             </div>
           </div>
 
@@ -1592,7 +1592,7 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
         <table className="w-full text-[13px]">
           <thead className="sticky top-[58px] bg-[#F7F7FB] z-10">
             <tr className="text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              <th className="px-3 py-2.5 w-10"><input type="checkbox" checked={allVisibleChecked} onChange={toggleAll} className="h-4 w-4 accent-[#8B2E3A]" /></th>
+              <th className="px-3 py-2.5 w-10"><input type="checkbox" checked={allVisibleChecked} onChange={toggleAll} className="h-4 w-4 accent-[var(--select)]" /></th>
               <th className="px-3 py-2.5">Name &amp; Email</th>
               <th className="px-3 py-2.5 text-center">Warmup Reputation</th>
               <th className="px-3 py-2.5 text-center">Daily Limit</th>
@@ -1607,7 +1607,7 @@ function EmailAccountsTable({ smartleadCampaignId, actorEmail, saveLabel, onSave
               const rep = a.warmup_details?.warmup_reputation;
               return (
                 <tr key={a.id} className="border-b border-slate-50 hover:bg-slate-50/60">
-                  <td className="px-3 py-3"><input type="checkbox" checked={checked} onChange={() => toggle(a.id)} className="h-4 w-4 accent-[#8B2E3A]" /></td>
+                  <td className="px-3 py-3"><input type="checkbox" checked={checked} onChange={() => toggle(a.id)} className="h-4 w-4 accent-[var(--select)]" /></td>
                   <td className="px-3 py-3">
                     <div className="font-semibold text-slate-900">{a.from_name || "—"}</div>
                     <div className="text-[12px] text-slate-500">{a.from_email || `#${a.id}`}</div>
@@ -1746,7 +1746,7 @@ function ScheduleSettings({ smartleadCampaignId, actorEmail, initial, onSaved }:
           <div className="flex items-center gap-4 flex-wrap">
             {WEEK.map((d) => (
               <label key={d.value} className="inline-flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={days.has(d.value)} onChange={() => toggleDay(d.value)} className="h-4 w-4 accent-[#8B2E3A] rounded" />
+                <input type="checkbox" checked={days.has(d.value)} onChange={() => toggleDay(d.value)} className="h-4 w-4 accent-[var(--select)] rounded" />
                 <span className="text-[13px] text-slate-700">{d.label}</span>
               </label>
             ))}
@@ -1773,7 +1773,7 @@ function ScheduleSettings({ smartleadCampaignId, actorEmail, initial, onSaved }:
         </div>
 
         <div className="bg-[#F4F2FF] rounded-xl px-4 py-3 flex items-start gap-2">
-          <Sparkles size={15} className="text-[#8B2E3A] mt-0.5 flex-shrink-0" />
+          <Lightbulb size={15} className="text-[#8B2E3A] mt-0.5 flex-shrink-0" />
           <p className="text-[12.5px] text-slate-600">Our AI introduces a 30 to 60-second variance trigger, adding a human touch to enhance deliverability.</p>
         </div>
 
@@ -1892,7 +1892,7 @@ function CampaignSettingsModal({ smartleadCampaignId, localCampaignId, name, set
           </div>
           <nav className="flex items-center gap-6 mt-3">
             {TABS.map((t) => (
-              <button key={t.key} onClick={() => setTab(t.key)} className={`pb-2.5 text-[13.5px] font-semibold border-b-2 ${tab === t.key ? "text-[#8B2E3A] border-[#8B2E3A]" : "text-slate-500 border-transparent hover:text-slate-700"}`}>{t.label}</button>
+              <button key={t.key} onClick={() => setTab(t.key)} className={`pb-2.5 text-[13.5px] font-semibold border-b-2 ${tab === t.key ? "text-[var(--select)] border-[var(--select-border)]" : "text-slate-500 border-transparent hover:text-slate-700"}`}>{t.label}</button>
             ))}
           </nav>
         </header>
@@ -1920,7 +1920,7 @@ function CampaignSettingsModal({ smartleadCampaignId, localCampaignId, name, set
               <div>
                 <h3 className="text-[14px] font-bold text-slate-900 mb-1">Follow-up Priority</h3>
                 <p className="text-[12.5px] text-slate-500 mb-3">How sending is split between new leads and follow-ups. {followUpPct}% follow-ups.</p>
-                <input type="range" min={0} max={100} step={10} value={followUpPct} onChange={(e) => setFollowUpPct(Number(e.target.value))} className="w-full accent-[#8B2E3A]" />
+                <input type="range" min={0} max={100} step={10} value={followUpPct} onChange={(e) => setFollowUpPct(Number(e.target.value))} className="w-full accent-[var(--select)]" />
                 <div className="flex justify-between text-[11px] text-slate-400 mt-1"><span>New leads</span><span>Follow-ups</span></div>
               </div>
               <div className="border-t border-slate-100" />
@@ -1962,7 +1962,7 @@ function CampaignSettingsModal({ smartleadCampaignId, localCampaignId, name, set
 
 function Radio({ checked, onChange }: { checked: boolean; onChange: () => void }) {
   return (
-    <button type="button" onClick={onChange} className={`h-5 w-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${checked ? "border-[#8B2E3A]" : "border-slate-300"}`}>
+    <button type="button" onClick={onChange} className={`h-5 w-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${checked ? "border-[var(--select-border)]" : "border-slate-300"}`}>
       {checked && <span className="h-2.5 w-2.5 rounded-full bg-[#8B2E3A]" />}
     </button>
   );
@@ -1970,7 +1970,7 @@ function Radio({ checked, onChange }: { checked: boolean; onChange: () => void }
 
 function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <button type="button" onClick={() => onChange(!checked)} className={`relative h-6 w-11 rounded-full transition-colors flex-shrink-0 ${checked ? "bg-[#8B2E3A]" : "bg-slate-300"}`}>
+    <button type="button" onClick={() => onChange(!checked)} className={`relative h-6 w-11 rounded-full transition-colors flex-shrink-0 ${checked ? "bg-[var(--select-fill)]" : "bg-slate-300"}`}>
       <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${checked ? "left-[22px]" : "left-0.5"}`} />
     </button>
   );
@@ -2138,7 +2138,7 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
             ) : filteredLeads.map((l) => {
               const on = l.email === selectedEmail;
               return (
-                <button key={l.email} onClick={() => setSelectedEmail(l.email)} className={`w-full text-left px-4 py-3 border-l-2 border-b border-slate-50 ${on ? "border-l-[#8B2E3A] bg-[#FAEFF1]/50" : "border-l-transparent hover:bg-slate-50"}`}>
+                <button key={l.email} onClick={() => setSelectedEmail(l.email)} className={`w-full text-left px-4 py-3 border-l-2 border-b border-slate-50 ${on ? "border-l-[#8B2E3A] bg-[var(--select-soft)]" : "border-l-transparent hover:bg-slate-50"}`}>
                   <div className="text-[13.5px] font-semibold text-slate-900 truncate">{[l.first_name, l.last_name].filter(Boolean).join(" ") || l.email}</div>
                   <div className="text-[12px] text-slate-500 truncate">{l.email}</div>
                 </button>
@@ -2150,8 +2150,8 @@ function FinalReviewStep({ onBack, onDone, smartleadCampaignId, localCampaignId,
         <div className="overflow-y-auto p-6">
           <div className="flex items-center justify-between mb-4">
             <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-0.5">
-              <button onClick={() => setDevice("desktop")} className={`p-1.5 rounded ${device === "desktop" ? "bg-[#8B2E3A] text-white" : "text-slate-500"}`}><Monitor size={15} /></button>
-              <button onClick={() => setDevice("mobile")} className={`p-1.5 rounded ${device === "mobile" ? "bg-[#8B2E3A] text-white" : "text-slate-500"}`}><Smartphone size={15} /></button>
+              <button onClick={() => setDevice("desktop")} className={`p-1.5 rounded ${device === "desktop" ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "text-slate-500"}`}><Monitor size={15} /></button>
+              <button onClick={() => setDevice("mobile")} className={`p-1.5 rounded ${device === "mobile" ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "text-slate-500"}`}><Smartphone size={15} /></button>
             </div>
             {steps.length > 0 && (
               <select value={stepIdx} onChange={(e) => setStepIdx(Number(e.target.value))} className="px-3 py-2 text-[13px] font-semibold border border-slate-200 rounded-lg bg-white">
@@ -2364,8 +2364,8 @@ function ExistingLeadsPanel({ projectId, actorEmail, onStage }: { projectId: str
             const company = dk.company ? ex[dk.company] : "";
             const title = dk.title ? ex[dk.title] : "";
             return (
-              <label key={r.id} className={`flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-slate-50 ${checked ? "bg-[#FAEFF1]/30" : ""}`}>
-                <input type="checkbox" checked={checked} onChange={() => toggle(r.id)} className="h-3.5 w-3.5 accent-[#8B2E3A] shrink-0" />
+              <label key={r.id} className={`flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-slate-50 ${checked ? "bg-[var(--select-soft)]" : ""}`}>
+                <input type="checkbox" checked={checked} onChange={() => toggle(r.id)} className="h-3.5 w-3.5 accent-[var(--select)] shrink-0" />
                 <div className="min-w-0 flex-1 grid grid-cols-[1.3fr_1.4fr_1fr] gap-3 items-center">
                   <span className="text-[12px] font-medium text-slate-800 truncate">{name || <span className="text-slate-400 font-normal">{String(email || "—")}</span>}</span>
                   <span className="text-[11.5px] text-slate-500 font-mono truncate">{String(email || "—")}</span>

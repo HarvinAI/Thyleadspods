@@ -191,7 +191,7 @@ export function DialerWorkspace({ actorEmail, client = "", canCall = true, head 
         onChange={(e) => setViewMember(e.target.value)}
         title="Look at a colleague's calling. Read only."
         className={`${head ? "h-8 px-2 rounded-md" : "px-2.5 py-1.5 rounded-lg"} text-[12.5px] font-medium border focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 ${
-          viewMember ? "text-[#8B2E3A] border-[#8B2E3A]/40 bg-[#FAEFF1]" : "text-slate-700 border-slate-200 bg-white"
+          viewMember ? "text-[var(--select)] border-[var(--select-border)] bg-[var(--select-soft)]" : "text-slate-700 border-slate-200 bg-white"
         }`}>
         <option value="">My calls</option>
         {canSee.map((p) => <option key={p.email} value={p.email}>{p.name}</option>)}
@@ -496,7 +496,7 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
           {([["today", "Today"], ["yesterday", "Yesterday"], ["custom", "Custom"]] as const).map(([key, label]) => (
             <button key={key} onClick={() => setRange(key)}
               className={`px-3 py-1.5 text-[12.5px] font-semibold rounded-lg border transition-colors ${
-                range === key ? "text-[#8B2E3A] border-[#8B2E3A]/40 bg-[#FAEFF1]" : "text-slate-600 border-slate-200 bg-white hover:bg-slate-50"
+                range === key ? "text-[var(--select)] border-[var(--select-border)] bg-[var(--select-soft)]" : "text-slate-600 border-slate-200 bg-white hover:bg-slate-50"
               }`}>
               {label}
             </button>
@@ -556,9 +556,9 @@ function DashboardTab({ actorEmail, scopeQs }: { actorEmail: string; scopeQs: st
                     <tr key={r.user}
                       onClick={() => setUserFilter(on ? "" : r.user)}
                       title={on ? "Show everyone again" : `Show ${r.name || userLabel(r.user)}'s calls`}
-                      className={`cursor-pointer ${on ? "bg-[#FAEFF1]" : "hover:bg-slate-50"}`}>
+                      className={`cursor-pointer ${on ? "bg-[var(--select-soft)]" : "hover:bg-slate-50"}`}>
                       <td className="px-3 py-3">
-                        <p className={on ? "text-[#8B2E3A] font-semibold" : "text-slate-900"}>{r.name || userLabel(r.user)}</p>
+                        <p className={on ? "text-[var(--select)] font-semibold" : "text-slate-900"}>{r.name || userLabel(r.user)}</p>
                         <p className="text-[12px] text-slate-400">{r.user}</p>
                       </td>
                       <td className="px-3 py-3 text-slate-600">{r.team || "—"}</td>
@@ -690,7 +690,7 @@ function Metric({ label, value, hint, tone, active, onClick }: {
       title={hint}
       aria-pressed={!!active}
       className={`text-left rounded-xl border px-4 py-3.5 transition-colors ${
-        active ? "border-[#8B2E3A] bg-[#FAEFF1] ring-1 ring-[#8B2E3A]/30" : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
+        active ? "border-[var(--select-border)] bg-[var(--select-soft)] ring-1 ring-[var(--select-border)]" : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
       }`}
     >
       {body}
@@ -713,7 +713,7 @@ function Dropdown({ label, value, options, onChange, disabled, hint }: {
         title={hint}
         className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[12.5px] font-medium border rounded-lg ${
           dead ? "text-slate-300 border-slate-200 bg-white cursor-not-allowed"
-               : value ? "text-[#8B2E3A] border-[#8B2E3A]/40 bg-[#FAEFF1]" : "text-slate-700 border-slate-200 bg-white hover:bg-slate-50"
+               : value ? "text-[var(--select)] border-[var(--select-border)] bg-[var(--select-soft)]" : "text-slate-700 border-slate-200 bg-white hover:bg-slate-50"
         }`}
       >
         {chosen ? chosen.label : label}
@@ -726,7 +726,7 @@ function Dropdown({ label, value, options, onChange, disabled, hint }: {
             <button onClick={() => { onChange(""); setOpen(false); }} className="w-full text-left px-3 py-1.5 text-[12.5px] text-slate-500 hover:bg-slate-50">All {label.toLowerCase()}</button>
             {options.map((o) => (
               <button key={o.value} onClick={() => { onChange(o.value); setOpen(false); }}
-                className={`w-full text-left px-3 py-1.5 text-[12.5px] hover:bg-slate-50 ${o.value === value ? "font-semibold text-[#8B2E3A]" : "text-slate-700"}`}>
+                className={`w-full text-left px-3 py-1.5 text-[12.5px] hover:bg-slate-50 ${o.value === value ? "font-semibold text-[var(--select)]" : "text-slate-700"}`}>
                 {o.label}
               </button>
             ))}
@@ -1087,7 +1087,7 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
           onChange={(e) => { setMemberFilter(e.target.value); setPage(1); }}
           title="Show only one person's calls"
           className={`px-2.5 py-1.5 text-[12.5px] font-medium border rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8B2E3A]/20 ${
-            memberFilter ? "text-[#8B2E3A] border-[#8B2E3A]/40 bg-[#FAEFF1]" : "text-slate-700 border-slate-200 bg-white"
+            memberFilter ? "text-[var(--select)] border-[var(--select-border)] bg-[var(--select-soft)]" : "text-slate-700 border-slate-200 bg-white"
           }`}>
           <option value="">All members</option>
           {callers.map((c) => <option key={c.email} value={c.email}>{c.name} ({c.calls.toLocaleString()})</option>)}
@@ -1096,7 +1096,7 @@ function CallLogsTab({ actorEmail, scopeQs, canCall, onCall, softphone }: { acto
           {([["all", "All time"], ["today", "Today"], ["yesterday", "Yesterday"], ["custom", "Custom"]] as const).map(([key, label]) => (
             <button key={key} onClick={() => { setRange(key); setPage(1); }}
               className={`px-2.5 py-1.5 text-[12px] font-semibold rounded-lg border transition-colors ${
-                range === key ? "text-[#8B2E3A] border-[#8B2E3A]/40 bg-[#FAEFF1]" : "text-slate-600 border-slate-200 bg-white hover:bg-slate-50"
+                range === key ? "text-[var(--select)] border-[var(--select-border)] bg-[var(--select-soft)]" : "text-slate-600 border-slate-200 bg-white hover:bg-slate-50"
               }`}>
               {label}
             </button>
@@ -1894,7 +1894,7 @@ function ImportContacts({ actorEmail, onImport, onClose, fixedClient }: { actorE
               title={sc.note}
               className={`px-3 py-1.5 text-[12.5px] font-semibold rounded-lg border transition-colors ${
                 !sc.available ? "text-slate-300 border-slate-200 cursor-not-allowed"
-                  : source === sc.key ? "bg-[#8B2E3A] text-white border-[#8B2E3A]"
+                  : source === sc.key ? "bg-[var(--select-fill)] text-[var(--select-ink)] border-[var(--select-border)]"
                   : "text-slate-700 border-slate-200 hover:bg-slate-50"
               }`}
             >
@@ -1940,7 +1940,7 @@ function ImportContacts({ actorEmail, onImport, onClose, fixedClient }: { actorE
                         else visible.forEach((r) => next.add(r.number));
                         return next;
                       })}
-                      className="w-3.5 h-3.5 cursor-pointer accent-[#8B2E3A]"
+                      className="w-3.5 h-3.5 cursor-pointer accent-[var(--select)]"
                     />
                   </th>
                   <Th>Name</Th><Th>Number</Th><Th>Role</Th><Th>Company</Th><Th>Client</Th>
@@ -1954,7 +1954,7 @@ function ImportContacts({ actorEmail, onImport, onClose, fixedClient }: { actorE
                     return next;
                   })}>
                     <td className="px-3 py-2">
-                      <input type="checkbox" readOnly checked={picked.has(r.number)} className="w-3.5 h-3.5 cursor-pointer accent-[#8B2E3A]" />
+                      <input type="checkbox" readOnly checked={picked.has(r.number)} className="w-3.5 h-3.5 cursor-pointer accent-[var(--select)]" />
                     </td>
                     <td className="px-3 py-2 font-semibold text-slate-900">{r.name || "—"}</td>
                     <td className="px-3 py-2 text-slate-600 font-mono text-[11.5px]">{r.number}</td>
@@ -2749,7 +2749,7 @@ function ViewAccess({ actorEmail, onDone, onError }: { actorEmail: string; onDon
                   onClick={() => void toggle(m.email, !on)}
                   disabled={saving === m.email}
                   className={`ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 text-[11.5px] font-semibold rounded-lg border transition-colors disabled:opacity-50 ${
-                    on ? "text-[#8B2E3A] bg-[#FAEFF1] border-[#8B2E3A]/30" : "text-slate-500 bg-white border-slate-200 hover:bg-slate-50"
+                    on ? "text-[var(--select)] bg-[var(--select-soft)] border-[var(--select-border)]" : "text-slate-500 bg-white border-slate-200 hover:bg-slate-50"
                   }`}>
                   {saving === m.email ? <Loader2 size={11} className="animate-spin" /> : <Eye size={11} />}
                   {on ? "Can see" : "Cannot see"}
@@ -3110,7 +3110,7 @@ function NumberPicker({ title, hint, numbers, held, chosen, onToggle }: {
         {numbers.map((n) => (
           <button key={n.virtual_number_id} onClick={() => onToggle(n.virtual_number_id)}
             className="w-full px-3 py-2 flex items-center gap-2 text-left hover:bg-slate-50">
-            <input type="checkbox" readOnly checked={chosen.has(n.virtual_number_id)} className="w-3.5 h-3.5 accent-[#8B2E3A]" />
+            <input type="checkbox" readOnly checked={chosen.has(n.virtual_number_id)} className="w-3.5 h-3.5 accent-[var(--select)]" />
             <span className="font-mono text-[12px] text-slate-800">{n.country_code}{n.number}</span>
             {n.name && <span className="text-[11px] text-slate-400 truncate">{n.name}</span>}
             {held.has(n.virtual_number_id) && <span className="ml-auto text-[10px] font-bold uppercase tracking-wider text-emerald-600">has</span>}

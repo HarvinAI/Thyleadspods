@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { Loader2, Plus, Trash2, X, GraduationCap } from "lucide-react";
 import { PRESET_SKILLS, coachingSend, type CoachingMember, type CoachingPlan } from "./coaching-data";
 
 type Step = { id: string; text: string; dueAt: string };
@@ -68,7 +68,7 @@ export default function CoachingPlanModal({ actor, members, plan, presetMember, 
       <div className="fixed z-[80] top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(620px,94vw)] max-h-[90vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col">
         <div className="px-6 pt-5 pb-4 border-b border-slate-100 flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-[17px] font-bold text-slate-900 inline-flex items-center gap-2"><Sparkles size={18} className="text-violet-600" />{editing ? "Edit coaching plan" : "Create coaching plan"}</h3>
+            <h3 className="text-[17px] font-bold text-slate-900 inline-flex items-center gap-2"><GraduationCap size={18} className="text-violet-600" />{editing ? "Edit coaching plan" : "Create coaching plan"}</h3>
             <p className="text-[12.5px] text-slate-500 mt-0.5">{pickedName ? `For ${pickedName}` : "Choose an SDR or AE and the skill to develop."}</p>
           </div>
           <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><X size={18} /></button>

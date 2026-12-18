@@ -29,7 +29,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (!hydrated) {
     return (
       <div className="fixed inset-0 z-50 flex bg-[#F8F8F7]" aria-busy="true" aria-label="Loading">
-        <aside className="theme-static hidden md:flex shrink-0 h-full w-[232px] bg-[#15171C] border-r border-black/20 flex-col gap-3 px-4 py-5">
+        <aside className="theme-static side-dark hidden md:flex shrink-0 h-full w-[232px] bg-[#111111] border-r border-white/[0.09] flex-col gap-3 px-4 py-5">
           <div className="h-6 w-28 rounded bg-white/10" />
           <div className="mt-4 space-y-2.5">
             {Array.from({ length: 9 }, (_, i) => <div key={i} className="h-7 rounded-lg bg-white/[0.06]" style={{ width: `${62 + ((i * 17) % 30)}%` }} />)}

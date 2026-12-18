@@ -3,10 +3,7 @@
 import { withBase } from "@/lib/base-path";
 import Link from "next/link";
 import { useState } from "react";
-import {
-  AlertTriangle, Building2, ChevronRight, CircleHelp, ExternalLink, FileText, Globe, Layers, Lightbulb, Mail,
-  MapPin, MessageSquareQuote, Newspaper, NotebookPen, Phone, Share2, Sparkles, Target, TrendingUp, UserRound, Users, Zap,
-} from "lucide-react";
+import { AlertTriangle, Building2, ChevronRight, CircleHelp, ExternalLink, FileText, Globe, Layers, Lightbulb, Mail, MapPin, MessageSquareQuote, Newspaper, NotebookPen, Phone, Share2, Target, TrendingUp, UserRound, Users, Zap } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { CompanyLogo, fmtDate } from "@/components/enterprise/ae/ae-ui";
 import { AiStatus, BetaBadge, Btn, Bubble, Bullets, Linkedin, Modal, Panel, RegenButton, copyText, useAi } from "./parts";
@@ -62,7 +59,7 @@ function PersonAbout({ ctx, open }: { ctx: Ctx; open: boolean }) {
   return (
     <div className="mt-3 rounded-xl border border-violet-100 bg-violet-50/40 p-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[13px] font-bold text-slate-900 flex items-center gap-1.5"><Sparkles size={14} className="text-violet-600" /> About {first}</p>
+        <p className="text-[13px] font-bold text-slate-900 flex items-center gap-1.5"><Lightbulb size={14} className="text-violet-600" /> About {first}</p>
         {ai.data && <RegenButton ai={ai} />}
       </div>
       {(p.headline || p.summary) && (
@@ -239,7 +236,7 @@ export function OverviewTab({ ctx, onTab }: { ctx: Ctx; onTab: (t: string) => vo
       </div>
 
       <div className="space-y-5">
-        <Panel icon={<Sparkles size={18} />} tone="green" title="AI meeting brief" badge={<BetaBadge />} className="bg-gradient-to-br from-emerald-50/60 to-white"
+        <Panel icon={<Lightbulb size={18} />} tone="green" title="AI meeting brief" badge={<BetaBadge />} className="bg-gradient-to-br from-emerald-50/60 to-white"
           action={brief.data ? <RegenButton ai={brief} /> : undefined}>
           {brief.data?.brief
             ? <p className="text-[13.5px] text-slate-700 leading-relaxed">{brief.data.brief}</p>
@@ -430,7 +427,7 @@ export function TalkingPointsTab({ ctx }: { ctx: Ctx }) {
   return (
     <div className="grid grid-cols-1 @min-[1100px]:grid-cols-[1.25fr_1fr_1fr] gap-5 items-start">
       <div className="@min-[1100px]:col-span-2 grid grid-cols-1 @min-[900px]:grid-cols-[1.1fr_1fr] gap-5">
-        <Panel icon={<Sparkles size={18} />} tone="violet" title="Recommended talking points" className="bg-gradient-to-br from-violet-50/50 to-white"
+        <Panel icon={<Lightbulb size={18} />} tone="violet" title="Recommended talking points" className="bg-gradient-to-br from-violet-50/50 to-white"
           action={t ? <RegenButton ai={ai} /> : undefined}>
           <p className="-mt-1 mb-3 text-[12.5px] text-slate-500">Based on SDR discovery, account context and recent interactions.</p>
           {t ? <Bullets items={t.talkingPoints || []} color="bg-violet-600" /> : waiting}

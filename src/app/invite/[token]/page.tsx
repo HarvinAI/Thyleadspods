@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Loader2, Check, AlertTriangle, Mail, Lock, Sparkles } from "lucide-react";
+import { Loader2, Check, AlertTriangle, Mail, Lock, LayoutDashboard } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
 interface InviteInfo {
@@ -137,7 +137,7 @@ export default function InviteAcceptPage() {
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xl shadow-slate-900/5 max-w-md w-full overflow-hidden">
         <div className="bg-linear-to-br from-[#FAEFF1] to-[#F2D6DA] text-[#8B2E3A] px-6 py-5">
           <p className="text-[11px] font-bold uppercase tracking-wider opacity-80 inline-flex items-center gap-1.5">
-            <Sparkles size={12} /> Harvin dashboard
+            <LayoutDashboard size={12} /> Harvin dashboard
           </p>
           <h1 className="text-xl font-bold mt-1">Welcome, {invite.name}</h1>
           <p className="text-sm opacity-90 mt-0.5">You&apos;ve been invited as <strong>{invite.role}</strong>.</p>

@@ -326,7 +326,7 @@ export default function ClientTemplates({ projectId, clientName, actorEmail }: {
               <p className="px-1.5 pb-1.5 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">Group by</p>
               <div className="grid grid-cols-2 gap-1">
                 {(["persona", "segment", "campaign", "folder"] as const).map((g) => (
-                  <button key={g} onClick={() => { setGroupBy(g); setActiveShelf(null); }} className={`px-2 py-1.5 text-[12px] font-semibold rounded-lg capitalize transition-colors ${groupBy === g ? "bg-[#8B2E3A] text-white" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{g}</button>
+                  <button key={g} onClick={() => { setGroupBy(g); setActiveShelf(null); }} className={`px-2 py-1.5 text-[12px] font-semibold rounded-lg capitalize transition-colors ${groupBy === g ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "bg-slate-50 text-slate-600 hover:bg-slate-100"}`}>{g}</button>
                 ))}
               </div>
             </div>
@@ -498,22 +498,22 @@ function FilterSelect({ value, onChange, options, icon }: { value: string; onCha
   const LeadIcon = icon === "segment" ? LayoutGrid : icon === "persona" ? UserSquare : icon === "author" ? UserRound : null;
   return (
     <div className="relative">
-      {LeadIcon && <LeadIcon size={13} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#8B2E3A]" : "text-slate-400"}`} />}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={`appearance-none text-[12.5px] font-semibold rounded-lg ${LeadIcon ? "pl-8" : "pl-3"} pr-8 py-1.5 focus:outline-none cursor-pointer transition-colors ${active ? "text-[#8B2E3A] bg-[#FAEFF1] border border-[#8B2E3A]/30" : "text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 focus:border-[#8B2E3A]"}`}>
+      {LeadIcon && <LeadIcon size={13} className={`absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[var(--select)]" : "text-slate-400"}`} />}
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={`appearance-none text-[12.5px] font-semibold rounded-lg ${LeadIcon ? "pl-8" : "pl-3"} pr-8 py-1.5 focus:outline-none cursor-pointer transition-colors ${active ? "text-[var(--select)] bg-[var(--select-soft)] border border-[var(--select-border)]" : "text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 focus:border-[#8B2E3A]"}`}>
         {options.map(([val, lbl]) => <option key={val} value={val}>{lbl}</option>)}
       </select>
-      <ChevronDown size={13} className={`absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[#8B2E3A]" : "text-slate-400"}`} />
+      <ChevronDown size={13} className={`absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${active ? "text-[var(--select)]" : "text-slate-400"}`} />
     </div>
   );
 }
 
 function RailItem({ active, icon, label, count, muted, onClick, onDelete }: { active: boolean; icon: ReactNode; label: string; count?: number; muted?: boolean; onClick: () => void; onDelete?: () => void }) {
   return (
-    <div className={`group/ri flex items-center rounded-lg transition-colors ${active ? "bg-[#FAEFF1]" : "hover:bg-slate-100"}`}>
-      <button onClick={onClick} className={`flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 text-left text-[12.5px] font-semibold ${active ? "text-[#8B2E3A]" : muted ? "text-slate-400" : "text-slate-600"}`}>
-        <span className={active ? "text-[#8B2E3A]" : "text-slate-400"}>{icon}</span>
+    <div className={`group/ri flex items-center rounded-lg transition-colors ${active ? "bg-[var(--select-soft)]" : "hover:bg-slate-100"}`}>
+      <button onClick={onClick} className={`flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 text-left text-[12.5px] font-semibold ${active ? "text-[var(--select)]" : muted ? "text-slate-400" : "text-slate-600"}`}>
+        <span className={active ? "text-[var(--select)]" : "text-slate-400"}>{icon}</span>
         <span className="truncate flex-1" title={label}>{label}</span>
-        {typeof count === "number" && <span className={`text-[11px] tabular-nums shrink-0 ${active ? "text-[#8B2E3A]/70" : "text-slate-400"}`}>{count}</span>}
+        {typeof count === "number" && <span className={`text-[11px] tabular-nums shrink-0 ${active ? "text-[var(--select)]/70" : "text-slate-400"}`}>{count}</span>}
       </button>
       {onDelete && (
         <button onClick={(e) => { e.stopPropagation(); onDelete(); }} title="Delete folder" className="shrink-0 mr-1 w-5 h-5 rounded text-slate-300 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center opacity-0 group-hover/ri:opacity-100 transition-opacity"><X size={12} /></button>
@@ -602,7 +602,7 @@ function FolderPicker({ template, folders, onToggle, onCreate }: {
                 const on = memberIds.has(f.id);
                 return (
                   <button key={f.id} onClick={() => onToggle(f.id, !on)} className="w-full flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-slate-50 text-left">
-                    <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ${on ? "bg-[#8B2E3A] border-[#8B2E3A]" : "border-slate-300"}`}>{on && <Check size={9} className="text-white" />}</span>
+                    <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ${on ? "bg-[var(--select-fill)] border-[var(--select-border)]" : "border-slate-300"}`}>{on && <Check size={9} className="text-white" />}</span>
                     <Folder size={12} className="text-slate-400 shrink-0" />
                     <span className="text-[12px] text-slate-700 truncate flex-1">{f.name}</span>
                   </button>
@@ -880,7 +880,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                   key={m.key}
                   onClick={() => !m.disabled && setMode(m.key)}
                   disabled={m.disabled}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${active ? "bg-white text-[#8B2E3A] shadow-sm border border-slate-200" : "text-slate-600 hover:bg-white"}`}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-semibold rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${active ? "bg-white text-[var(--select)] shadow-sm border border-slate-200" : "text-slate-600 hover:bg-white"}`}
                   title={m.disabled ? "Campaign import not configured" : undefined}
                 >
                   <Icon size={11} /> {m.label}
@@ -980,8 +980,8 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
               <div className="flex items-center justify-between mb-1">
                 <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Body</label>
                 <div className="inline-flex items-center gap-1 bg-slate-100 rounded-md p-0.5">
-                  <button type="button" onClick={() => setPreviewMode("readable")} className={`px-2 py-0.5 text-[10.5px] font-semibold rounded ${previewMode === "readable" ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500"}`}>Readable</button>
-                  <button type="button" onClick={() => setPreviewMode("example")} className={`px-2 py-0.5 text-[10.5px] font-semibold rounded ${previewMode === "example" ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500"}`}>Example contact</button>
+                  <button type="button" onClick={() => setPreviewMode("readable")} className={`px-2 py-0.5 text-[10.5px] font-semibold rounded ${previewMode === "readable" ? "bg-white text-[var(--select)] shadow-sm" : "text-slate-500"}`}>Readable</button>
+                  <button type="button" onClick={() => setPreviewMode("example")} className={`px-2 py-0.5 text-[10.5px] font-semibold rounded ${previewMode === "example" ? "bg-white text-[var(--select)] shadow-sm" : "text-slate-500"}`}>Example contact</button>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4 items-stretch" style={{ minHeight: "440px" }}>
@@ -1073,9 +1073,9 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                       <button
                         key={c.id}
                         onClick={() => setLinkedIds(on ? linkedIds.filter((x) => x !== c.id) : [...linkedIds, c.id])}
-                        className={`text-left px-2.5 py-1.5 rounded-md border text-[11.5px] flex items-center gap-2 transition-colors ${on ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 hover:bg-slate-50 text-slate-700"}`}
+                        className={`text-left px-2.5 py-1.5 rounded-md border text-[11.5px] flex items-center gap-2 transition-colors ${on ? "border-[var(--select-border)] bg-[var(--select-soft)] text-[var(--select)]" : "border-slate-200 hover:bg-slate-50 text-slate-700"}`}
                       >
-                        <span className={`w-3 h-3 rounded border-2 shrink-0 flex items-center justify-center ${on ? "border-[#8B2E3A] bg-[#8B2E3A]" : "border-slate-300 bg-white"}`}>
+                        <span className={`w-3 h-3 rounded border-2 shrink-0 flex items-center justify-center ${on ? "border-[var(--select-border)] bg-[var(--select-fill)]" : "border-slate-300 bg-white"}`}>
                           {on && <span className="text-white text-[8px] font-bold">✓</span>}
                         </span>
                         <span className="truncate flex-1" title={c.name}>{c.name}</span>

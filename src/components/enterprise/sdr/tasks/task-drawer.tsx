@@ -155,7 +155,7 @@ export default function TaskDrawer({ actor, initial, onClose, onSave, types = TY
               {types.map((t) => (
                 <button key={t} type="button" onClick={() => set("type", t)}
                   className={cx("inline-flex items-center gap-2 h-9 px-2.5 rounded-lg border text-[12.5px] font-medium transition-colors",
-                    d.type === t ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
+                    d.type === t ? "border-[var(--select-border)] bg-[var(--select-soft)] text-[var(--select)]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
                   <TypeIcon type={t} size={14} />{TYPE_META[t].label}
                 </button>
               ))}
@@ -240,7 +240,7 @@ export default function TaskDrawer({ actor, initial, onClose, onSave, types = TY
             <div className="grid grid-cols-3 gap-2">
               {([["mine", "My task"], ["account", "Account"], ["campaign", "Campaign"]] as Array<[TaskScope, string]>).map(([k, l]) => (
                 <button key={k} type="button" onClick={() => set("scope", k)}
-                  className={cx("h-9 rounded-lg border text-[13px] font-semibold", d.scope === k ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{l}</button>
+                  className={cx("h-9 rounded-lg border text-[13px] font-semibold", d.scope === k ? "border-[var(--select-border)] bg-[var(--select-soft)] text-[var(--select)]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{l}</button>
               ))}
             </div>
           </div>}

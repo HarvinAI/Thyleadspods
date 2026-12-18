@@ -472,7 +472,7 @@ export default function TwilioConsole() {
       <div className="mt-5 flex items-center gap-1 border-b border-slate-200">
         {([["dialer", "Dialer", Phone], ["setup", "Setup", Settings2]] as const).map(([k, label, Icon]) => (
           <button key={k} type="button" onClick={() => setTab(k)}
-            className={`inline-flex items-center gap-1.5 px-4 h-10 text-[13px] font-semibold border-b-2 -mb-px ${tab === k ? "border-[#8B2E3A] text-[#8B2E3A]" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
+            className={`inline-flex items-center gap-1.5 px-4 h-10 text-[13px] font-semibold border-b-2 -mb-px ${tab === k ? "border-[var(--select-border)] text-[var(--select)]" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
             <Icon size={14} />{label}
           </button>
         ))}

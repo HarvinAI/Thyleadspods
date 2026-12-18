@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { useData } from "@/lib/data-context";
 import { sanitizeEmailHtml } from "@/lib/sanitize-email-html";
-import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, ChevronDown, Plus, Sparkles, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen, Phone as PhoneIcon, Download } from "lucide-react";
+import { LogOut, Calendar, CheckCircle2, MessageSquare, X, Mail, Phone, User, Users, Building2, Globe, Video, Loader2, Search, Send, Reply, AlertTriangle, MailX, ChevronLeft, ChevronRight, ChevronDown, Plus, Lock, KeyRound, LayoutDashboard, Megaphone, Inbox, FileText, BarChart3, ClipboardCheck, Eye, EyeOff, ShieldCheck, Check, RefreshCw, Star, Target, TrendingUp, TrendingDown, Settings as SettingsIcon, PanelLeftClose, PanelLeftOpen, Phone as PhoneIcon, Download, Radar, ThumbsUp } from "lucide-react";
 import { achievedStatusFor, isWiseClient, isZaggleClient, isPazoClient, MEETING_STATUS_LABELS, WISE_PIPELINE_STATUSES, OUTREACH_STATUS_LABELS, type ClientDetail, type MeetingStatus, type OutreachStatus } from "@/lib/client-data";
 import { downloadCsv } from "@/lib/csv-download";
 import { PipelineFunnel } from "@/components/pipeline-funnel";
@@ -499,7 +499,7 @@ export default function ClientPortal() {
     leads: Users,
     watchlist: Star,
     lookalike: Target,
-    intelligence: Sparkles,
+    intelligence: Radar,
     templates: FileText,
     reports: BarChart3,
     mailboxes: Mail,
@@ -634,7 +634,7 @@ export default function ClientPortal() {
                 onFocus={() => markMounted(item.key)}
                 title={navCollapsed ? item.label : undefined}
                 className={`w-full rounded-lg text-sm flex items-center transition-colors ${navCollapsed ? "justify-center px-0 py-2.5" : "text-left px-3 py-2 justify-between gap-2"} ${
-                  active ? "bg-[#8B2E3A] text-white font-semibold shadow-sm" : "text-slate-400 hover:text-white hover:bg-white/5"
+                  active ? "bg-[var(--select-fill)] text-[var(--select-ink)] font-semibold shadow-sm" : "text-slate-400 hover:text-white hover:bg-white/5"
                 }`}
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
@@ -760,13 +760,13 @@ export default function ClientPortal() {
               <div className="ml-auto inline-flex items-center gap-1 bg-slate-100 rounded-xl p-1">
                 <button
                   onClick={() => setVerifiedDbView("accounts")}
-                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${verifiedDbView === "accounts" ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${verifiedDbView === "accounts" ? "bg-white text-[var(--select)] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
                 >
                   Accounts
                 </button>
                 <button
                   onClick={() => setVerifiedDbView("leads")}
-                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${verifiedDbView === "leads" ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${verifiedDbView === "leads" ? "bg-white text-[var(--select)] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
                 >
                   Leads
                 </button>
@@ -819,13 +819,13 @@ export default function ClientPortal() {
               <div className="ml-auto inline-flex items-center gap-1 bg-slate-100 rounded-xl p-1">
                 <button
                   onClick={() => setDataBuildingView("accounts")}
-                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${dataBuildingView === "accounts" ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${dataBuildingView === "accounts" ? "bg-white text-[var(--select)] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
                 >
                   Accounts
                 </button>
                 <button
                   onClick={() => setDataBuildingView("leads")}
-                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${dataBuildingView === "leads" ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
+                  className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors ${dataBuildingView === "leads" ? "bg-white text-[var(--select)] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}
                 >
                   Leads
                 </button>
@@ -1492,10 +1492,10 @@ function CampaignsSection({ smartlead, loading, error, projectId }: CampaignsSec
                 key={t.key}
                 onClick={() => setStatusTab(t.key)}
                 className={`pb-2.5 text-[11.5px] font-bold uppercase tracking-wider transition-colors border-b-2 ${
-                  active ? "text-[#8B2E3A] border-[#8B2E3A]" : "text-slate-500 hover:text-slate-700 border-transparent"
+                  active ? "text-[var(--select)] border-[var(--select-border)]" : "text-slate-500 hover:text-slate-700 border-transparent"
                 }`}
               >
-                {t.label} <span className={active ? "text-[#8B2E3A]" : "text-slate-400"}>({t.count})</span>
+                {t.label} <span className={active ? "text-[var(--select)]" : "text-slate-400"}>({t.count})</span>
               </button>
             );
           })}
@@ -1518,7 +1518,7 @@ function CampaignsSection({ smartlead, loading, error, projectId }: CampaignsSec
               <th className="bg-slate-50/60 border-b border-slate-200 text-left px-5 py-2.5">Campaign</th>
               <ColHeader icon={<Users size={11} />} label="Leads" />
               <ColHeader icon={<Send size={11} />} label="Sent" />
-              <ColHeader icon={<Sparkles size={11} />} label="Positive Reply" />
+              <ColHeader icon={<ThumbsUp size={11} />} label="Positive Reply" />
               <ColHeader icon={<Reply size={11} />} label="Reply" />
               <ColHeader icon={<Mail size={11} />} label="Unique Reply" />
               <ColHeader icon={<AlertTriangle size={11} />} label="Bounce" />
@@ -2147,7 +2147,7 @@ function DashboardView({
             {!tableFlipped && (
               <div className="flex items-center gap-1.5">
                 {(([["all", "All"], ...statCards.filter((c) => c.key !== "all").map((c) => [c.key, c.label] as [typeof statusFilter, string])]) as Array<[typeof statusFilter, string]>).map(([k, lbl]) => (
-                  <button key={k} onClick={() => setStatusFilter(k)} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded-lg border transition-colors ${statusFilter === k ? "bg-[#8B2E3A] text-white border-[#8B2E3A]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"}`}>{lbl}</button>
+                  <button key={k} onClick={() => setStatusFilter(k)} className={`px-2.5 py-1 text-[11.5px] font-semibold rounded-lg border transition-colors ${statusFilter === k ? "bg-[var(--select-fill)] text-[var(--select-ink)] border-[var(--select-border)]" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"}`}>{lbl}</button>
                 ))}
               </div>
             )}
@@ -2356,7 +2356,7 @@ function DashboardView({
 function TrendStatCard({ label, value, trend, accent, active, onClick }: { label: string; value: number; trend: number; accent: string; active: boolean; onClick: () => void }) {
   const up = trend >= 0;
   return (
-    <button onClick={onClick} className={`text-left bg-white border rounded-2xl shadow-sm px-4 py-3.5 flex flex-col justify-between h-full transition-all ${active ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15" : "border-slate-200 hover:border-slate-300"}`}>
+    <button onClick={onClick} className={`text-left bg-white border rounded-2xl shadow-sm px-4 py-3.5 flex flex-col justify-between h-full transition-all ${active ? "border-[var(--select-border)] ring-2 ring-[var(--select-border)]" : "border-slate-200 hover:border-slate-300"}`}>
       <p className="text-[11px] font-semibold text-slate-500 inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ background: accent }} /> {label}</p>
       <div className="mt-2">
         <p className="text-[26px] font-extrabold text-slate-900 leading-none tabular-nums">{value.toLocaleString()}</p>

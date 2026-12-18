@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Lightbulb, Loader2, Sparkles, X } from "lucide-react";
+import { Check, Lightbulb, Loader2, X, Zap } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { aeSend, useAeActor } from "@/components/enterprise/ae/ae-ui";
 import { PriorityPill, TypeChip, dueLabel, type TaskPriority, type TaskType } from "@/components/enterprise/sdr/tasks/task-meta";
@@ -54,7 +54,7 @@ export default function AiTasksCard({ onAdded }: { onAdded: () => void }) {
         <p className="flex items-center gap-2 text-[15px] font-bold text-[#C2410C]"><Lightbulb size={18} className="text-amber-500" /> Plan your next steps</p>
         <p className="mt-1.5 text-[13px] text-slate-600 leading-snug">Turn every meeting into a clear list of follow-up tasks.</p>
         <button type="button" onClick={() => void generate()} className="mt-3 inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-violet-100 text-violet-700 text-[13.5px] font-semibold hover:bg-violet-200">
-          <Sparkles size={15} /> Generate tasks
+          <Zap size={15} /> Generate tasks
         </button>
       </div>
       {open && (
@@ -62,7 +62,7 @@ export default function AiTasksCard({ onAdded }: { onAdded: () => void }) {
           <div className="w-full max-w-[640px] max-h-[86vh] bg-white rounded-2xl shadow-2xl flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-[17px] font-bold text-slate-900 flex items-center gap-2"><Sparkles size={17} className="text-violet-600" /> Suggested tasks</h3>
+                <h3 className="text-[17px] font-bold text-slate-900 flex items-center gap-2"><Lightbulb size={17} className="text-violet-600" /> Suggested tasks</h3>
                 <p className="text-[12.5px] text-slate-500 mt-0.5">Based on your meetings and open opportunities. Select the tasks to add.</p>
               </div>
               <button type="button" onClick={() => setOpen(false)} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100" aria-label="Close"><X size={17} /></button>

@@ -105,44 +105,45 @@ export default function SdrWatchlists() {
   const people = type === "people";
 
   return (
-    <div className="px-8 pt-2 pb-10 max-w-[1680px]">
-      <div className="flex justify-end mb-3 empty:hidden"><HeadCorner /></div>
-      <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
-        <div className="min-w-0">
-          <h1 className="text-[30px] leading-tight font-bold text-slate-900 tracking-tight">Watchlists</h1>
-          <p className="text-[15px] text-slate-500 mt-1">{people ? "People you saved from LinkedIn with the Harvin AI extension." : "Group target accounts and find the decision makers worth reaching."}</p>
-        </div>
-        <div className="flex items-center gap-3 flex-wrap">
-        <div role="tablist" aria-label="Watchlist type" className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200">
-          {([["accounts", "Accounts", Building2], ["people", "People", Users]] as const).map(([k, label, Icon]) => (
-            <button key={k} type="button" role="tab" aria-selected={type === k} onClick={() => switchType(k)}
-              className={cx("inline-flex items-center gap-2 h-9 px-4 rounded-lg text-[13.5px] font-semibold", type === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}>
-              <Icon size={15} />{label}{counts ? <span className={cx("text-[12px] font-medium tabular-nums", type === k ? "text-slate-500" : "text-slate-400")}>{counts[k]}</span> : null}
-            </button>
-          ))}
-        </div>
-        <button type="button" onClick={() => setCreating(true)} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-[#8B2E3A] text-white text-[14px] font-semibold hover:bg-[#70232E] shadow-sm">
-          <Plus size={17} />New watchlist
-        </button>
-        </div>
+    <div className="px-8 pt-6 pb-10 max-w-[1680px]">
+      <div className="flex items-center justify-between gap-4 flex-wrap mb-5">
+        <h1 className="text-[22px] leading-tight font-semibold tracking-tight text-slate-900">Watchlists</h1>
+        <HeadCorner />
       </div>
-
+      <div role="tablist" aria-label="Watchlist type" className="flex items-end gap-6 border-b border-slate-200 mb-5">
+        {([["accounts", "Accounts"], ["people", "People"]] as const).map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={type === k} onClick={() => switchType(k)}
+            className={cx("relative pb-2.5 text-[14px] font-medium transition-colors", type === k ? "text-slate-900" : "text-slate-500 hover:text-slate-800")}>
+            {label}{counts ? <span className="ml-1.5 text-slate-400 tabular-nums">{counts[k]}</span> : null}
+            {type === k && <span className="absolute left-0 right-0 -bottom-px h-0.5 rounded-full bg-[var(--select)]" />}
+          </button>
+        ))}
+      </div>
       {demo && !loading && (
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-[13px] text-amber-800">
           These are sample watchlists. Create your first watchlist from your own accounts and they’ll be replaced.
         </div>
       )}
 
-      <section className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <div className="overflow-x-auto">
+      <section className="bg-white rounded-xl border border-slate-200">
+        <div className="flex flex-wrap items-center gap-3 px-6 py-4">
+          <div className="min-w-0">
+            <h2 className="text-[16px] text-slate-900">{people ? "People watchlists" : "Account watchlists"}</h2>
+            <p className="mt-0.5 text-[13px] text-slate-500">{people ? "People you saved from LinkedIn with the Harvin AI extension." : "Group target accounts and find the decision makers worth reaching."}</p>
+          </div>
+          <button type="button" onClick={() => setCreating(true)} className="ml-auto inline-flex items-center gap-1.5 h-10 px-4 rounded-lg bg-[#8B2E3A] text-white text-[13.5px] font-medium hover:bg-[#7A2833]">
+            <Plus size={15} />New watchlist
+          </button>
+        </div>
+        <div className="overflow-x-auto border-t border-slate-200">
           <table className="w-full text-[13.5px] min-w-[760px]">
             <thead>
-              <tr className="text-left text-[12px] uppercase tracking-wide text-slate-500 border-b border-slate-200">
-                <th className="pl-6 pr-3 py-4 w-[46%]"><SortHead label="Watchlist name" active={sort === "name"} dir={dir} onClick={() => sortBy("name")} className="uppercase" /></th>
-                <th className="px-3 py-4"><SortHead label={people ? "People" : "Accounts"} active={sort === "accounts"} dir={dir} onClick={() => sortBy("accounts")} className="uppercase" /></th>
-                <th className="px-3 py-4"><SortHead label="Last updated" active={sort === "updated"} dir={dir} onClick={() => sortBy("updated")} className="uppercase" /></th>
-                <th className="px-3 py-4"><SortHead label="Created by" active={sort === "creator"} dir={dir} onClick={() => sortBy("creator")} className="uppercase" /></th>
-                <th className="pr-5 py-4 w-14" />
+              <tr className="text-left text-[11.5px] uppercase tracking-wide text-slate-500 border-b border-slate-200">
+                <th className="pl-6 pr-3 h-10 font-medium w-[46%]"><SortHead label="Watchlist name" active={sort === "name"} dir={dir} onClick={() => sortBy("name")} className="uppercase" /></th>
+                <th className="px-3 h-10 font-medium"><SortHead label={people ? "People" : "Accounts"} active={sort === "accounts"} dir={dir} onClick={() => sortBy("accounts")} className="uppercase" /></th>
+                <th className="px-3 h-10 font-medium"><SortHead label="Last updated" active={sort === "updated"} dir={dir} onClick={() => sortBy("updated")} className="uppercase" /></th>
+                <th className="px-3 h-10 font-medium"><SortHead label="Created by" active={sort === "creator"} dir={dir} onClick={() => sortBy("creator")} className="uppercase" /></th>
+                <th className="pr-5 h-10 w-14" />
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -150,37 +151,37 @@ export default function SdrWatchlists() {
                 <tr><td colSpan={5} className="py-16 text-center text-slate-400"><Loader2 size={20} className="inline animate-spin" /></td></tr>
               ) : rows.length === 0 ? (
                 <tr><td colSpan={5} className="py-16 text-center">
-                  <p className="text-[14px] font-semibold text-slate-800">{people ? "No people watchlists yet" : "No watchlists yet"}</p>
+                  <p className="text-[14px] text-slate-800">{people ? "No people watchlists yet" : "No watchlists yet"}</p>
                   <p className="text-[13px] text-slate-500 mt-1">{people ? "Open a LinkedIn profile with the Harvin AI extension and choose Add to watchlist." : "Create a watchlist to start tracking a set of target accounts."}</p>
                 </td></tr>
               ) : rows.map((w) => (
-                <tr key={w.id} onClick={() => renaming?.id !== w.id && open(w.id, w.listType || type)} className="hover:bg-slate-50/70 cursor-pointer">
-                  <td className="pl-6 pr-3 py-5">
-                    <div className="flex items-center gap-4 min-w-0">
-                      <span className={cx("w-14 h-14 rounded-xl grid place-items-center shrink-0", tileFor(w.id))}>{(w.listType || type) === "people" ? <Users size={26} strokeWidth={1.7} /> : <Building2 size={26} strokeWidth={1.7} />}</span>
+                <tr key={w.id} onClick={() => renaming?.id !== w.id && open(w.id, w.listType || type)} className="hover:bg-slate-50 cursor-pointer">
+                  <td className="pl-6 pr-3 py-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-9 h-9 rounded-lg border border-slate-200 grid place-items-center shrink-0 text-slate-500">{(w.listType || type) === "people" ? <Users size={16} strokeWidth={1.8} /> : <Building2 size={16} strokeWidth={1.8} />}</span>
                       <div className="min-w-0">
                         {renaming?.id === w.id ? (
                           <form onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void rename(w.id, renaming.name); }} className="flex items-center gap-2">
                             <input autoFocus value={renaming.name} onChange={(e) => setRenaming({ id: w.id, name: e.target.value })} onKeyDown={(e) => { if (e.key === "Escape") setRenaming(null); }}
-                              maxLength={120} className="h-9 w-64 max-w-full px-3 rounded-lg border border-[#8B2E3A] text-[14px] focus:outline-none" />
+                              maxLength={120} className="h-9 w-64 max-w-full px-3 rounded-lg border border-[var(--select-border)] ring-2 ring-[var(--focus-ring)] text-[14px] focus:outline-none" />
                             <button type="submit" className="h-9 px-3 rounded-lg bg-[#8B2E3A] text-white text-[12.5px] font-semibold">Save</button>
                             <button type="button" onClick={() => setRenaming(null)} className="h-9 px-3 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-600">Cancel</button>
                           </form>
                         ) : (
-                          <p className="text-[16px] font-bold text-slate-900 truncate flex items-center gap-1.5">
+                          <p className="text-[14px] text-slate-900 truncate flex items-center gap-1.5">
                             {w.name}{w.starred && <Star size={14} className="text-amber-400 fill-amber-400 shrink-0" />}
                           </p>
                         )}
-                        <p className="text-[13.5px] text-slate-500 truncate mt-0.5">{w.description || "No description"}</p>
+                        {w.description && <p className="text-[12.5px] text-slate-500 truncate mt-0.5">{w.description}</p>}
                       </div>
                     </div>
                   </td>
-                  <td className="px-3 py-5 text-slate-800 whitespace-nowrap">{w.count.toLocaleString("en-US")} {(w.listType || type) === "people" ? (w.count === 1 ? "person" : "people") : `account${w.count === 1 ? "" : "s"}`}</td>
-                  <td className="px-3 py-5 text-slate-800 whitespace-nowrap">{fmtDate(w.updatedAt)}</td>
-                  <td className="px-3 py-5">
-                    <span className="inline-flex items-center gap-2.5 min-w-0"><Avatar name={w.createdBy} size={34} /><span className="text-slate-700 truncate">{w.createdBy}</span></span>
+                  <td className="px-3 py-3 text-slate-700 tabular-nums whitespace-nowrap">{w.count.toLocaleString("en-US")} {(w.listType || type) === "people" ? (w.count === 1 ? "person" : "people") : `account${w.count === 1 ? "" : "s"}`}</td>
+                  <td className="px-3 py-3 text-slate-500 whitespace-nowrap">{fmtDate(w.updatedAt)}</td>
+                  <td className="px-3 py-3">
+                    <span className="inline-flex items-center gap-2.5 min-w-0"><Avatar name={w.createdBy} size={26} /><span className="text-slate-700 truncate">{w.createdBy}</span></span>
                   </td>
-                  <td className="pr-5 py-5 text-right" onClick={(e) => e.stopPropagation()}>
+                  <td className="pr-5 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                     <Kebab items={[
                       { label: "Open", icon: ExternalLink, onClick: () => open(w.id, w.listType || type) },
                       { label: "Rename", icon: Pencil, onClick: () => (demo ? toast(false, "Sample watchlists can't be renamed. Create your own with New watchlist.") : setRenaming({ id: w.id, name: w.name })) },

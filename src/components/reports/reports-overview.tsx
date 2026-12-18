@@ -327,7 +327,7 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
                   key={opt.value}
                   onClick={() => setRange(opt.value)}
                   className={`px-3 py-1 text-[11.5px] font-semibold rounded-md transition-colors ${
-                    range === opt.value ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500 hover:text-slate-700"
+                    range === opt.value ? "bg-white text-[var(--select)] shadow-sm" : "text-slate-500 hover:text-slate-700"
                   }`}
                 >
                   {opt.label.replace("Last ", "")}
@@ -349,7 +349,7 @@ export default function ReportsOverview({ projectId, title, subtitle, actorEmail
               key={t.key}
               onClick={() => setTab(t.key)}
               className={`px-3.5 py-1.5 text-[12.5px] font-semibold rounded-lg transition-colors whitespace-nowrap ${
-                active ? "bg-[#8B2E3A] text-white shadow-sm" : "text-slate-500 hover:text-slate-800 hover:bg-slate-100"
+                active ? "bg-[var(--select-fill)] text-[var(--select-ink)] shadow-sm" : "text-slate-500 hover:text-slate-800 hover:bg-slate-100"
               }`}
             >
               {t.label}
@@ -1342,7 +1342,7 @@ function TrendsTab({ data }: { data: ReportPayload }) {
           <div className="flex items-center gap-3 flex-wrap justify-end">
             <div className="inline-flex bg-slate-100 rounded-lg p-0.5">
               {(["daily", "weekly"] as const).map((v) => (
-                <button key={v} onClick={() => setView(v)} className={`px-3 py-1 text-[11.5px] font-semibold rounded-md capitalize transition-colors ${view === v ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>{v}</button>
+                <button key={v} onClick={() => setView(v)} className={`px-3 py-1 text-[11.5px] font-semibold rounded-md capitalize transition-colors ${view === v ? "bg-white text-[var(--select)] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>{v}</button>
               ))}
             </div>
             <div className="flex items-center gap-3 text-[11px]">
@@ -1669,7 +1669,7 @@ function TimingBreakdownPanel({ title, subtitle, buckets, tabs }: { title?: stri
   const tabSwitch = usingTabs ? (
     <div className="inline-flex bg-slate-100 rounded-lg p-0.5">
       {tabs!.map((t, i) => (
-        <button key={t.key} onClick={() => setActiveTab(i)} className={`px-3 py-1 text-[11.5px] font-semibold rounded-md transition-colors ${activeTab === i ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>{t.label}</button>
+        <button key={t.key} onClick={() => setActiveTab(i)} className={`px-3 py-1 text-[11.5px] font-semibold rounded-md transition-colors ${activeTab === i ? "bg-white text-[var(--select)] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>{t.label}</button>
       ))}
     </div>
   ) : null;

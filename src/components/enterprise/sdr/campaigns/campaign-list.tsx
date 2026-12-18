@@ -214,7 +214,7 @@ function FilterPopover({ campaigns, value, onChange }: {
   return (
     <div ref={ref} className="relative">
       <button type="button" aria-label="Filters" onClick={() => setOpen((o) => !o)}
-        className={cx("relative w-10 h-10 rounded-xl border grid place-items-center", active ? "border-[#8B2E3A] text-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>
+        className={cx("relative w-10 h-10 rounded-xl border grid place-items-center", active ? "border-[var(--select-border)] text-[var(--select)] bg-[var(--select-soft)]" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>
         <Filter size={16} />
         {active > 0 && <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#8B2E3A] text-white text-[10px] font-bold grid place-items-center">{active}</span>}
       </button>
@@ -316,7 +316,7 @@ export default function CampaignList({ campaigns, loading, busyId, onAction, onO
           {tabs.map((t) => (
             <button key={t.key} type="button" onClick={() => setTab(t.key)}
               className={cx("h-10 px-5 rounded-full text-[13px] font-semibold border transition-colors",
-                tab === t.key ? "bg-[#8B2E3A] border-[#8B2E3A] text-white shadow-sm" : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50")}>
+                tab === t.key ? "bg-[var(--select-fill)] border-[var(--select-border)] text-[var(--select-ink)] shadow-sm" : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50")}>
               {t.label}
             </button>
           ))}

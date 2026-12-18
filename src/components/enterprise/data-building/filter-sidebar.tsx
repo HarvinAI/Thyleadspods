@@ -41,14 +41,14 @@ function sectionCount(f: AccountFilters, id: FilterSection): number {
 
 function Box({ on }: { on: boolean }) {
   return (
-    <span className={cx("w-4 h-4 shrink-0 rounded-[5px] border grid place-items-center transition-colors", on ? "bg-[#8B2E3A] border-[#8B2E3A] text-white" : "bg-white border-slate-300 group-hover:border-slate-400")}>
+    <span className={cx("w-4 h-4 shrink-0 rounded-[5px] border grid place-items-center transition-colors", on ? "bg-[var(--select-fill)] border-[var(--select-border)] text-[var(--select-ink)]" : "bg-white border-slate-300 group-hover:border-slate-400")}>
       {on && <Check size={11} strokeWidth={3} />}
     </span>
   );
 }
 
 function CountBadge({ n }: { n: number }) {
-  return <span className="h-[18px] min-w-[18px] px-1 rounded bg-[#F7ECEE] text-[#8B2E3A] text-[11px] font-semibold grid place-items-center tabular-nums">{n}</span>;
+  return <span className="h-[18px] min-w-[18px] px-1 rounded bg-[var(--select-fill)] text-[var(--select-ink)] text-[11px] font-semibold grid place-items-center tabular-nums">{n}</span>;
 }
 
 export function OptionRow({ label, count, on, onToggle }: { label: string; count?: number; on: boolean; onToggle: () => void }) {
@@ -57,7 +57,7 @@ export function OptionRow({ label, count, on, onToggle }: { label: string; count
       className="group w-full flex items-center gap-2.5 px-1.5 py-1.5 rounded text-left hover:bg-slate-50">
       <Box on={on} />
       <span className={cx("flex-1 min-w-0 truncate text-[13px]", on ? "font-semibold text-slate-900" : "text-slate-700")} title={label}>{label}</span>
-      {count != null && <span className={cx("text-[11.5px] tabular-nums", on ? "text-[#8B2E3A] font-semibold" : "text-slate-400")}>{count.toLocaleString()}</span>}
+      {count != null && <span className={cx("text-[11.5px] tabular-nums", on ? "text-[var(--select)] font-semibold" : "text-slate-400")}>{count.toLocaleString()}</span>}
     </button>
   );
 }
@@ -183,7 +183,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
     <div className="grid grid-cols-3 p-0.5 rounded-lg bg-slate-100">
       {options.map(([k, l]) => (
         <button key={k} type="button" onClick={() => onChange(k)} aria-pressed={value === k}
-          className={cx("h-8 rounded-md text-[12.5px] font-semibold transition-colors", value === k ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-500 hover:text-slate-800")}>
+          className={cx("h-8 rounded-md text-[12.5px] font-semibold transition-colors", value === k ? "bg-white text-[var(--select)] shadow-sm" : "text-slate-500 hover:text-slate-800")}>
           {l}
         </button>
       ))}
@@ -469,7 +469,7 @@ export function TitlePicker({ value, onChange, source, options, placeholder = "S
           ))}
         </div>
       )}
-      <div className={cx("flex items-center gap-2 h-9 px-2.5 rounded-lg border bg-white", open ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/10" : "border-slate-200")}>
+      <div className={cx("flex items-center gap-2 h-9 px-2.5 rounded-lg border bg-white", open ? "border-[var(--focus)] ring-2 ring-[var(--focus-ring)]" : "border-slate-200")}>
         <Search size={13} className="text-slate-400 shrink-0" />
         <input ref={input} value={text} placeholder={placeholder} role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list"
           onFocus={() => setOpen(true)}
@@ -493,7 +493,7 @@ export function TitlePicker({ value, onChange, source, options, placeholder = "S
             return (
               <button key={`${o.typedRow ? "t:" : ""}${o.value}`} type="button" role="option" aria-selected={on}
                 onMouseEnter={() => setActive(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => toggle(o.value)}
-                className={cx("w-full flex items-center gap-2 px-3 py-2 text-left text-[13px]", i === active ? "bg-slate-50" : "", on ? "text-[#8B2E3A] font-semibold" : "text-slate-700")}>
+                className={cx("w-full flex items-center gap-2 px-3 py-2 text-left text-[13px]", i === active ? "bg-slate-50" : "", on ? "text-[var(--select)] font-semibold" : "text-slate-700")}>
                 <span className="flex-1 min-w-0 truncate">{o.typedRow ? <>{anyLabel} <b className="text-slate-900">&ldquo;{o.value}&rdquo;</b></> : o.value}</span>
                 {on ? <Check size={13} className="shrink-0" /> : typeof o.count === "number" ? <span className="shrink-0 text-[11.5px] tabular-nums text-slate-400">{o.count.toLocaleString()}</span> : null}
               </button>

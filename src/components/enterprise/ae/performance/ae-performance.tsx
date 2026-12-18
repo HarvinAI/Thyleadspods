@@ -2,10 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
-import {
-  AlertCircle, BarChart3, CalendarDays, Check, ChevronDown, ChevronRight, CircleCheck, Clock, Coins, Filter, Info, Pencil,
-  Percent, Phone, Sparkles, Tag, Target, Trophy, TrendingUp, Users, Zap,
-} from "lucide-react";
+import { AlertCircle, BarChart3, CalendarDays, Check, ChevronDown, ChevronRight, CircleCheck, Clock, Coins, Filter, Info, Pencil, Percent, Phone, Tag, Target, Trophy, TrendingUp, Users, Zap, Lightbulb } from "lucide-react";
 import { BarChart, ChartLegend, Delta, cx } from "@/components/enterprise/head/kit";
 import { STAGE_TEXT, aeSend, inr, useAeActor, useAeData } from "@/components/enterprise/ae/ae-ui";
 import CoachingPlans from "@/components/enterprise/coaching/coaching-plans";
@@ -215,7 +212,7 @@ export default function AePerformance() {
                 </div>
               </Panel>
 
-              <Panel title={<><Sparkles size={17} className="text-[#A23B4A]" /> AI insights</>}>
+              <Panel title={<><Lightbulb size={17} className="text-[#A23B4A]" /> AI insights</>}>
                 {insights.length === 0 ? (
                   <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-100 text-[13px] text-emerald-800">Your pipeline is healthy. No slipped deals and all opportunities have recent activity.</div>
                 ) : (

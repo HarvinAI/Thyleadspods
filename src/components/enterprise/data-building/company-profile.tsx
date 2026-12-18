@@ -2,7 +2,7 @@
 
 import { ProgressButton } from "@/components/ui/motion";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Briefcase, Building, Check, Globe, Loader2, Pencil, Plus, ShieldBan, Sparkles, Trash2, Trophy } from "lucide-react";
+import { ArrowLeft, Briefcase, Building, Check, Globe, Loader2, Pencil, Plus, ShieldBan, Trash2, Trophy, Zap } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
@@ -66,10 +66,10 @@ export function SellsToPicker({ value, onChange, disabled }: { value: string; on
         return (
           <button key={o.value} type="button" aria-pressed={on} disabled={disabled} onClick={() => onChange(sellsToOf((on ? cur.filter((x) => x !== o.value) : [...cur, o.value]).join(",")))}
             className={cx("flex items-start gap-2.5 text-left rounded-lg border px-3.5 py-2.5 transition-colors disabled:opacity-60",
-              on ? "border-[#8B2E3A] bg-[#8B2E3A]/[0.06] ring-2 ring-[#8B2E3A]/15" : "border-slate-200 bg-white hover:border-slate-300")}>
-            <span className={cx("mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border", on ? "border-[#8B2E3A] bg-[#8B2E3A] text-white" : "border-slate-300 bg-white")}>{on && <Check size={11} strokeWidth={3} />}</span>
+              on ? "border-[var(--select-border)] bg-[var(--select-soft)] ring-2 ring-[var(--select-border)]" : "border-slate-200 bg-white hover:border-slate-300")}>
+            <span className={cx("mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border", on ? "border-[var(--select-border)] bg-[var(--select-fill)] text-[var(--select-ink)]" : "border-slate-300 bg-white")}>{on && <Check size={11} strokeWidth={3} />}</span>
             <span className="min-w-0">
-              <span className={cx("block text-[13.5px] font-semibold", on ? "text-[#8B2E3A]" : "text-slate-800")}>{o.label}</span>
+              <span className={cx("block text-[13.5px] font-semibold", on ? "text-[var(--select)]" : "text-slate-800")}>{o.label}</span>
               <span className="block text-[12px] text-slate-500 mt-0.5">{o.hint}</span>
             </span>
           </button>
@@ -173,8 +173,8 @@ function ModelView({ value }: { value: string }) {
         {SELLS_TO.map((o) => {
           const on = cur.includes(o.value);
           return (
-            <div key={o.value} className={cx("flex items-start gap-3 rounded-lg border px-4 py-3", on ? "border-[#8B2E3A]/40 bg-[#8B2E3A]/[0.05]" : "border-dashed border-slate-200 bg-slate-50/60")}>
-              <span className={cx("mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full", on ? "bg-[#8B2E3A] text-white" : "border border-slate-300 bg-white")}>{on && <Check size={12} strokeWidth={3} />}</span>
+            <div key={o.value} className={cx("flex items-start gap-3 rounded-lg border px-4 py-3", on ? "border-[var(--select-border)] bg-[var(--select-soft)]" : "border-dashed border-slate-200 bg-slate-50/60")}>
+              <span className={cx("mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full", on ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "border border-slate-300 bg-white")}>{on && <Check size={12} strokeWidth={3} />}</span>
               <span className="min-w-0">
                 <span className={cx("block text-[15px] font-semibold", on ? "text-slate-900" : "text-slate-400")}>{o.label}</span>
                 <span className={cx("block text-[12.5px] mt-0.5 leading-snug", on ? "text-slate-600" : "text-slate-400")}>{o.hint}</span>
@@ -210,7 +210,7 @@ function LongText({ value }: { value: string }) {
   return (
     <div>
       <p className={cx("text-[14.5px] leading-[1.7] text-slate-800 whitespace-pre-line break-words", long && !open && "line-clamp-6")}>{value}</p>
-      {long && <button type="button" onClick={() => setOpen(!open)} className="mt-1.5 text-[12.5px] font-medium text-[#8B2E3A] hover:underline">{open ? "Show less" : "Show more"}</button>}
+      {long && <button type="button" onClick={() => setOpen(!open)} className="mt-1.5 text-[12.5px] font-medium text-slate-500 hover:text-slate-900 underline-offset-4 hover:underline">{open ? "Show less" : "Show more"}</button>}
     </div>
   );
 }
@@ -245,29 +245,27 @@ function SectionCard({ s, value, editing, readOnly, busy, onEdit, onCancel, onSa
 }) {
   const [draft, setDraft] = useState<CompanyCtx>({ ...value, ...(editing && prefill ? prefill : {}) });
   const [error, setError] = useState("");
-  const Icon = s.icon;
   const filled = s.fields.filter((f) => value[f.k].trim()).length;
   return (
-    <section className={cx("bg-white rounded-xl border transition-colors min-w-0", editing ? "border-[#8B2E3A]/50 ring-4 ring-[#8B2E3A]/[0.06]" : "border-slate-200")}>
-      <header className="flex items-center gap-3 px-5 pt-5 pb-4 border-b border-slate-100">
-        <span className="grid place-items-center w-10 h-10 rounded-xl bg-[#8B2E3A]/[0.08] text-[#8B2E3A] shrink-0"><Icon size={18} strokeWidth={1.9} /></span>
+    <section className={cx("bg-white rounded-xl border transition-colors min-w-0", editing ? "border-[var(--select-border)] ring-2 ring-[var(--focus-ring)]" : "border-slate-200")}>
+      <header className="flex items-center gap-3 px-6 pt-5 pb-4">
         <div className="min-w-0 flex-1">
-          <h3 className="text-[17px] font-semibold tracking-tight text-slate-900">{s.title}</h3>
+          <h3 className="text-[16px] text-slate-900">{s.title}</h3>
           <p className="text-[13px] text-slate-500 truncate mt-0.5">{s.sub}</p>
         </div>
-        {!editing && <span className="hidden @min-[560px]:inline text-[12px] text-slate-400 tabular-nums">{filled}/{s.fields.length}</span>}
+        {!editing && <span className="hidden @min-[560px]:inline text-[12.5px] text-slate-500 tabular-nums">{filled} of {s.fields.length} filled</span>}
         {!readOnly && onAutofill && fill && <FillButton fill={fill} onClick={() => void onAutofill().then((got) => { if (got && editing) setDraft((d) => ({ ...d, ...got })); })} />}
         {!editing && !readOnly && (
           <button type="button" onClick={onEdit}
             className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50"><Pencil size={13} />Edit</button>
         )}
       </header>
-      {fill && (fill.note || fill.error) && <div className="px-5 pt-4"><FillNote fill={fill} /></div>}
-      <div className={cx("p-5 grid gap-4", fill?.busy && "opacity-50 pointer-events-none", s.wide ? "grid-cols-1 @min-[900px]:grid-cols-2" : s.fields.length > 2 ? "grid-cols-1 @min-[1400px]:grid-cols-2" : "grid-cols-1")}>
+      {fill && (fill.note || fill.error) && <div className="px-6 pb-2"><FillNote fill={fill} /></div>}
+      <div className={cx("px-6 pb-6 pt-1 grid gap-3", fill?.busy && "opacity-50 pointer-events-none", s.wide ? "grid-cols-1 @min-[900px]:grid-cols-2" : s.fields.length > 2 ? "grid-cols-1 @min-[1400px]:grid-cols-2" : "grid-cols-1")}>
         {s.fields.map((f) => (
-          <div key={f.k} className={cx("min-w-0", (f.full || (f.kind === "chips" && !s.wide)) && (s.wide ? "@min-[900px]:col-span-2" : "@min-[1400px]:col-span-2"), !editing && "rounded-lg border border-slate-100 bg-slate-50/60 px-4 py-3.5", !editing && f.kind === "choice" && "bg-white border-slate-200")}>
+          <div key={f.k} className={cx("min-w-0", (f.full || (f.kind === "chips" && !s.wide)) && (s.wide ? "@min-[900px]:col-span-2" : "@min-[1400px]:col-span-2"), !editing && "rounded-xl bg-slate-50 px-5 py-4")}>
             <p className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-slate-500">{f.label}{(f.k === "overview" || f.k === "sellsTo") && editing && <span className="text-rose-500 ml-0.5">*</span>}</span>
+              <span className="text-[14px] text-slate-800">{f.label}{(f.k === "overview" || f.k === "sellsTo") && editing && <span className="text-rose-500 ml-0.5">*</span>}</span>
               {editing && f.hint && <span className="text-[12px] text-slate-400">{f.hint}</span>}
             </p>
             {editing ? <FieldEdit f={f} value={draft[f.k]} onChange={(v) => { setDraft({ ...draft, [f.k]: v }); if ((f.k === "overview" || f.k === "sellsTo") && v.trim()) setError(""); }} error={f.k === "overview" && error.startsWith("Say") ? error : f.k === "sellsTo" && !error.startsWith("Say") ? error : ""} /> : <ValueView f={f} value={value[f.k]} />}
@@ -310,8 +308,8 @@ function useAutofill(actor: string) {
 function FillButton({ fill, onClick }: { fill: Fill; onClick: () => void }) {
   return (
     <ProgressButton type="button" onClick={onClick} busy={fill.busy} title={fill.busy ? "Reading website…" : undefined}
-      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:border-[#8B2E3A]/40 hover:text-[#8B2E3A]">
-      <Sparkles size={13} />Fill from website
+      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900">
+      <Zap size={13} />Fill from website
     </ProgressButton>
   );
 }
@@ -328,11 +326,11 @@ function Ring({ value }: { value: CompanyCtx }) {
   return (
     <div className="flex items-center gap-3">
       <svg width="56" height="56" viewBox="0 0 56 56" className="-rotate-90 shrink-0" aria-hidden>
-        <circle cx="28" cy="28" r={r} fill="none" stroke="currentColor" strokeWidth="5" className="text-slate-100" />
-        <circle cx="28" cy="28" r={r} fill="none" stroke="#8B2E3A" strokeWidth="5" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - n / SCORED.length)} className="transition-[stroke-dashoffset] duration-500" />
+        <circle cx="28" cy="28" r={r} fill="none" stroke="currentColor" strokeWidth="5" className="text-slate-200" />
+        <circle cx="28" cy="28" r={r} fill="none" stroke="var(--select)" strokeWidth="5" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - n / SCORED.length)} className="transition-[stroke-dashoffset] duration-500" />
       </svg>
       <div>
-        <p className="text-[15px] font-semibold text-slate-900 tabular-nums">{n} of {SCORED.length}</p>
+        <p className="text-[15px] text-slate-900 tabular-nums">{n} of {SCORED.length}</p>
         <p className="text-[12px] text-slate-500">{n === SCORED.length ? "Profile complete" : "details filled"}</p>
       </div>
     </div>
@@ -341,24 +339,26 @@ function Ring({ value }: { value: CompanyCtx }) {
 
 function Switcher({ list, sel, head, onPick, onAdd }: { list: CompanyProfileRow[]; sel: string; head: boolean; onPick: (id: string) => void; onAdd: () => void }) {
   return (
-    <div className="flex items-center gap-2 overflow-x-auto pb-1 -mb-1 mb-5" role="tablist" aria-label="Company profiles">
+    <div className="flex items-end gap-6 overflow-x-auto border-b border-slate-200 mb-5 no-scrollbar" style={{ scrollbarWidth: "none" }} role="tablist" aria-label="Company profiles">
       {list.map((p) => {
         const on = p.id === sel;
         return (
           <button key={p.id} type="button" role="tab" aria-selected={on} onClick={() => onPick(p.id)}
-            className={cx("shrink-0 inline-flex items-center gap-2.5 h-11 pl-1.5 pr-4 rounded-xl border text-[13.5px] font-medium transition-colors",
-              on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300")}>
-            <Logo domain={p.domain} name={p.name} size={30} rounded="rounded-lg" />
+            className={cx("relative shrink-0 inline-flex items-center gap-2 pb-2.5 text-[14px] font-medium transition-colors",
+              on ? "text-slate-900" : "text-slate-500 hover:text-slate-800")}>
+            <Logo domain={p.domain} name={p.name} size={20} rounded="rounded" />
             <span className="max-w-[180px] truncate">{p.name}</span>
-            {p.own && <span className={cx("text-[11px] font-semibold", on ? "text-white/60" : "text-[#8B2E3A]")}>You</span>}
+            {p.own && <span className="text-[12px] text-slate-400">(you)</span>}
+            {on && <span className="absolute left-0 right-0 -bottom-px h-0.5 rounded-full bg-[var(--select)]" />}
           </button>
         );
       })}
       {head && (
         <button type="button" onClick={onAdd}
-          className={cx("shrink-0 inline-flex items-center gap-2 h-11 px-4 rounded-xl border border-dashed text-[13.5px] font-medium transition-colors",
-            sel === "new" ? "border-[#8B2E3A] text-[#8B2E3A] bg-[#8B2E3A]/5" : "border-slate-300 text-slate-600 hover:border-slate-400 hover:text-slate-900")}>
+          className={cx("relative shrink-0 inline-flex items-center gap-1.5 pb-2.5 text-[14px] font-medium transition-colors",
+            sel === "new" ? "text-slate-900" : "text-slate-500 hover:text-slate-800")}>
           <Plus size={15} />Add a company profile
+          {sel === "new" && <span className="absolute left-0 right-0 -bottom-px h-0.5 rounded-full bg-[var(--select)]" />}
         </button>
       )}
     </div>
@@ -391,9 +391,8 @@ function Identity({ ctx, p, head, companyName, onSaved, onDeleted }: { ctx: Ctx;
   const site = p.domain ? `https://${p.domain}` : "";
   return (
     <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-white mb-5">
-      <div aria-hidden className="absolute inset-x-0 top-0 h-16 bg-[linear-gradient(90deg,rgba(139, 46, 58,0.10),rgba(139, 46, 58,0.02)_60%,transparent)]" />
-      <div className="relative flex flex-wrap items-center gap-x-6 gap-y-4 px-6 pt-6 pb-5">
-        <div className="rounded-2xl ring-4 ring-white bg-white"><Logo domain={p.domain} name={title} size={64} rounded="rounded-2xl" /></div>
+      <div className="relative flex flex-wrap items-center gap-x-5 gap-y-4 px-6 py-5">
+        <Logo domain={p.domain} name={title} size={52} rounded="rounded-xl" />
         <div className="min-w-0 flex-1">
           {edit ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -405,8 +404,8 @@ function Identity({ ctx, p, head, companyName, onSaved, onDeleted }: { ctx: Ctx;
           ) : (
             <>
               <div className="flex items-center gap-2 min-w-0">
-                <h2 className="text-[22px] font-semibold tracking-tight text-slate-900 truncate">{title}</h2>
-                <span className={cx("shrink-0 px-2 py-0.5 rounded-md text-[11.5px] font-medium", p.own ? "bg-[#8B2E3A]/10 text-[#8B2E3A]" : "bg-slate-100 text-slate-600")}>{p.own ? "Your company" : "Client"}</span>
+                <h2 className="text-[20px] font-medium text-slate-900 truncate">{title}</h2>
+                <span className={cx("shrink-0 px-2 py-0.5 rounded-md text-[11.5px] font-medium", "border border-slate-200 text-slate-600")}>{p.own ? "Your company" : "Client"}</span>
               </div>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-500">
                 {site ? <a href={site} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-slate-900"><Globe size={13} />{p.domain}</a> : <span>No website added</span>}
@@ -534,7 +533,7 @@ function ProfilesWorkspace({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
           {!value.overview.trim() && !editing && (
             <div className="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-3.5">
               <p className="flex-1 min-w-[220px] text-[13.5px] text-amber-800">Harvin needs to know what {p.own ? "your company" : p.name} does before it can build lists for it.</p>
-              {(p.own || head) && <button type="button" onClick={() => { if (validDomain(p.domain)) void af.run(p.domain, p.id).then((got) => { setPrefill(got); setEditing("business"); }); else setEditing("business"); }} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-amber-600 text-white text-[12.5px] font-semibold hover:bg-amber-700">{af.fill.busy ? <Loader2 size={13} className="animate-spin" /> : validDomain(p.domain) ? <Sparkles size={13} /> : null}{validDomain(p.domain) ? "Fill from website" : "Complete profile"}</button>}
+              {(p.own || head) && <button type="button" onClick={() => { if (validDomain(p.domain)) void af.run(p.domain, p.id).then((got) => { setPrefill(got); setEditing("business"); }); else setEditing("business"); }} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-amber-600 text-white text-[12.5px] font-semibold hover:bg-amber-700">{af.fill.busy ? <Loader2 size={13} className="animate-spin" /> : validDomain(p.domain) ? <Zap size={13} /> : null}{validDomain(p.domain) ? "Fill from website" : "Complete profile"}</button>}
             </div>
           )}
           {(() => {

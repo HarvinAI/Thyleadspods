@@ -89,7 +89,7 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
             <Link href={item.href} onClick={softClick(item.href, item.key.startsWith("db-"))} title={collapsed ? item.label : undefined} data-tour={`nav-${item.key}`}
               className={cx("relative flex items-center h-11 rounded-xl text-[15px] transition-colors",
                 collapsed ? "justify-center px-0" : "gap-3.5 px-4",
-                on ? "bg-[#8B2E3A]/55 text-white" : "text-slate-200 hover:bg-white/5 hover:text-white")}>
+                on ? "bg-[var(--select-soft)] text-white" : "text-slate-200 hover:bg-white/5 hover:text-white")}>
               {on && <span className="absolute -left-3 top-2 bottom-2 w-1 rounded-r bg-[#D98A95]" />}
               <Icon size={20} strokeWidth={1.6} className="shrink-0" />
               {!collapsed && <span className="truncate">{item.label}</span>}
@@ -147,7 +147,7 @@ function Sidebar({ viewing, onExitView }: { viewing: SdrView | null; onExitView:
   }, [toggle]);
 
   return (
-    <aside className={cx("theme-static shrink-0 h-full bg-[#14161B] text-slate-300 flex flex-col transition-[width] duration-200", collapsed ? "w-[76px]" : "w-[240px]")}>
+    <aside className={cx("theme-static side-dark shrink-0 h-full bg-[#111111] text-slate-300 flex flex-col border-r border-white/[0.09] transition-[width] duration-200", collapsed ? "w-[76px]" : "w-[240px]")}>
       <div className={cx("flex items-center h-[68px] shrink-0", collapsed ? "flex-col justify-center gap-1 px-2" : "justify-between pl-6 pr-3")}>
         <Link href={DATA_BUILDING_ONLY ? "/data-building" : "/"} className="flex items-center gap-2.5 min-w-0" title="Harvin AI">
           <img src={HARVIN_LOGO} alt="" width={collapsed ? 28 : 30} height={collapsed ? 28 : 30} />
@@ -279,7 +279,7 @@ function ViewSections({ viewing, onBack }: { viewing: SdrView; onBack: () => voi
           if (collapsed) {
             return (
               <Link key={item.key} href={item.href} onClick={softClick(item.href, item.key.startsWith("db-"))} title={item.label}
-                className={cx("w-full p-2 rounded-lg flex items-center justify-center transition-colors", on ? "bg-[#8B2E3A] text-white shadow-sm" : "text-slate-700 hover:bg-slate-100")}>
+                className={cx("w-full p-2 rounded-lg flex items-center justify-center transition-colors", on ? "bg-[var(--select-fill)] text-[var(--select-ink)] shadow-sm" : "text-slate-700 hover:bg-slate-100")}>
                 <Icon size={16} />
               </Link>
             );
@@ -288,7 +288,7 @@ function ViewSections({ viewing, onBack }: { viewing: SdrView; onBack: () => voi
             <div key={item.key}>
               <Link href={item.href} onClick={softClick(item.href, item.key.startsWith("db-"))}
                 className={cx("w-full px-2.5 py-2 rounded-lg text-[13px] flex items-center gap-2 transition-colors",
-                  on && !item.subs ? "bg-[#8B2E3A] text-white font-semibold shadow-sm" : on ? "text-[#8B2E3A] font-semibold" : "text-slate-700 hover:bg-slate-100")}>
+                  on && !item.subs ? "bg-[#8B2E3A] text-white font-semibold shadow-sm" : on ? "text-[var(--select)] font-semibold" : "text-slate-700 hover:bg-slate-100")}>
                 <Icon size={14} className="shrink-0" /><span className="truncate">{item.label}</span>
               </Link>
               {item.subs && (
@@ -298,7 +298,7 @@ function ViewSections({ viewing, onBack }: { viewing: SdrView; onBack: () => voi
                     return (
                       <Link key={sub.label} href={sub.href}
                         className={cx("w-full px-2.5 py-1.5 rounded-lg text-[12.5px] flex items-center gap-2 transition-colors",
-                          subOn ? "bg-[#8B2E3A] text-white font-semibold shadow-sm" : "text-slate-600 hover:bg-slate-100")}>
+                          subOn ? "bg-[var(--select-fill)] text-[var(--select-ink)] font-semibold shadow-sm" : "text-slate-600 hover:bg-slate-100")}>
                         <span className={cx("w-1.5 h-1.5 rounded-full", subOn ? "bg-white" : "bg-slate-300")} />{sub.label}
                       </Link>
                     );

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Coins, Globe, Plus, Radar, Search, Sparkles, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Coins, Globe, Plus, Radar, Search, X, Zap } from "lucide-react";
 import { useFloating } from "@/components/enterprise/data-building/dropdown";
 import { cx } from "@/components/enterprise/head/kit";
 import type { Confidence, FitStatus, TalPriority } from "@/lib/enterprise/data-building-rules";
@@ -175,7 +175,7 @@ export function SortLabel({ label, sortKey, sort, onSort, numeric }: { label: Re
   return (
     <button type="button" onClick={() => onSort(next)} aria-label={`Sort by ${typeof label === "string" ? label : sortKey}`}
       className={cx("group/sort inline-flex items-center gap-1.5 hover:text-slate-800", active && "text-slate-800")}>
-      {label}<Icon size={13} className={active ? "text-[#8B2E3A]" : "text-slate-300 group-hover/sort:text-slate-500"} />
+      {label}<Icon size={13} className={active ? "text-[var(--select)]" : "text-slate-300 group-hover/sort:text-slate-500"} />
     </button>
   );
 }
@@ -267,7 +267,7 @@ export function Checkbox({ checked, onChange, label, indeterminate }: { checked:
   return (
     <button type="button" role="checkbox" aria-checked={indeterminate ? "mixed" : checked} aria-label={label} onClick={(e) => { e.stopPropagation(); onChange(); }}
       className={cx("w-[18px] h-[18px] rounded-[5px] border grid place-items-center transition-colors shrink-0",
-        checked || indeterminate ? "bg-[#8B2E3A] border-[#8B2E3A] text-white" : "bg-white border-slate-300 hover:border-slate-400")}>
+        checked || indeterminate ? "bg-[var(--select-fill)] border-[var(--select-border)] text-[var(--select-ink)]" : "bg-white border-slate-300 hover:border-slate-400")}>
       {checked ? <Check size={12} strokeWidth={3} /> : indeterminate ? <span className="w-2 h-0.5 bg-white rounded" /> : null}
     </button>
   );
@@ -333,7 +333,7 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
     <div ref={wrap} className="relative">
       <div onClick={() => { setOpen(true); input.current?.focus(); }}
         className={cx("min-h-[40px] w-full flex flex-wrap items-center gap-1.5 pl-2 pr-9 py-1.5 rounded-lg border bg-white cursor-text transition-colors",
-          open ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15" : invalid ? "border-rose-300" : "border-slate-200 hover:border-slate-300")}>
+          open ? "border-[var(--focus)] ring-2 ring-[var(--focus-ring)]" : invalid ? "border-rose-300" : "border-slate-200 hover:border-slate-300")}>
         {shown.map((v) => (
           <span key={v} className="inline-flex items-center gap-1 h-6 pl-2 pr-1 rounded-md bg-[#8B2E3A]/10 text-[#70232E] text-[12.5px] font-medium">
             {v}
@@ -390,7 +390,7 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
                   <button type="button" tabIndex={-1} aria-pressed={checked} aria-label={`${mode === "include" ? "Include" : "Exclude"} ${o}`}
                     onClick={(e) => { e.stopPropagation(); e.preventDefault(); setMode(o, mode); }}
                     className={cx("rounded px-1.5 py-0.5 text-[12px] font-semibold transition-colors",
-                      checked ? (mode === "include" ? "bg-[#8B2E3A]/10 text-[#8B2E3A]" : "bg-slate-200 text-slate-900") : "text-slate-500 hover:text-slate-900")}>
+                      checked ? (mode === "include" ? "bg-[var(--select-soft)] text-[var(--select)]" : "bg-slate-200 text-slate-900") : "text-slate-500 hover:text-slate-900")}>
                     {mode === "include" ? "Include" : "Exclude"}
                   </button>
                 );
@@ -409,7 +409,7 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
               return (
                 <button key={o} type="button" role="option" aria-selected={on} data-i={i} onMouseEnter={() => setActive(i)} onClick={() => toggle(o)}
                   className={cx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors", i === active ? "bg-slate-100 text-slate-900" : "text-slate-700")}>
-                  <span className={cx("grid h-4 w-4 shrink-0 place-items-center rounded border transition-colors", on ? "border-[#8B2E3A] bg-[#8B2E3A] text-white" : "border-slate-300 bg-white")}>{on && <Check size={11} strokeWidth={3} />}</span>
+                  <span className={cx("grid h-4 w-4 shrink-0 place-items-center rounded border transition-colors", on ? "border-[var(--select-border)] bg-[var(--select-fill)] text-[var(--select-ink)]" : "border-slate-300 bg-white")}>{on && <Check size={11} strokeWidth={3} />}</span>
                   <span className={cx("min-w-0 flex-1 truncate", on && "font-medium text-slate-900")} title={o}>{label}</span>
                   {counts?.[o] != null && <span className="shrink-0 text-[12px] tabular-nums text-slate-400">{counts[o].toLocaleString()}</span>}
                 </button>
@@ -689,7 +689,7 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich",
             <div className="px-6 py-5">
               {phase === "setup" ? (
                 <label className={cx("flex items-start gap-3 rounded-xl border px-4 py-3.5 cursor-pointer", signals ? "border-[#EACACF] bg-[#FAEFF1]/60" : "border-slate-200")}>
-                  <input type="checkbox" checked={signals} onChange={(e) => setSignals(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[#8B2E3A]" />
+                  <input type="checkbox" checked={signals} onChange={(e) => setSignals(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[var(--select)]" />
                   <span className="min-w-0">
                     <span className="block text-[14px] font-semibold text-slate-900">Monitor news signals</span>
                     <span className="block text-[12.5px] text-slate-500">Hiring, layoffs, M&amp;A, funding and expansion news, checked daily. Renews monthly until you stop it.</span>
@@ -754,8 +754,8 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
   return (
     <div className="relative">
       <button type="button" onClick={() => { if (!open) void refreshCredits(); setOpen((o) => !o); }} aria-expanded={open}
-        className={cx("border inline-flex items-center whitespace-nowrap transition-colors", size === "sm" ? "h-8 px-2.5 rounded-md gap-1.5 text-[13px] font-medium" : "px-3.5 rounded-xl gap-2 text-[13.5px] font-semibold", open ? "border-[#8B2E3A] bg-[#FDF8F9] text-[#8B2E3A]" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50", size === "sm" ? className : className || "h-10")}>
-        <Sparkles size={size === "sm" ? 14 : 15} className="text-[#8B2E3A]" />Enrichment
+        className={cx("border inline-flex items-center whitespace-nowrap transition-colors", size === "sm" ? "h-8 px-2.5 rounded-md gap-1.5 text-[13px] font-medium" : "px-3.5 rounded-xl gap-2 text-[13.5px] font-semibold", open ? "border-[var(--focus)] bg-white text-slate-800" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50", size === "sm" ? className : className || "h-10")}>
+        <Zap size={size === "sm" ? 14 : 15} className="text-[#8B2E3A]" />Enrichment
         <ChevronDown size={14} className={cx("text-slate-400 transition-transform", open && "rotate-180")} />
       </button>
       {open && (
@@ -806,7 +806,7 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
               )}
               <div className="flex items-center justify-end gap-2">
                 <Btn onClick={() => setOpen(false)} className="h-9 px-3 text-[13px]">Cancel</Btn>
-                <Btn variant="primary" onClick={() => void go()} busy={busy} disabled={disabled || short || picked.length === 0 || count === 0} icon={<Sparkles size={14} />} className="h-9 px-3.5 text-[13px]">Enrich</Btn>
+                <Btn variant="primary" onClick={() => void go()} busy={busy} disabled={disabled || short || picked.length === 0 || count === 0} icon={<Zap size={14} />} className="h-9 px-3.5 text-[13px]">Enrich</Btn>
               </div>
             </div>
           </div>

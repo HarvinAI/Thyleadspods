@@ -16,7 +16,7 @@ import StatCards from "@/components/stat-cards";
 import PodDashboard from "@/components/thyleads/pod-dashboard";
 import { teamRows, useTeamMembers } from "@/lib/thyleads/team-members";
 import SendPortalCredentials from "@/components/thyleads/send-portal-credentials";
-import { Eye, Sparkles, Loader2, BarChart3 } from "lucide-react";
+import { Eye, Loader2, BarChart3, Zap } from "lucide-react";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -190,7 +190,7 @@ function SeedDemoClientButton({ actorEmail, refresh }: { actorEmail: string; ref
         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#8B2E3A] hover:bg-[#70232E] disabled:bg-slate-300 rounded-lg transition-colors"
         title="Create a fully-populated Demo Client (Acme Demo) with sample accounts, meetings, campaigns and leads"
       >
-        {seeding ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+        {seeding ? <Loader2 size={12} className="animate-spin" /> : <Zap size={12} />}
         {seeding ? "Seeding…" : "Seed Demo Client"}
       </button>
     </div>

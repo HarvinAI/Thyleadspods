@@ -322,7 +322,7 @@ export default function SdrCampaigns() {
 
   const toggleBtn = (active: boolean) => cx(
     "inline-flex items-center gap-2 h-11 px-5 rounded-xl text-[14px] font-semibold border transition-colors",
-    active ? "bg-[#8B2E3A] border-[#8B2E3A] text-white shadow-sm" : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50",
+    active ? "bg-[var(--select-fill)] border-[var(--select-border)] text-[var(--select-ink)] shadow-sm" : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50",
   );
 
   return (

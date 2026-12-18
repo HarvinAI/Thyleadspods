@@ -43,7 +43,7 @@ export default function MiniCalendar({ selected, today, busyDays, onPick }: {
           return (
             <button key={d.toISOString()} type="button" onClick={() => onPick(d)}
               className={cx("relative mx-auto w-8 h-8 rounded-full text-[12.5px] tabular-nums transition-colors",
-                isToday ? "bg-[#1A1714] text-white font-semibold" : isSel ? "bg-[#F2E1E3] text-[#8B2E3A] font-semibold" : inMonth ? "text-[#4A433C] hover:bg-[#F6F1E8]" : "text-[#CFC4B4] hover:bg-[#FBF8F3]")}>
+                isToday ? "bg-[#1A1714] text-white font-semibold" : isSel ? "bg-[#F2E1E3] text-[var(--select)] font-semibold" : inMonth ? "text-[#4A433C] hover:bg-[#F6F1E8]" : "text-[#CFC4B4] hover:bg-[#FBF8F3]")}>
               {d.getDate()}
               {busy && !isToday && <span className="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[#8B2E3A]" />}
             </button>

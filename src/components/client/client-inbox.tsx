@@ -543,14 +543,14 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
                       key={key}
                       onClick={() => setFolder(key)}
                       className={`w-full text-left px-2 py-1.5 rounded-lg text-[13px] flex items-center justify-between gap-2 transition-colors ${
-                        active ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50"
+                        active ? "bg-[var(--select-soft)] text-[var(--select)] font-semibold" : "text-slate-600 hover:bg-slate-50"
                       }`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
-                        <Icon size={15} className={active ? "text-[#8B2E3A] shrink-0" : "text-slate-400 shrink-0"} />
+                        <Icon size={15} className={active ? "text-[var(--select)] shrink-0" : "text-slate-400 shrink-0"} />
                         <span className="truncate">{label}</span>
                       </span>
-                      {count > 0 && <span className={`text-[11px] tabular-nums shrink-0 ${active ? "text-[#8B2E3A]" : "text-slate-400"}`}>{count}</span>}
+                      {count > 0 && <span className={`text-[11px] tabular-nums shrink-0 ${active ? "text-[var(--select)]" : "text-slate-400"}`}>{count}</span>}
                     </button>
                   );
                 })}
@@ -594,14 +594,14 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
                           });
                         }}
                         className={`w-full text-left px-2 py-1.5 rounded-lg text-[13px] flex items-center justify-between gap-2 transition-colors ${
-                          checked ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50"
+                          checked ? "bg-[var(--select-soft)] text-[var(--select)] font-semibold" : "text-slate-600 hover:bg-slate-50"
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <Filter size={13} className={checked ? "text-[#8B2E3A] shrink-0" : "text-slate-400 shrink-0"} />
+                          <Filter size={13} className={checked ? "text-[var(--select)] shrink-0" : "text-slate-400 shrink-0"} />
                           <span className="truncate">{c.key}</span>
                         </span>
-                        <span className={`text-[11px] tabular-nums shrink-0 ${checked ? "text-[#8B2E3A]" : "text-slate-400"}`}>{c.count}</span>
+                        <span className={`text-[11px] tabular-nums shrink-0 ${checked ? "text-[var(--select)]" : "text-slate-400"}`}>{c.count}</span>
                       </button>
                     );
                   })}
@@ -636,7 +636,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
                         key={c.campaign_id}
                         onClick={() => setCampaignFilter(c.campaign_id)}
                         className={`w-full text-left px-2 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 transition-colors ${
-                          active ? "bg-[#8B2E3A] text-white font-semibold" : "text-slate-700 hover:bg-slate-50"
+                          active ? "bg-[var(--select-fill)] text-[var(--select-ink)] font-semibold" : "text-slate-700 hover:bg-slate-50"
                         }`}
                         title={c.name}
                       >
@@ -704,7 +704,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
                         onClick={() => loadThreadMessages(t.threadKey)}
                         className={`w-full text-left px-4 py-3 flex gap-3 transition-colors border-l-2 ${
                           active
-                            ? "bg-[#FAEFF1] border-l-[#8B2E3A]"
+                            ? "bg-[var(--select-soft)] border-l-[#8B2E3A]"
                             : flashing
                               ? "border-l-emerald-400 bg-emerald-50/40"
                               : "border-l-transparent hover:bg-slate-50"
@@ -713,7 +713,7 @@ export default function ClientInbox({ projectId, actorEmail, readOnly = false, h
                         <div
                           className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${
                             active
-                              ? "bg-[#8B2E3A] border-[#8B2E3A] text-white"
+                              ? "bg-[var(--select-fill)] border-[var(--select-border)] text-[var(--select-ink)]"
                               : unread ? "bg-[#FAEFF1] border-[#E7B2B9] text-[#8B2E3A]" : "bg-white border-slate-200 text-slate-400"
                           }`}
                           aria-hidden
@@ -826,11 +826,11 @@ function SidebarItem({ label, count, active, onClick }: { label: string; count: 
     <button
       onClick={onClick}
       className={`w-full text-left px-2 py-1.5 rounded-lg text-xs flex items-center justify-between gap-2 transition-colors ${
-        active ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50"
+        active ? "bg-[var(--select-soft)] text-[var(--select)] font-semibold" : "text-slate-600 hover:bg-slate-50"
       }`}
     >
       <span className="truncate">{label}</span>
-      <span className={`text-[10px] tabular-nums shrink-0 ${active ? "text-[#8B2E3A]" : "text-slate-400"}`}>{count}</span>
+      <span className={`text-[10px] tabular-nums shrink-0 ${active ? "text-[var(--select)]" : "text-slate-400"}`}>{count}</span>
     </button>
   );
 }

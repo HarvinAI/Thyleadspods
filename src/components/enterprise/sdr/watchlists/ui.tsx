@@ -73,7 +73,7 @@ export function SortHead({ label, active, dir, onClick, className }: { label: Re
   const Icon = !active ? ChevronsUpDown : dir === "asc" ? ArrowUp : ArrowDown;
   return (
     <button type="button" onClick={onClick} className={cx("inline-flex items-center gap-1.5 font-semibold hover:text-slate-800", active && "text-slate-800", className)}>
-      {label}<Icon size={13} className={active ? "text-[#8B2E3A]" : "text-slate-400"} />
+      {label}<Icon size={13} className={active ? "text-[var(--select)]" : "text-slate-400"} />
     </button>
   );
 }
@@ -82,7 +82,7 @@ export function Checkbox({ checked, indeterminate, onChange, label }: { checked:
   return (
     <button type="button" role="checkbox" aria-checked={indeterminate ? "mixed" : checked} aria-label={label || "Select"} onClick={(e) => { e.stopPropagation(); onChange(); }}
       className={cx("w-[18px] h-[18px] rounded-[5px] border grid place-items-center shrink-0 transition-colors",
-        checked || indeterminate ? "bg-[#8B2E3A] border-[#8B2E3A] text-white" : "bg-white border-slate-300 hover:border-slate-400")}>
+        checked || indeterminate ? "bg-[var(--select-fill)] border-[var(--select-border)] text-[var(--select-ink)]" : "bg-white border-slate-300 hover:border-slate-400")}>
       {checked ? <Check size={12} strokeWidth={3} /> : indeterminate ? <span className="w-2 h-[2px] bg-white rounded" /> : null}
     </button>
   );
@@ -174,7 +174,7 @@ export function Pager({ page, total, limit, onPage, onLimit, noun, summaryLeft }
         <button type="button" aria-label="Previous page" disabled={page <= 1} onClick={() => onPage(page - 1)} className="w-9 h-9 rounded-lg border border-slate-200 bg-white grid place-items-center text-slate-500 hover:bg-slate-50 disabled:opacity-40"><ChevronLeft size={15} /></button>
         {nums.map((n, i) => n === "…"
           ? <span key={`e${i}`} className="px-1 text-slate-400">…</span>
-          : <button key={n} type="button" onClick={() => onPage(n)} className={cx("min-w-9 h-9 px-2 rounded-lg text-[13px] font-semibold", n === page ? "bg-[#8B2E3A] text-white" : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>{n}</button>)}
+          : <button key={n} type="button" onClick={() => onPage(n)} className={cx("min-w-9 h-9 px-2 rounded-lg text-[13px] font-semibold", n === page ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>{n}</button>)}
         <button type="button" aria-label="Next page" disabled={page >= pages} onClick={() => onPage(page + 1)} className="w-9 h-9 rounded-lg border border-slate-200 bg-white grid place-items-center text-slate-500 hover:bg-slate-50 disabled:opacity-40"><ChevronRight size={15} /></button>
         {onLimit && (
           <div className="relative flex items-center gap-2 ml-3 text-[12.5px] text-slate-500">
@@ -315,7 +315,7 @@ export function Stepper({ step, watchlistId }: { step: 3 | 4; watchlistId: strin
           const body = (
             <span className="inline-flex items-center gap-2.5">
               <span className={cx("w-7 h-7 rounded-full grid place-items-center text-[12.5px] font-bold shrink-0",
-                done ? "bg-[#8B2E3A] text-white" : current ? "bg-[#8B2E3A] text-white ring-4 ring-[#FDE5D9]" : "bg-slate-100 text-slate-400")}>
+                done ? "bg-[#8B2E3A] text-white" : current ? "bg-[var(--select-fill)] text-[var(--select-ink)] ring-4 ring-[#FDE5D9]" : "bg-slate-100 text-slate-400")}>
                 {done ? <Check size={14} strokeWidth={3} /> : s.n}
               </span>
               <span className={cx("text-[13.5px] whitespace-nowrap", current ? "font-bold text-slate-900" : done ? "text-slate-700" : "text-slate-400")}>{s.label}</span>

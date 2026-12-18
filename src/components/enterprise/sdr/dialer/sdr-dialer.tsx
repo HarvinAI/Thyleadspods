@@ -4,11 +4,7 @@ import { withBase } from "@/lib/base-path";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ArrowLeftRight, ArrowRight, BarChart3, CalendarDays, Copy, ExternalLink, FileText, Grid3x3, Hash, ListChecks,
-  Loader2, Mail, Maximize2, MessageSquare, Mic, MicOff, Pause, Phone, PhoneCall, PhoneIncoming, PhoneOff, Play,
-  Radio, Sparkles, Square, UserPlus, UserRound, Users, Share2, CalendarCheck, Newspaper, Cpu, Zap,
-} from "lucide-react";
+import { ArrowLeftRight, ArrowRight, BarChart3, CalendarDays, Copy, ExternalLink, FileText, Grid3x3, Hash, ListChecks, Loader2, Mail, Maximize2, MessageSquare, Mic, MicOff, Pause, Phone, PhoneCall, PhoneIncoming, PhoneOff, Play, Radio, Square, UserPlus, UserRound, Users, Share2, CalendarCheck, Newspaper, Cpu, Zap, Lightbulb } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useSoftphone } from "@/lib/use-softphone";
 import { CALL_ENDED_EVENT, type CallEndedDetail } from "@/components/dialer/call-wrap-up";
@@ -652,7 +648,7 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
             <div className="mt-3 flex flex-wrap gap-2">
               {QUICK_OUTCOMES.map((o) => (
                 <button key={o} type="button" onClick={() => pickOutcome(o)}
-                  className={cx("h-9 px-3.5 rounded-lg border text-[12.5px] font-semibold transition-shadow", outcomeTone(o), outcome === o ? "ring-2 ring-offset-1 ring-[#8B2E3A]/50" : "opacity-90 hover:opacity-100")}>
+                  className={cx("h-9 px-3.5 rounded-lg border text-[12.5px] font-semibold transition-shadow", outcomeTone(o), outcome === o ? "ring-2 ring-offset-1 ring-[var(--select-border)]" : "opacity-90 hover:opacity-100")}>
                   {o}
                 </button>
               ))}
@@ -767,8 +763,8 @@ export default function SdrDialer({ accountsBase = "/accounts", analyticsHref = 
           </>}>
           <div className="space-y-1.5">
             {NOT_INTERESTED_REASONS.map((r) => (
-              <label key={r} className={cx("flex items-center gap-3 px-3 py-2.5 rounded-lg border cursor-pointer text-[13px]", reason === r ? "border-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200 hover:bg-slate-50")}>
-                <input type="radio" name="ni-reason" checked={reason === r} onChange={() => setReason(r)} className="accent-[#8B2E3A]" />
+              <label key={r} className={cx("flex items-center gap-3 px-3 py-2.5 rounded-lg border cursor-pointer text-[13px]", reason === r ? "border-[var(--select-border)] bg-[var(--select-soft)]" : "border-slate-200 hover:bg-slate-50")}>
+                <input type="radio" name="ni-reason" checked={reason === r} onChange={() => setReason(r)} className="accent-[var(--select)]" />
                 <span className="text-slate-800">{r}</span>
               </label>
             ))}
@@ -890,7 +886,7 @@ function BriefPanel({ brief, callCount }: { brief: Brief | null; callCount: numb
   const sample = brief.demo || brief.summary.length === 0;
   return (
     <div className="h-full rounded-xl bg-slate-50 border border-slate-100 p-5 flex flex-col">
-      <p className="text-[17px] font-bold text-slate-900 flex items-center gap-2"><Sparkles size={17} className="text-[#8B2E3A]" />AI summary</p>
+      <p className="text-[17px] font-bold text-slate-900 flex items-center gap-2"><Lightbulb size={17} className="text-[#8B2E3A]" />AI summary</p>
       <div className="mt-3 grid grid-cols-2 @min-[620px]:grid-cols-4 gap-2">
         <MiniStat label="Emails sent" value={brief.engagement.sent} />
         <MiniStat label="Opens" value={brief.engagement.opens} />
@@ -1011,7 +1007,7 @@ function QueueRow({ c, rank, selected, onSelect, onCall, onSkip, onRemove, onVie
   c: QueueContact; rank: number; selected: boolean; onSelect: () => void; onCall: () => void; onSkip: () => void; onRemove: () => void; onView: () => void;
 }) {
   return (
-    <li className={cx("flex items-center gap-2.5 px-2 py-2.5 rounded-lg cursor-pointer", selected ? "bg-[#FAEFF1]/70" : "hover:bg-slate-50")} onClick={onSelect}>
+    <li className={cx("flex items-center gap-2.5 px-2 py-2.5 rounded-lg cursor-pointer", selected ? "bg-[var(--select-soft)]" : "hover:bg-slate-50")} onClick={onSelect}>
       <span className="w-5 text-center text-[13px] font-semibold text-slate-500 shrink-0">{rank}</span>
       <Avatar name={c.name} size={36} />
       <div className="min-w-0 flex-1">
@@ -1166,7 +1162,7 @@ function FollowUpModal({ contact, actor, onClose, onSaved, flash }: { contact: Q
       <label className="block mt-3 text-[12.5px] font-semibold text-slate-700">Priority</label>
       <div className="mt-1.5 flex gap-2">
         {["High", "Medium", "Low"].map((p) => (
-          <button key={p} type="button" onClick={() => setPriority(p)} className={cx("h-9 px-4 rounded-lg border text-[12.5px] font-semibold", priority === p ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{p}</button>
+          <button key={p} type="button" onClick={() => setPriority(p)} className={cx("h-9 px-4 rounded-lg border text-[12.5px] font-semibold", priority === p ? "border-[var(--select-border)] bg-[var(--select-soft)] text-[var(--select)]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>{p}</button>
         ))}
       </div>
     </Modal>

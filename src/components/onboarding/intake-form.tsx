@@ -295,7 +295,7 @@ export default function IntakeForm({ clientName, onClientNameChange, answers, on
                       done
                         ? "bg-[#8B2E3A] text-white"
                         : active
-                        ? "bg-white border-2 border-[#8B2E3A] text-[#8B2E3A]"
+                        ? "bg-white border-2 border-[var(--select-border)] text-[var(--select)]"
                         : "bg-white border border-slate-300 text-slate-400 group-hover:border-slate-400"
                     }`}>
                       {done ? <Check size={13} /> : i + 1}
@@ -427,7 +427,7 @@ function RadioGroup({ name, options, value, onChange, disabled }: { name: string
   return (
     <div className="space-y-1">
       {options.map((opt) => (
-        <label key={opt.value} className={`flex items-start gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${value === opt.value ? "border-[#8B2E3A] bg-[#FAEFF1]/40" : "border-slate-200 hover:bg-slate-50"} ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}>
+        <label key={opt.value} className={`flex items-start gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${value === opt.value ? "border-[var(--select-border)] bg-[var(--select-soft)]" : "border-slate-200 hover:bg-slate-50"} ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}>
           <input
             type="radio"
             name={name}
@@ -435,7 +435,7 @@ function RadioGroup({ name, options, value, onChange, disabled }: { name: string
             checked={value === opt.value}
             onChange={(e) => onChange(e.target.value)}
             disabled={disabled}
-            className="mt-0.5 accent-[#8B2E3A] shrink-0"
+            className="mt-0.5 accent-[var(--select)] shrink-0"
           />
           <span className="text-[12.5px] text-slate-700">{opt.label}</span>
         </label>
@@ -452,13 +452,13 @@ function CheckList({ options, values, onChange, disabled }: { options: { value: 
   return (
     <div className="space-y-1">
       {options.map((opt) => (
-        <label key={opt.value} className={`flex items-start gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${values.includes(opt.value) ? "border-[#8B2E3A] bg-[#FAEFF1]/40" : "border-slate-200 hover:bg-slate-50"} ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}>
+        <label key={opt.value} className={`flex items-start gap-2 px-3 py-2 rounded-lg border cursor-pointer transition-colors ${values.includes(opt.value) ? "border-[var(--select-border)] bg-[var(--select-soft)]" : "border-slate-200 hover:bg-slate-50"} ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}>
           <input
             type="checkbox"
             checked={values.includes(opt.value)}
             onChange={() => toggle(opt.value)}
             disabled={disabled}
-            className="mt-0.5 accent-[#8B2E3A] shrink-0"
+            className="mt-0.5 accent-[var(--select)] shrink-0"
           />
           <span className="text-[12.5px] text-slate-700">{opt.label}</span>
         </label>
@@ -872,17 +872,17 @@ function SectionC({ a, set, disabled }: { a: IntakeAnswers; set: <K extends keyo
         <div className="space-y-2">
           <div className="grid grid-cols-[auto_1fr] gap-3 items-center">
             <label className="flex items-center gap-2 text-[12.5px] text-slate-700">
-              <input type="checkbox" checked={a.hasApollo} onChange={(e) => set("hasApollo", e.target.checked)} disabled={disabled} className="accent-[#8B2E3A]" />
+              <input type="checkbox" checked={a.hasApollo} onChange={(e) => set("hasApollo", e.target.checked)} disabled={disabled} className="accent-[var(--select)]" />
               Apollo seats already
             </label>
             {a.hasApollo && <Text id="c10-as" value={a.apolloSeats} onChange={(v) => set("apolloSeats", v)} placeholder="Number of seats" disabled={disabled} />}
           </div>
           <label className="flex items-center gap-2 text-[12.5px] text-slate-700">
-            <input type="checkbox" checked={a.hasLinkedInSalesNav} onChange={(e) => set("hasLinkedInSalesNav", e.target.checked)} disabled={disabled} className="accent-[#8B2E3A]" />
+            <input type="checkbox" checked={a.hasLinkedInSalesNav} onChange={(e) => set("hasLinkedInSalesNav", e.target.checked)} disabled={disabled} className="accent-[var(--select)]" />
             LinkedIn Sales Navigator
           </label>
           <label className="flex items-center gap-2 text-[12.5px] text-slate-700">
-            <input type="checkbox" checked={a.hasSmartlead} onChange={(e) => set("hasSmartlead", e.target.checked)} disabled={disabled} className="accent-[#8B2E3A]" />
+            <input type="checkbox" checked={a.hasSmartlead} onChange={(e) => set("hasSmartlead", e.target.checked)} disabled={disabled} className="accent-[var(--select)]" />
             Cold-email sending account already
           </label>
           <div className="grid grid-cols-2 gap-3">
@@ -1019,7 +1019,7 @@ function SectionE({ a, set, setMany, disabled, uploads }: { a: IntakeAnswers; se
                   checked={Boolean(a[it.key])}
                   onChange={(e) => set(it.key, e.target.checked as IntakeAnswers[typeof it.key])}
                   disabled={disabled}
-                  className="mt-0.5 accent-[#8B2E3A] shrink-0"
+                  className="mt-0.5 accent-[var(--select)] shrink-0"
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-[12.5px] font-semibold text-slate-800 flex items-center gap-1.5">
@@ -1140,7 +1140,7 @@ function SectionF({ a, set, disabled }: { a: IntakeAnswers; set: <K extends keyo
                 checked={Boolean(a[it.key])}
                 onChange={(e) => set(it.key, e.target.checked as IntakeAnswers[typeof it.key])}
                 disabled={disabled}
-                className="mt-0.5 accent-[#8B2E3A] shrink-0"
+                className="mt-0.5 accent-[var(--select)] shrink-0"
               />
               <span className="text-[12.5px] text-slate-700" dangerouslySetInnerHTML={{ __html: it.label }} />
             </label>

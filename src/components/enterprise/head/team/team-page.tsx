@@ -4,10 +4,7 @@ import Link from "next/link";
 import { PageLoader } from "@/components/page-loader";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  AlertTriangle, BarChart3, BookOpen, Check, ChevronRight, Database, Download, Info, Lightbulb, Loader2, MessageSquare, PlayCircle, Sparkles,
-  Target, TrendingDown, TrendingUp, UserPlus, Users, UserCircle, Settings2, X,
-} from "lucide-react";
+import { AlertTriangle, BarChart3, BookOpen, Check, ChevronRight, Database, Download, Info, Lightbulb, Loader2, MessageSquare, PlayCircle, Target, TrendingDown, TrendingUp, UserPlus, Users, UserCircle, Settings2, X, GraduationCap } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { OneOnOnesCard } from "@/components/enterprise/head/team/one-on-ones";
 import {
@@ -198,7 +195,7 @@ export default function TeamPage() {
           </div>
         </Card>
 
-        <Card title={<span className="inline-flex items-center gap-2"><Sparkles size={17} className="text-violet-600" />AI insights</span>} action={<ViewLink>View all</ViewLink>}>
+        <Card title={<span className="inline-flex items-center gap-2"><Lightbulb size={17} className="text-violet-600" />AI insights</span>} action={<ViewLink>View all</ViewLink>}>
           {insights.length === 0 && <EmptyNote title="No insights yet" text="Insights appear once your SDRs start booking meetings." />}
           <ul className="space-y-2.5">
             {insights.map((it) => {
@@ -235,7 +232,7 @@ export default function TeamPage() {
                       <button key={c.key} type="button"
                         onClick={() => toggleCol(c.key)}
                         className="w-full flex items-center gap-2 px-3 py-1.5 text-[13px] text-slate-700 hover:bg-slate-50">
-                        <span className={cx("w-4 h-4 rounded border grid place-items-center", show(c.key) ? "bg-[#8B2E3A] border-[#8B2E3A] text-white" : "border-slate-300")}>{show(c.key) && <Check size={11} />}</span>
+                        <span className={cx("w-4 h-4 rounded border grid place-items-center", show(c.key) ? "bg-[var(--select-fill)] border-[var(--select-border)] text-[var(--select-ink)]" : "border-slate-300")}>{show(c.key) && <Check size={11} />}</span>
                         {c.label}
                       </button>
                     ))}
@@ -255,7 +252,7 @@ export default function TeamPage() {
               <span className="text-[13px] font-semibold text-[#8B2E3A] mr-1">{picked.length} selected</span>
               <button type="button" onClick={() => exportCsv(picked, `team-selected-${picked.length}.csv`)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"><Download size={13} />Export</button>
               <button type="button" onClick={() => coachFor(picked[0].email)} title={picked.length > 1 ? `Starts with ${picked[0].name}. You can choose any teammate in the form.` : undefined}
-                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"><Sparkles size={13} className="text-violet-600" />Coaching plan</button>
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"><Lightbulb size={13} className="text-violet-600" />Coaching plan</button>
               <button type="button" onClick={() => setMsgOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"><MessageSquare size={13} />Message</button>
               <Link href="/members#monthly-targets" className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"><Target size={13} />Set targets</Link>
               <button type="button" onClick={clearSel} className="ml-auto inline-flex items-center gap-1 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800"><X size={13} />Clear</button>
@@ -273,13 +270,13 @@ export default function TeamPage() {
           )}
           {flash && <p className={cx("mb-3 text-[12.5px] px-3 py-2 rounded-lg", flash.ok ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700")}>{flash.text}</p>}
           <Table head={[
-            <input key="all" type="checkbox" checked={allSelected} onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.email)))} className="accent-[#8B2E3A]" />,
+            <input key="all" type="checkbox" checked={allSelected} onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.email)))} className="accent-[var(--select)]" />,
             "SDR", ...COLS.filter((c) => show(c.key)).map((c) => c.label),
           ]}>
             {rows.map((s) => (
               <tr key={s.email} onClick={() => openSdr(s)} className="cursor-pointer hover:bg-slate-50/80">
                 <Td><input type="checkbox" checked={selected.has(s.email)} onClick={(e) => e.stopPropagation()}
-                  onChange={() => setSelected((p) => { const n = new Set(p); if (n.has(s.email)) n.delete(s.email); else n.add(s.email); return n; })} className="accent-[#8B2E3A]" /></Td>
+                  onChange={() => setSelected((p) => { const n = new Set(p); if (n.has(s.email)) n.delete(s.email); else n.add(s.email); return n; })} className="accent-[var(--select)]" /></Td>
                 <Td><Link href={`/team/${encodeURIComponent(s.email)}`} onClick={(e) => e.stopPropagation()}><PersonCell name={s.name} /></Link></Td>
                 {show("territory") && <Td>{s.territory}</Td>}
                 {show("tenure") && <Td>{tenureLabel(s.tenureMonths)}</Td>}
@@ -324,7 +321,7 @@ export default function TeamPage() {
             <div className="grid grid-cols-1 @min-[820px]:grid-cols-2 @min-[1250px]:grid-cols-1 gap-2">
               {[
                 { icon: UserCircle, tone: "orange" as Tone, label: "Create 1:1", desc: "Schedule a check-in with a teammate", onClick: () => setOneOpen(true) },
-                { icon: Sparkles, tone: "purple" as Tone, label: "Create coaching plan", desc: "Set a skill goal with clear steps", onClick: () => { setCoachPreset(""); setCoachOpen(true); } },
+                { icon: GraduationCap, tone: "purple" as Tone, label: "Create coaching plan", desc: "Set a skill goal with clear steps", onClick: () => { setCoachPreset(""); setCoachOpen(true); } },
                 { icon: PlayCircle, tone: "blue" as Tone, label: "Review calls", desc: "Listen to your team's calls", href: "/dialer?tab=calls" },
                 { icon: Target, tone: "green" as Tone, label: "Adjust targets", desc: "Set monthly targets for SDRs and AEs", href: "/members#monthly-targets" },
                 { icon: UserPlus, tone: "teal" as Tone, label: "Assign accounts", desc: "Assign any account to an SDR", href: "/accounts" },

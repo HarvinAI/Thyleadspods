@@ -179,9 +179,9 @@ function SampleWorkEmail({ own }: { own: { loaded: boolean; rows: MailboxRow[] }
             return (
               <button key={f.key} type="button" onClick={() => { setFolder(f.key); setLabel(""); }}
                 className={cx("w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[14px]",
-                  on ? "bg-[#FAEFF1] text-[#8B2E3A] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
-                <span className="flex items-center gap-3"><Icon size={16} className={on ? "text-[#8B2E3A]" : "text-slate-400"} />{f.label}</span>
-                {f.count ? <span className={cx("text-[12.5px] tabular-nums", on ? "text-[#8B2E3A]" : "text-slate-400")}>{f.count}</span> : null}
+                  on ? "bg-[var(--select-soft)] text-[var(--select)] font-semibold" : "text-slate-600 hover:bg-slate-50")}>
+                <span className="flex items-center gap-3"><Icon size={16} className={on ? "text-[var(--select)]" : "text-slate-400"} />{f.label}</span>
+                {f.count ? <span className={cx("text-[12.5px] tabular-nums", on ? "text-[var(--select)]" : "text-slate-400")}>{f.count}</span> : null}
               </button>
             );
           })}
@@ -227,8 +227,8 @@ function SampleWorkEmail({ own }: { own: { loaded: boolean; rows: MailboxRow[] }
             return (
               <li key={e.id}>
                 <div role="button" tabIndex={0} onClick={() => open(e.id)} onKeyDown={(ev) => { if (ev.key === "Enter") open(e.id); }}
-                  className={cx("flex gap-3 px-3 py-3.5 rounded-xl cursor-pointer", on ? "bg-[#FAEFF1]" : "hover:bg-slate-50")}>
-                  <input type="checkbox" onClick={(ev) => ev.stopPropagation()} className="mt-3 accent-[#8B2E3A]" />
+                  className={cx("flex gap-3 px-3 py-3.5 rounded-xl cursor-pointer", on ? "bg-[var(--select-soft)]" : "hover:bg-slate-50")}>
+                  <input type="checkbox" onClick={(ev) => ev.stopPropagation()} className="mt-3 accent-[var(--select)]" />
                   <Avatar name={e.fromName} size={40} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline gap-2">

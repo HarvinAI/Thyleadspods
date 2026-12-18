@@ -52,7 +52,7 @@ export function AddAccountsModal({ ctx, base, onClose }: { ctx: Ctx; base: Base 
       <div className="flex gap-1 border-b border-slate-200 -mt-1 mb-4">
         {([["search", "Search and add"], ["upload", "Upload file"], ["manual", "Add manually"]] as const).map(([key, label]) => (
           <button key={key} type="button" onClick={() => setTab(key)}
-            className={cx("relative h-10 px-3 text-[13.5px] font-semibold", tab === key ? "text-[#8B2E3A]" : "text-slate-500 hover:text-slate-800")}>
+            className={cx("relative h-10 px-3 text-[13.5px] font-semibold", tab === key ? "text-[var(--select)]" : "text-slate-500 hover:text-slate-800")}>
             {label}{tab === key && <span className="absolute left-1 right-1 -bottom-px h-[3px] rounded-t bg-[#8B2E3A]" />}
           </button>
         ))}

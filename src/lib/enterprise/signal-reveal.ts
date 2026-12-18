@@ -150,7 +150,7 @@ export async function startMonitoring(opts: { companyId: string; actor: string; 
     if (!prior.active) await SignalMonitor.updateOne({ companyId: opts.companyId, domain }, { $set: { active: true, stoppedAt: null, stopReason: "", startedBy: opts.actor } });
   } else {
     if (wallet.balance < SIGNAL_CREDIT) return fail("no_credits", shortMessage(wallet, SIGNAL_CREDIT, "Monitoring a company each month"), wallet.balance, SIGNAL_CREDIT);
-    const paid = await spendExactly(opts.companyId, SIGNAL_CREDIT, opts.actor);
+    const paid = await spendExactly(opts.companyId, SIGNAL_CREDIT, opts.actor, { feature: "Signals", action: "Company monitoring", description: domain });
     if (!paid.ok) return fail("no_credits", `Monitoring a company costs ${SIGNAL_CREDIT} credits per month and you don't have enough left.`, (await walletOf(opts.companyId, opts.actor)).balance, SIGNAL_CREDIT);
     const res = await SignalMonitor.updateOne(
       { companyId: opts.companyId, domain, paidPeriod: { $ne: period } },
@@ -194,7 +194,7 @@ export async function renewMonitors(limit = 200): Promise<number> {
       await SignalMonitor.updateOne({ companyId: m.companyId, domain: m.domain, active: true }, { $set: { active: false, stoppedAt: new Date(), stopReason: "plan" } });
       continue;
     }
-    const paid = await spendExactly(m.companyId, SIGNAL_CREDIT, m.startedBy || "");
+    const paid = await spendExactly(m.companyId, SIGNAL_CREDIT, m.startedBy || "", { feature: "Signals", action: "Monthly monitoring", description: m.domain });
     if (!paid.ok) {
       await SignalMonitor.updateOne({ companyId: m.companyId, domain: m.domain, active: true, paidPeriod: m.paidPeriod }, { $set: { active: false, stoppedAt: new Date(), stopReason: "no_credits" } });
       continue;

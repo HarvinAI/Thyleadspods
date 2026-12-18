@@ -113,7 +113,7 @@ export function PipelineStepper({
                   isFirst ? "rounded-l-xl" : ""
                 } ${isLast ? "rounded-r-xl border-r" : ""} ${
                   isActive
-                    ? "bg-[#8B2E3A] border-[#8B2E3A] z-10"
+                    ? "bg-[var(--select-fill)] border-[var(--select-border)] z-10"
                     : "bg-white border-slate-200 hover:bg-slate-50"
                 }`}
               >
@@ -138,7 +138,7 @@ export function PipelineStepper({
                   aria-pressed={isActive}
                   title={branch.label}
                   className={`relative flex-1 min-w-0 px-1.5 py-2 rounded-xl border transition-colors ${
-                    isActive ? "bg-[#8B2E3A] border-[#8B2E3A]" : "bg-[#FAEFF1]/70 border-[#E7B2B9] hover:bg-[#FAEFF1]"
+                    isActive ? "bg-[var(--select-fill)] border-[var(--select-border)]" : "bg-[#FAEFF1]/70 border-[#E7B2B9] hover:bg-[#FAEFF1]"
                   }`}
                 >
                   <p className={`text-[8.5px] font-bold uppercase tracking-wide leading-tight truncate ${isActive ? "text-white/80" : "text-[#8B2E3A]"}`}>

@@ -2,7 +2,7 @@
 
 import { withBase } from "@/lib/base-path";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Play, Loader2, Download, Upload, FileText, Users, Sliders, BookOpen, Briefcase, Square, FlaskConical, AlertTriangle, Check, X, Sparkles, Search, AlertCircle, Shield, UserSearch } from "lucide-react";
+import { ArrowLeft, Play, Loader2, Download, Upload, FileText, Users, Sliders, BookOpen, Briefcase, Square, FlaskConical, AlertTriangle, Check, X, Search, AlertCircle, Shield, UserSearch, Lightbulb } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import PhaseCard from "./phase-card";
 import LeadsTable from "./leads-table";
@@ -557,7 +557,7 @@ function AgentAngleTab({ leads, testLeads, canEdit, running, onRegenerate, onTes
         <div className="bg-linear-to-br from-[#FAEFF1] to-white border border-[#E7B2B9] rounded-lg px-3 py-2.5">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <div className="text-xs text-[#260D11] inline-flex items-start gap-1.5">
-              <Sparkles size={13} className="mt-0.5 shrink-0 text-[#561C24]" />
+              <Lightbulb size={13} className="mt-0.5 shrink-0 text-[#561C24]" />
               <span>
                 <strong>Agent angle</strong> — per-lead personalization combining account observation + person LinkedIn social proof. Each lead gets its own observation, top pain, value angle, and social angle tailored to their ICP role.
               </span>
@@ -568,7 +568,7 @@ function AgentAngleTab({ leads, testLeads, canEdit, running, onRegenerate, onTes
           </div>
         </div>
         <div className="bg-slate-50 border border-slate-200 rounded-lg px-4 py-8 text-center">
-          <Sparkles size={24} className="text-slate-400 mx-auto mb-2" />
+          <Lightbulb size={24} className="text-slate-400 mx-auto mb-2" />
           <p className="text-sm font-semibold text-slate-700">No agent observations in {bucket === "test" ? "test bucket" : "production"} yet</p>
           <p className="text-xs text-slate-500 mt-1 mb-3">Click below to run a focused 5×5 test (5 accounts × up to 5 ICPs) — writes to the __test bucket, your production data stays untouched.</p>
           {canEdit && (
@@ -589,7 +589,7 @@ function AgentAngleTab({ leads, testLeads, canEdit, running, onRegenerate, onTes
     <div className="space-y-3">
       <div className="bg-linear-to-br from-[#FAEFF1] to-white border border-[#E7B2B9] rounded-lg px-3 py-2.5 flex items-center justify-between gap-3 flex-wrap">
         <div className="text-xs text-[#260D11] inline-flex items-start gap-1.5">
-          <Sparkles size={13} className="mt-0.5 shrink-0 text-[#561C24]" />
+          <Lightbulb size={13} className="mt-0.5 shrink-0 text-[#561C24]" />
           <span>
             <strong>Agent angle</strong> — per-lead personalization. Each row shows the lead's own observation angle, top pain, value angle, and social angle (from their LinkedIn). Grouped by account; duplicates flagged in red.
             {running && <span className="block text-[10px] text-[#561C24]/80 mt-0.5">Pipeline is currently running.</span>}
@@ -1078,7 +1078,7 @@ function StatTile({ label, value, sublabel }: { label: string; value: string; su
 
 function TabButton({ children, active, onClick, icon }: { children: React.ReactNode; active: boolean; onClick: () => void; icon?: React.ReactNode }) {
   return (
-    <button onClick={onClick} className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors ${active ? "text-[#8B2E3A] border-[#8B2E3A]" : "text-slate-500 border-transparent hover:text-slate-800"}`}>
+    <button onClick={onClick} className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors ${active ? "text-[var(--select)] border-[var(--select-border)]" : "text-slate-500 border-transparent hover:text-slate-800"}`}>
       {icon} {children}
     </button>
   );

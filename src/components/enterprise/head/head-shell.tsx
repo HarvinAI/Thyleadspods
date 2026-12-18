@@ -3,12 +3,13 @@
 import { softClick } from "@/lib/enterprise/soft-nav";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Building2, CalendarDays, CreditCard, Eye, Globe2, Target, FileText, LogOut, Mail, Megaphone, Phone,
-  PanelLeftClose, PanelLeftOpen, Radio, Settings, SquareTerminal, Trophy, Users, Inbox as InboxIcon, Workflow,
+  PanelLeftClose, PanelLeftOpen, Radio, Settings, SquareTerminal, Trophy, Users, Inbox as InboxIcon, Workflow, Crown, ChevronRight, Coins, Activity as ActivityIcon,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { useCredits } from "@/components/enterprise/reveal-contact";
 import { useAuth } from "@/lib/auth-context";
 import { useModuleGate, useModules } from "@/lib/enterprise/use-modules";
 import { DATA_BUILDING_ONLY, navAllowed } from "@/lib/enterprise/modules";
@@ -22,7 +23,6 @@ import { HeadCornerProvider } from "@/components/enterprise/head/head-corner";
 import { HARVIN_LOGO } from "@/lib/base-path";
 import { UpgradeHost } from "@/components/enterprise/upgrade-gate";
 import { useDefaultTheme } from "@/lib/theme";
-import ThemeSwitch from "@/components/theme-switch";
 import ProductTour from "@/components/enterprise/product-tour";
 
 export type HeadNavSub = { label: string; href: string; match: string[] };
@@ -78,7 +78,7 @@ function active(pathname: string, item: HeadNavItem): boolean {
 const DB_ITEMS: HeadNavItem[] = DB_SECTIONS.map((s) => ({ key: `db-${s.tab}`, href: dbHref(s.tab), label: s.label, icon: s.icon, match: [] }));
 
 const NAV_GROUPS: Array<{ label: string; keys: string[] }> = DATA_BUILDING_ONLY ? [
-  { label: "Data Building", keys: DB_ITEMS.map((i) => i.key) },
+  { label: "Data Building", keys: DB_ITEMS.map((i) => i.key).filter((k) => k !== "db-activity") },
   { label: "Accounts", keys: ["intelligence", "watchlists"] },
 ] : [
   { label: "", keys: ["command", "inbox"] },
@@ -86,7 +86,6 @@ const NAV_GROUPS: Array<{ label: string; keys: string[] }> = DATA_BUILDING_ONLY 
   { label: "Engage", keys: ["campaigns", "templates", "mailboxes", "dialer", "calling"] },
   { label: "Team", keys: ["team", "meetings", "leaderboard"] },
 ];
-const FOOTER_KEYS = ["settings", "billing"];
 const NAV_BY_KEY = new Map([...HEAD_NAV, ...DB_ITEMS].map((i) => [i.key, i]));
 const gateOf = (key: string) => (key.startsWith("db-") || key === "watchlists" ? "database" : key);
 
@@ -110,9 +109,8 @@ function Sidebar() {
   const section = dbSectionOf(pathname, params);
   const navPath = navOrigin(pathname, params).path;
   const isOn = (item: HeadNavItem) => (item.key.startsWith("db-") ? section === item.key.slice(3) : active(navPath, item));
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { collapsed, toggle } = useSidebar();
-  const name = user?.name || user?.email || "";
   useDefaultTheme("dark");
   const actorEmail = user?.email || "";
 
@@ -138,17 +136,20 @@ function Sidebar() {
   const pick = (keys: string[]) => keys
     .map((k) => NAV_BY_KEY.get(k))
     .filter((i): i is HeadNavItem => !!i && navAllowed(modules, gateOf(i.key)));
-  const footer = pick(FOOTER_KEYS);
-  const groups = [...NAV_GROUPS.map((g) => ({ label: g.label, items: pick(g.keys) })), { label: "Settings", items: footer }].filter((g) => g.items.length > 0);
+  const groups = NAV_GROUPS.map((g) => ({ label: g.label, items: pick(g.keys) })).filter((g) => g.items.length > 0);
 
   return (
-    <aside className={cx("theme-static print:hidden shrink-0 h-full bg-[#15171C] text-slate-300 flex flex-col border-r border-black/20 transition-[width] duration-200", collapsed ? "w-[64px]" : "w-[232px]")}>
-      <div className={cx("flex items-center h-14 shrink-0", collapsed ? "justify-center" : "justify-between pl-4 pr-2")}>
+    <aside className={cx("theme-static side-dark print:hidden relative shrink-0 h-full bg-[#111111] text-slate-300 flex flex-col border-r border-white/[0.09] transition-[width] duration-200", collapsed ? "w-[64px]" : "w-[232px]")}>
+      <div className={cx("flex shrink-0", collapsed ? "flex-col items-center gap-1 pt-2.5 pb-2" : "items-center h-14 justify-between pl-4 pr-2")}>
         {collapsed ? (
-          <button type="button" onClick={toggle} title="Expand sidebar (Ctrl/⌘ B)" className="group relative grid place-items-center w-10 h-10 rounded-md hover:bg-white/[0.06]">
-            <img src={HARVIN_LOGO} alt="Harvin" width={24} height={24} className="group-hover:opacity-0 transition-opacity" />
-            <PanelLeftOpen size={17} className="absolute text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity" />
-          </button>
+          <>
+            <button type="button" onClick={toggle} title="Expand sidebar (Ctrl/⌘ B)" aria-label="Expand sidebar" className="grid place-items-center w-10 h-9 rounded-md text-slate-400 hover:text-white hover:bg-white/[0.06]">
+              <PanelLeftOpen size={17} />
+            </button>
+            <Link href={DATA_BUILDING_ONLY ? "/data-building" : "/"} title="Harvin AI" className="grid place-items-center w-10 h-10 rounded-md hover:bg-white/[0.06]">
+              <img src={HARVIN_LOGO} alt="Harvin" width={24} height={24} />
+            </Link>
+          </>
         ) : (
           <>
             <Link href={DATA_BUILDING_ONLY ? "/data-building" : "/"} className="flex items-center gap-2 min-w-0" title="Harvin AI">
@@ -171,20 +172,12 @@ function Sidebar() {
           </div>
         ))}
       </nav>
-      <div className="px-2.5 py-2 border-t border-white/[0.06]">
-        <ThemeSwitch collapsed={collapsed} />
-      </div>
+      <UpgradeNudge collapsed={collapsed} />
       <div className={cx("border-t border-white/[0.06] p-2.5 flex items-center", collapsed ? "flex-col gap-1.5" : "gap-2.5")}>
-        <Link href="/profile" className={cx("flex items-center gap-2.5 min-w-0 rounded-md p-1.5 hover:bg-white/[0.05]", !collapsed && "flex-1")} title={collapsed ? `${user?.name || "You"} · Admin` : undefined}>
-          <Avatar name={name} size={30} />
-          {!collapsed && (
-            <span className="min-w-0">
-              <span className="block text-[13px] font-medium text-white truncate leading-tight">{user?.name || "You"}</span>
-              <span className="block text-[11.5px] text-slate-500 leading-tight mt-0.5">Admin</span>
-            </span>
-          )}
-        </Link>
-        <button type="button" onClick={logout} title="Sign out" className="p-1.5 rounded-md text-slate-500 hover:text-white hover:bg-white/[0.06]"><LogOut size={16} /></button>
+        <AdminMenu collapsed={collapsed} email={user?.email || ""}>
+          <span className="grid place-items-center w-[30px] h-[30px] shrink-0 rounded-lg bg-white/[0.06] text-slate-300"><Settings size={16} /></span>
+          {!collapsed && <span className="min-w-0 text-left text-[13.5px] font-medium text-white truncate">Admin settings</span>}
+        </AdminMenu>
       </div>
     </aside>
   );
@@ -218,7 +211,7 @@ export function HeadRail({ onLeave }: { onLeave: (href: string) => void }) {
   const { user, logout } = useAuth();
   const name = user?.name || user?.email || "";
   return (
-    <aside className="theme-static print:hidden shrink-0 h-full w-[68px] bg-[#0B0D11] text-slate-300 flex flex-col items-center border-r border-white/5">
+    <aside className="theme-static side-dark print:hidden shrink-0 h-full w-[68px] bg-[#0a0a0a] text-slate-300 flex flex-col items-center border-r border-white/[0.09]">
       <button type="button" onClick={() => onLeave("/")} title="Harvin · Admin" className="h-[68px] grid place-items-center shrink-0">
         <img src={HARVIN_LOGO} alt="" width={28} height={28} />
       </button>
@@ -240,5 +233,64 @@ export function HeadRail({ onLeave }: { onLeave: (href: string) => void }) {
         <button type="button" onClick={logout} title="Sign out" className="p-1.5 rounded-lg text-slate-500 hover:text-white hover:bg-white/10"><LogOut size={16} /></button>
       </div>
     </aside>
+  );
+}
+
+function UpgradeNudge({ collapsed }: { collapsed: boolean }) {
+  const w = useCredits();
+  if (w?.tier !== "free") return null;
+  if (collapsed) return null;
+  return (
+    <div className="px-2.5 py-2.5 border-t border-white/[0.06]">
+      <Link href="/billing" className="flex items-center justify-center gap-2 h-9 rounded-lg bg-[#8B2E3A] text-[13px] font-semibold text-white hover:bg-[#7A2833]"><Crown size={15} />Upgrade Plan</Link>
+    </div>
+  );
+}
+
+const ADMIN_LINKS: Array<{ href: string; label: string; icon: LucideIcon }> = [
+  { href: "/members", label: "Users and teams", icon: Users },
+  { href: "/credits", label: "Credit usage", icon: Coins },
+  { href: "/billing", label: "Plan overview", icon: CreditCard },
+  { href: dbHref("company"), label: "Company Profile", icon: Building2 },
+  { href: dbHref("activity"), label: "System activity", icon: ActivityIcon },
+];
+
+function AdminMenu({ collapsed, email, children }: { collapsed: boolean; email: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", h); document.addEventListener("keydown", k);
+    return () => { document.removeEventListener("mousedown", h); document.removeEventListener("keydown", k); };
+  }, [open]);
+  const workspace = email.split("@")[1] || "";
+  return (
+    <div ref={ref} className={cx("min-w-0", !collapsed && "flex-1")}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} title={collapsed ? "Admin settings" : undefined}
+        className={cx("w-full flex items-center gap-2.5 min-w-0 rounded-md p-1.5 hover:bg-white/[0.05]", open && "bg-white/[0.06]")}>
+        {children}
+        {!collapsed && <ChevronRight size={15} className="ml-auto shrink-0 text-slate-500" />}
+      </button>
+      {open && (
+        <div role="menu" className="absolute left-full bottom-2 ml-2 z-[80] w-64 rounded-xl border border-white/[0.08] bg-[#1a1a1a] py-2 shadow-[0_16px_40px_rgba(0,0,0,0.45)]">
+          <div className="px-4 pt-1 pb-2.5 border-b border-white/[0.06]">
+            <p className="text-[13px] font-semibold text-white">Admin settings</p>
+            {workspace && <p className="text-[12px] text-slate-500 truncate mt-0.5">Workspace: {workspace}</p>}
+          </div>
+          <div className="py-1.5">
+            {ADMIN_LINKS.map((l) => (
+              <Link key={l.label} href={l.href} role="menuitem" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2 text-[13.5px] text-slate-200 hover:bg-white/[0.06]">
+                <l.icon size={16} className="text-slate-400 shrink-0" />{l.label}
+              </Link>
+            ))}
+          </div>
+          <div className="border-t border-white/[0.06] pt-1.5">
+            <Link href="/profile" role="menuitem" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2 text-[13.5px] text-slate-200 hover:bg-white/[0.06]"><Settings size={16} className="text-slate-400 shrink-0" />Your profile</Link>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

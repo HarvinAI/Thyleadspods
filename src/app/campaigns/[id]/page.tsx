@@ -218,7 +218,7 @@ function AgencyCampaignDetailPage({ id }: { id: string }) {
                 key={t}
                 onClick={() => setTab(t)}
                 className={`py-2.5 -mb-px text-[12.5px] font-semibold transition-colors border-b-2 ${
-                  active ? "text-[#8B2E3A] border-[#8B2E3A]" : "text-slate-500 hover:text-slate-700 border-transparent"
+                  active ? "text-[var(--select)] border-[var(--select-border)]" : "text-slate-500 hover:text-slate-700 border-transparent"
                 }`}
               >
                 {labels[t]}

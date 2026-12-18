@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { enterpriseActor } from "@/lib/enterprise/enterprise";
 import { walletOf } from "@/lib/enterprise/reveal";
+import { tierFor } from "@/lib/enterprise/free-plan";
 import { allocationState, reservedOf, spentByActor } from "@/lib/enterprise/credit-allocation";
 import UserModel from "@/lib/models/user";
 import { CreditAllocation, CreditGrant, CreditWallet, RevealRecord } from "@/lib/models/reveal-credits";
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
   if (!me?.companyId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   await connectDB();
   const wallet = await walletOf(me.companyId, me.email);
-  if (req.nextUrl.searchParams.get("brief") === "1") return NextResponse.json({ wallet });
+  if (req.nextUrl.searchParams.get("brief") === "1") return NextResponse.json({ wallet: { ...wallet, tier: await tierFor(me.companyId) } });
   const since = new Date(`${wallet.periodKey}-01T00:00:00.000Z`);
   const head = me.entRole === "ent_admin";
   const scope = head ? { companyId: me.companyId } : { companyId: me.companyId, actor: me.email };

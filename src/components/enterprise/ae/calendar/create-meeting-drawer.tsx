@@ -106,7 +106,7 @@ export default function CreateMeetingDrawer({ kind, date, onClose, onCreated }: 
           <div className="inline-flex p-1 rounded-xl border border-slate-200 bg-slate-50">
             {(["ae", "internal"] as DrawerKind[]).map((k) => (
               <button key={k} type="button" onClick={() => switchKind(k)}
-                className={cx("px-4 py-1.5 rounded-lg text-[13px] font-semibold", form.kind === k ? "bg-white text-[#8B2E3A] shadow-sm" : "text-slate-600 hover:text-slate-900")}>
+                className={cx("px-4 py-1.5 rounded-lg text-[13px] font-semibold", form.kind === k ? "bg-white text-[var(--select)] shadow-sm" : "text-slate-600 hover:text-slate-900")}>
                 {k === "ae" ? "Prospect or client meeting" : "Internal meeting"}
               </button>
             ))}

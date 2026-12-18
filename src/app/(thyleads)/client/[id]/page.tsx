@@ -5,7 +5,7 @@ import { meetingAccountKey } from "@/lib/meeting-account-key";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, Sparkles, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck, ChevronRight, GripVertical, ExternalLink , RotateCcw } from "lucide-react";
+import { ArrowLeft, Search, X, Plus, Pencil, Check, Download, Calendar, Megaphone, Building2, Loader2, UploadCloud, Link2, Ban, CheckCircle2, AlertTriangle, Save, ListX, RefreshCw, ChevronDown, Settings2, Trash2, Inbox, Users, FileText, BarChart3, Mail, Eye, EyeOff, ClipboardCheck, Table as TableIcon, Sheet as SheetIcon, Filter, SlidersHorizontal, Tag, ArrowUpDown, MoreVertical, Zap, ChevronUp, MapPin, Briefcase, Target, Star, PanelLeftClose, PanelLeftOpen, BadgeCheck, ChevronRight, GripVertical, ExternalLink, RotateCcw, Lightbulb, Radar, UserPlus } from "lucide-react";
 import SheetEmbed from "@/components/thyleads/client/sheet-embed";
 import DeleteRowsModal from "@/components/thyleads/delete-rows-modal";
 import { groupAccountRows, pickDisplayDomain, normalizeDomain, rootKeyFor } from "@/lib/accounts-domain";
@@ -814,7 +814,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                 ...(isPod ? [{ key: "verified-accounts" as const, label: "Verified Database", icon: BadgeCheck }] : []),
                 { key: "watchlist" as const, label: "Watchlist", icon: Star },
                 { key: "look-a-like" as const, label: "Look-a-like", icon: Target },
-                { key: "intelligence" as const, label: "Account Intelligence", icon: Sparkles },
+                { key: "intelligence" as const, label: "Account Intelligence", icon: Radar },
                 ...(isPod ? [{ key: "tech-scanner" as const, label: "Tech Scanner", icon: Search }] : []),
                 { key: "templates" as const, label: "Templates", icon: FileText },
                 { key: "reports" as const, label: "Reports", icon: BarChart3 },
@@ -832,13 +832,13 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                       onClick={() => setActiveTab(t.key)}
                     onMouseEnter={() => markTabMounted(t.key)}
                       className={`relative w-full p-2 rounded-lg flex items-center justify-center transition-colors ${
-                        active ? "bg-[#8B2E3A] text-white shadow-sm" : "text-slate-700 hover:bg-slate-100"
+                        active ? "bg-[var(--select-fill)] text-[var(--select-ink)] shadow-sm" : "text-slate-700 hover:bg-slate-100"
                       }`}
                       title={t.label}
                     >
                       <Icon size={16} />
                       {typeof t.count === "number" && t.count > 0 && (
-                        <span className={`absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-1 text-[9px] font-bold rounded-full flex items-center justify-center ${active ? "bg-white text-[#8B2E3A]" : "bg-[#8B2E3A] text-white"}`}>
+                        <span className={`absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-1 text-[9px] font-bold rounded-full flex items-center justify-center ${active ? "bg-white text-[var(--select)]" : "bg-[#8B2E3A] text-white"}`}>
                           {t.count > 99 ? "99+" : t.count}
                         </span>
                       )}
@@ -851,7 +851,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     onClick={() => setActiveTab(t.key)}
                     onMouseEnter={() => markTabMounted(t.key)}
                     className={`w-full text-left px-2.5 py-2 rounded-lg text-[13px] flex items-center justify-between gap-2 transition-colors ${
-                      active ? "bg-[#8B2E3A] text-white font-semibold shadow-sm" : "text-slate-700 hover:bg-slate-100"
+                      active ? "bg-[var(--select-fill)] text-[var(--select-ink)] font-semibold shadow-sm" : "text-slate-700 hover:bg-slate-100"
                     }`}
                   >
                     <span className="inline-flex items-center gap-2 min-w-0">
@@ -1018,7 +1018,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                           else for (const id of filteredIds) next.add(id);
                           setSmartleadSelection(Array.from(next));
                         }}
-                        className="h-3.5 w-3.5 accent-[#8B2E3A]"
+                        className="h-3.5 w-3.5 accent-[var(--select)]"
                       />
                       <span className="font-semibold text-slate-700">
                         {allVisibleSelected ? "Deselect all" : "Select all"}
@@ -1142,7 +1142,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                               </div>
                               <div className="flex items-center gap-2 shrink-0">
                                 <span className={`text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${statusCls}`}>{c.status || "unknown"}</span>
-                                <span className={`text-[10px] font-semibold ${checked ? "text-[#8B2E3A]" : "text-slate-400"}`}>
+                                <span className={`text-[10px] font-semibold ${checked ? "text-[var(--select)]" : "text-slate-400"}`}>
                                   {checked ? "Selected ✓" : "+ Add"}
                                 </span>
                               </div>
@@ -1425,14 +1425,14 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             const renderRows = (rows: ClientDetail[], emptyText: string) => (
               <tbody className="divide-y divide-slate-100">
                 {rows.map((r) => (
-                  <tr key={r.id} id={`meeting-row-${r.id}`} className={`hover:bg-slate-50/80 transition-colors group ${highlightMeetingId === r.id ? "ring-2 ring-inset ring-[#8B2E3A] bg-[#FAEFF1]/60" : selectedMeetings.has(r.id) ? "bg-[#FAEFF1]/60" : ""}`}>
+                  <tr key={r.id} id={`meeting-row-${r.id}`} className={`hover:bg-slate-50/80 transition-colors group ${highlightMeetingId === r.id ? "ring-2 ring-inset ring-[#8B2E3A] bg-[#FAEFF1]/60" : selectedMeetings.has(r.id) ? "bg-[var(--select-soft)]" : ""}`}>
                     {isSuperadmin && (
                       <td className="px-2 py-3 text-center">
                         <input
                           type="checkbox"
                           checked={selectedMeetings.has(r.id)}
                           onChange={() => toggleMeetingSelected(r.id)}
-                          className="w-4 h-4 rounded border-slate-300 text-[#8B2E3A] focus:ring-[#8B2E3A]/30 cursor-pointer accent-[#8B2E3A]"
+                          className="w-4 h-4 rounded border-slate-300 text-[#8B2E3A] focus:ring-[#8B2E3A]/30 cursor-pointer accent-[var(--select)]"
                           title="Select meeting"
                         />
                       </td>
@@ -1659,7 +1659,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                               type="checkbox"
                               checked={rows.length > 0 && rows.every((r) => selectedMeetings.has(r.id))}
                               onChange={() => toggleSelectAll(rows)}
-                              className="w-4 h-4 rounded border-slate-300 cursor-pointer accent-[#8B2E3A]"
+                              className="w-4 h-4 rounded border-slate-300 cursor-pointer accent-[var(--select)]"
                               title="Select all"
                             />
                           </th>
@@ -1737,10 +1737,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         {project && mountedTabs.has("lead-building") && (
           <div style={{ display: activeTab === "lead-building" ? undefined : "none" }} className="space-y-3">
             <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
-              <button onClick={() => setLeadBuildingView("accounts")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${leadBuildingView === "accounts" ? "bg-[#8B2E3A] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+              <button onClick={() => setLeadBuildingView("accounts")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${leadBuildingView === "accounts" ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "text-slate-600 hover:bg-slate-100"}`}>
                 <Building2 size={14} /> Accounts
               </button>
-              <button onClick={() => { setLeadsSubMounted(true); setLeadBuildingView("leads"); }} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${leadBuildingView === "leads" ? "bg-[#8B2E3A] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+              <button onClick={() => { setLeadsSubMounted(true); setLeadBuildingView("leads"); }} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${leadBuildingView === "leads" ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "text-slate-600 hover:bg-slate-100"}`}>
                 <Users size={14} /> Leads
               </button>
             </div>
@@ -1759,10 +1759,10 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
           <div style={{ display: activeTab === "verified-accounts" ? undefined : "none" }} className="space-y-3">
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
-                <button onClick={() => setVerifiedDbView("accounts")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${verifiedDbView === "accounts" ? "bg-[#8B2E3A] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+                <button onClick={() => setVerifiedDbView("accounts")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${verifiedDbView === "accounts" ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "text-slate-600 hover:bg-slate-100"}`}>
                   <Building2 size={14} /> Verified Accounts
                 </button>
-                <button onClick={() => setVerifiedDbView("leads")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${verifiedDbView === "leads" ? "bg-[#8B2E3A] text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+                <button onClick={() => setVerifiedDbView("leads")} className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-[13px] font-semibold rounded-lg transition-colors ${verifiedDbView === "leads" ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "text-slate-600 hover:bg-slate-100"}`}>
                   <Users size={14} /> Verified Leads
                 </button>
               </div>
@@ -2041,14 +2041,14 @@ function PortalVisibilityModal({ project, onClose, onSave }: {
               <button
                 key={tab}
                 onClick={() => toggle(tab)}
-                className={`w-full text-left px-3 py-3 rounded-lg border transition-colors flex items-start gap-3 ${on ? "border-[#8B2E3A] bg-[#FAEFF1]/40" : "border-slate-200 hover:bg-slate-50"}`}
+                className={`w-full text-left px-3 py-3 rounded-lg border transition-colors flex items-start gap-3 ${on ? "border-[var(--select-border)] bg-[var(--select-soft)]" : "border-slate-200 hover:bg-slate-50"}`}
               >
-                <span className={`shrink-0 mt-0.5 w-5 h-5 rounded-md border-2 flex items-center justify-center ${on ? "border-[#8B2E3A] bg-[#8B2E3A] text-white" : "border-slate-300 bg-white"}`}>
+                <span className={`shrink-0 mt-0.5 w-5 h-5 rounded-md border-2 flex items-center justify-center ${on ? "border-[var(--select-border)] bg-[var(--select-fill)] text-[var(--select-ink)]" : "border-slate-300 bg-white"}`}>
                   {on && <Check size={12} strokeWidth={3} />}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <p className={`text-[13px] font-semibold ${on ? "text-[#8B2E3A]" : "text-slate-800"}`}>{PORTAL_TAB_LABELS[tab]}</p>
+                    <p className={`text-[13px] font-semibold ${on ? "text-[var(--select)]" : "text-slate-800"}`}>{PORTAL_TAB_LABELS[tab]}</p>
                     {on ? <Eye size={12} className="text-[#8B2E3A]" /> : <EyeOff size={12} className="text-slate-300" />}
                   </div>
                   <p className="text-[11.5px] text-slate-500 mt-0.5">{TAB_DESCRIPTIONS[tab]}</p>
@@ -2498,7 +2498,7 @@ function StatCard({ label, value, pct, accent, icon: Icon, active, onClick, sub 
     <button
       type="button"
       onClick={onClick}
-      className={`group text-left bg-white border rounded-2xl p-3.5 transition-all ${active ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15 shadow-sm" : "border-slate-200 hover:border-slate-300 hover:shadow-sm"}`}
+      className={`group text-left bg-white border rounded-2xl p-3.5 transition-all ${active ? "border-[var(--select-border)] ring-2 ring-[var(--select-border)] shadow-sm" : "border-slate-200 hover:border-slate-300 hover:shadow-sm"}`}
     >
       <div className="flex items-center justify-between">
         <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${a.chip}`}><Icon size={13} /></span>
@@ -4006,7 +4006,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
         <FlipStats kind="accounts" projectId={projectId} actor={actorEmail}>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
             <StatCard label="Total Accounts" value={everyAccount} pct={100} accent="violet" icon={Building2} active={statusFilter === "all"} onClick={() => setStatusFilter("all")} />
-            <StatCard label="Net New Accounts" value={stats.netNew} sub={stats.verified > 0 ? `${stats.verified.toLocaleString()} verified` : ""} pct={everyAccount ? Math.round((stats.netNew / everyAccount) * 100) : 0} accent="amber" icon={Sparkles} active={statusFilter === "net_new"} onClick={() => setStatusFilter(statusFilter === "net_new" ? "all" : "net_new")} />
+            <StatCard label="Net New Accounts" value={stats.netNew} sub={stats.verified > 0 ? `${stats.verified.toLocaleString()} verified` : ""} pct={everyAccount ? Math.round((stats.netNew / everyAccount) * 100) : 0} accent="amber" icon={UserPlus} active={statusFilter === "net_new"} onClick={() => setStatusFilter(statusFilter === "net_new" ? "all" : "net_new")} />
             <StatCard
               label="DNC"
               value={stats.dnc + dncListRows.length}
@@ -4039,7 +4039,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                     <button
                       key={o.key}
                       onClick={() => setSourceFilter(o.key)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-semibold rounded-md transition-colors ${sourceFilter === o.key ? "bg-[#8B2E3A] text-white" : "text-slate-600 hover:bg-slate-50"}`}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-semibold rounded-md transition-colors ${sourceFilter === o.key ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "text-slate-600 hover:bg-slate-50"}`}
                     >
                       {o.label}
                       <span className={`text-[10px] font-bold ${sourceFilter === o.key ? "text-white/80" : "text-slate-400"}`}>{o.count.toLocaleString()}</span>
@@ -4057,7 +4057,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                     <button
                       key={o.key}
                       onClick={() => setLeadCoverage(o.key)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-semibold rounded-md transition-colors ${leadCoverage === o.key ? "bg-[#8B2E3A] text-white" : "text-slate-600 hover:bg-slate-50"}`}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 text-[12px] font-semibold rounded-md transition-colors ${leadCoverage === o.key ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "text-slate-600 hover:bg-slate-50"}`}
                       title={o.key === "with" ? "Only accounts that have at least one lead" : o.key === "without" ? "Only accounts with no leads yet" : "Every account, with leads or not"}
                     >
                       {o.label}
@@ -4111,7 +4111,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                   <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur text-slate-500 text-[10px] font-bold uppercase tracking-wider">
                     <tr>
                       <th rowSpan={hasSubScores ? 2 : 1} className="w-10 px-3 py-2.5 text-center align-bottom border-b border-slate-200">
-                        {!readOnly && <input type="checkbox" checked={allVisibleSelected} ref={(el) => { if (el) el.indeterminate = someVisibleSelected; }} onChange={toggleAllAccountsVisible} className="w-3.5 h-3.5 cursor-pointer accent-[#8B2E3A]" />}
+                        {!readOnly && <input type="checkbox" checked={allVisibleSelected} ref={(el) => { if (el) el.indeterminate = someVisibleSelected; }} onChange={toggleAllAccountsVisible} className="w-3.5 h-3.5 cursor-pointer accent-[var(--select)]" />}
                       </th>
                       <th rowSpan={hasSubScores ? 2 : 1} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200 w-[240px] min-w-[200px] max-w-[240px]">Account</th>
                       <th rowSpan={hasSubScores ? 2 : 1} className="px-3 py-2.5 text-left align-bottom border-b border-slate-200 whitespace-nowrap min-w-[150px]">Tags</th>
@@ -4176,7 +4176,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                       return (
                         <tr key={r.domain} data-index={vrow.index} ref={rowVirtualizer.measureElement} className={`group transition-colors ${isSelected ? "bg-violet-50/40" : "hover:bg-slate-50/70"}`}>
                           <td className={`relative px-3 py-3 text-center border-b border-slate-100 ${isSelected ? "before:absolute before:left-0 before:top-0 before:bottom-0 before:w-0.5 before:bg-[#8B2E3A]" : ""}`}>
-                            {!readOnly && !r.listOnly && <input type="checkbox" checked={isSelected} onChange={() => toggleAccountRow(r.domain)} className="w-3.5 h-3.5 cursor-pointer accent-[#8B2E3A]" />}
+                            {!readOnly && !r.listOnly && <input type="checkbox" checked={isSelected} onChange={() => toggleAccountRow(r.domain)} className="w-3.5 h-3.5 cursor-pointer accent-[var(--select)]" />}
                           </td>
                           <td className="px-3 py-3 border-b border-slate-100 w-[260px] max-w-[260px]">
                             <div className="flex items-center gap-2.5 min-w-0">
@@ -4184,7 +4184,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5 flex-wrap cursor-pointer group/acct" onClick={() => openAccountDetail(r.domain)} title="View account detail">
                                   <p className="text-[13px] font-semibold text-slate-900 truncate group-hover/acct:text-[#8B2E3A]">{r.company || r.domain}</p>
-                                  {hasFinal && r.band === "high" && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800"><Sparkles size={8} /> Hot</span>}
+                                  {hasFinal && r.band === "high" && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800"><Lightbulb size={8} /> Hot</span>}
                                   {r.inCampaign && <span title={r.campaignName ? `In campaign: ${r.campaignName}` : "In a campaign"} className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-indigo-100 text-indigo-700"><Zap size={8} /> {r.campaignName || "Active"}</span>}
                                   {r.replyStatus && <span title={r.replyStatus.repliedAt ? `Replied ${new Date(r.replyStatus.repliedAt).toLocaleDateString()}` : "Replied"} className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider ${STATUS_TONE[r.replyStatus.tone] || STATUS_TONE.sky}`}><Mail size={8} /> {r.replyStatus.label}</span>}
                                   {r.verified && <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700"><BadgeCheck size={8} /> Verified</span>}
@@ -4625,7 +4625,7 @@ function AccountsAddToCampaignModal({
               {campaigns.map((c) => (
                 <li key={c.id}>
                   <label className={`flex items-center gap-3 px-4 py-2.5 cursor-pointer ${picked === c.smartleadCampaignId ? "bg-violet-50" : "hover:bg-slate-50"}`}>
-                    <input type="radio" name="campaign" checked={picked === c.smartleadCampaignId} onChange={() => setPicked(c.smartleadCampaignId)} className="accent-[#8B2E3A]" />
+                    <input type="radio" name="campaign" checked={picked === c.smartleadCampaignId} onChange={() => setPicked(c.smartleadCampaignId)} className="accent-[var(--select)]" />
                     <div className="min-w-0">
                       <p className="text-[13px] font-semibold text-slate-900 truncate">{c.name}</p>
                       <p className="text-[10.5px] text-slate-500">Campaign #{c.smartleadCampaignId} {c.status && `· ${c.status}`}</p>
@@ -5049,7 +5049,7 @@ function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected
             const active = step === s;
             return (
               <div key={s} className="flex items-center gap-2 flex-1">
-                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${active ? "bg-[#8B2E3A] text-white" : reached ? "bg-[#FAEFF1] text-[#8B2E3A]" : "bg-slate-200 text-slate-500"}`}>{idx + 1}</span>
+                <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${active ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : reached ? "bg-[#FAEFF1] text-[#8B2E3A]" : "bg-slate-200 text-slate-500"}`}>{idx + 1}</span>
                 <span className={`text-[11px] font-semibold ${active ? "text-slate-900" : reached ? "text-slate-600" : "text-slate-400"}`}>
                   {s === "url" ? "Sheet URL" : s === "tab" ? "Pick tab" : "Map columns"}
                 </span>
@@ -5093,9 +5093,9 @@ function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected
               <p className="text-[11px] text-slate-500 mt-0.5 mb-2">{tabs.length} {tabs.length === 1 ? "tab" : "tabs"} found in this sheet.</p>
               <div className="space-y-1.5 max-h-72 overflow-y-auto">
                 {tabs.map((t) => (
-                  <button key={t.title} onClick={() => setSelectedTab(t.title)} className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors flex items-center justify-between gap-2 ${selectedTab === t.title ? "border-[#8B2E3A] bg-[#FAEFF1]" : "border-slate-200 hover:bg-slate-50"}`}>
+                  <button key={t.title} onClick={() => setSelectedTab(t.title)} className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors flex items-center justify-between gap-2 ${selectedTab === t.title ? "border-[var(--select-border)] bg-[var(--select-soft)]" : "border-slate-200 hover:bg-slate-50"}`}>
                     <span className="flex items-center gap-2 min-w-0">
-                      <span className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 ${selectedTab === t.title ? "border-[#8B2E3A] bg-[#8B2E3A]" : "border-slate-300"}`} />
+                      <span className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 ${selectedTab === t.title ? "border-[var(--select-border)] bg-[var(--select-fill)]" : "border-slate-300"}`} />
                       <span className="text-[13px] font-semibold text-slate-900 truncate">{t.title}</span>
                     </span>
                     <span className="text-[10px] text-slate-500 tabular-nums shrink-0">{t.rowCount} rows{t.columnCount ? ` · ${t.columnCount} cols` : ""}</span>
@@ -5128,8 +5128,8 @@ function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected
                 {fields.map((f) => {
                   const sample = String(samplePreview[f.header] ?? "");
                   return (
-                    <div key={f.header} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 transition-colors ${f.include ? (f.role === "domain" ? "border-[#8B2E3A]/50 bg-violet-50/40" : "border-slate-200 bg-white") : "border-slate-200 bg-slate-50/60 opacity-60"}`}>
-                      <button type="button" onClick={() => patchField(f.header, { include: !f.include })} className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${f.include ? "bg-[#8B2E3A] border-[#8B2E3A]" : "border-slate-300 bg-white"}`} aria-label={f.include ? "Exclude column" : "Include column"}>
+                    <div key={f.header} className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 transition-colors ${f.include ? (f.role === "domain" ? "border-[var(--select-border)] bg-violet-50/40" : "border-slate-200 bg-white") : "border-slate-200 bg-slate-50/60 opacity-60"}`}>
+                      <button type="button" onClick={() => patchField(f.header, { include: !f.include })} className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${f.include ? "bg-[var(--select-fill)] border-[var(--select-border)]" : "border-slate-300 bg-white"}`} aria-label={f.include ? "Exclude column" : "Include column"}>
                         {f.include && <Check size={10} className="text-white" strokeWidth={3} />}
                       </button>
                       <div className="min-w-0 w-[30%]">
@@ -5142,7 +5142,7 @@ function LeadConnectSheetModal({ actor, projectId, current, onClose, onConnected
                         <option value="number">Number</option>
                         <option value="url">URL</option>
                       </select>
-                      <select value={f.role} onChange={(e) => setFieldRole(f.header, e.target.value as SheetField["role"])} className={`px-2 py-1.5 text-[11.5px] font-semibold rounded-lg border focus:outline-none focus:border-[#8B2E3A] shrink-0 ${f.role === "domain" ? "border-[#8B2E3A] text-[#8B2E3A] bg-violet-50" : f.role === "company" ? "border-slate-300 text-slate-700 bg-slate-50" : "border-slate-200 bg-white text-slate-500"}`}>
+                      <select value={f.role} onChange={(e) => setFieldRole(f.header, e.target.value as SheetField["role"])} className={`px-2 py-1.5 text-[11.5px] font-semibold rounded-lg border focus:outline-none focus:border-[#8B2E3A] shrink-0 ${f.role === "domain" ? "border-[var(--select-border)] text-[var(--select)] bg-violet-50" : f.role === "company" ? "border-slate-300 text-slate-700 bg-slate-50" : "border-slate-200 bg-white text-slate-500"}`}>
                         <option value="none">Field</option>
                         <option value="domain">Domain ★</option>
                         <option value="company">Company</option>
@@ -5379,7 +5379,7 @@ function ManageColumnsModal({ actor, projectId, current, onClose, onSaved }: {
                       <p className="text-[12.5px] font-semibold truncate">{col.label}</p>
                       <p className="text-[10px] text-slate-500 truncate">type: {col.type}</p>
                     </div>
-                    <div className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ml-2 ${on ? "bg-[#8B2E3A] border-[#8B2E3A]" : "border-slate-300"}`}>
+                    <div className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ml-2 ${on ? "bg-[var(--select-fill)] border-[var(--select-border)]" : "border-slate-300"}`}>
                       {on && <Check size={10} className="text-white" strokeWidth={3} />}
                     </div>
                   </button>
@@ -5883,8 +5883,8 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
         {WIZARD_STEPS.map((s) => {
           const active = step === s.n; const done = step > s.n; const reachable = stepReachable(s.n);
           return (
-            <button key={s.n} disabled={!reachable} onClick={() => reachable && setStep(s.n)} className={`flex-1 min-w-[148px] inline-flex items-center gap-2 px-3 py-2 rounded-lg text-[12.5px] font-semibold transition-colors ${active ? "bg-[#8B2E3A] text-white" : done ? "text-[#8B2E3A] hover:bg-violet-50" : reachable ? "text-slate-600 hover:bg-slate-50" : "text-slate-300 cursor-not-allowed"}`}>
-              <span className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-bold shrink-0 ${active ? "bg-white text-[#8B2E3A]" : done ? "bg-[#8B2E3A] text-white" : "bg-slate-100 text-slate-400"}`}>{done ? <Check size={12} /> : s.n}</span>
+            <button key={s.n} disabled={!reachable} onClick={() => reachable && setStep(s.n)} className={`flex-1 min-w-[148px] inline-flex items-center gap-2 px-3 py-2 rounded-lg text-[12.5px] font-semibold transition-colors ${active ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : done ? "text-[#8B2E3A] hover:bg-violet-50" : reachable ? "text-slate-600 hover:bg-slate-50" : "text-slate-300 cursor-not-allowed"}`}>
+              <span className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-bold shrink-0 ${active ? "bg-white text-[var(--select)]" : done ? "bg-[#8B2E3A] text-white" : "bg-slate-100 text-slate-400"}`}>{done ? <Check size={12} /> : s.n}</span>
               <span className="truncate">{s.label}</span>
             </button>
           );
@@ -5976,7 +5976,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
                     const on = icpRoles.has(cat.label);
                     const cnt = roleCount[cat.label];
                     return (
-                      <button key={cat.label} onClick={() => toggleRole(cat.label)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold border ${on ? "border-[#8B2E3A] bg-violet-50 text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+                      <button key={cat.label} onClick={() => toggleRole(cat.label)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold border ${on ? "border-[var(--select-border)] bg-violet-50 text-[var(--select)]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
                         {on && <Check size={12} />} {cat.label}{hasAnyTitle && cnt != null ? <span className="text-[10.5px] text-slate-400">{cnt}</span> : null}
                       </button>
                     );
@@ -5999,7 +5999,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
                     {filteredTitleOptions.map((t) => {
                       const on = icpTitles.has(t.value);
                       return (
-                        <button key={t.value} onClick={() => toggleIcp(t.value)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold border ${on ? "border-[#8B2E3A] bg-violet-50 text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+                        <button key={t.value} onClick={() => toggleIcp(t.value)} className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[12px] font-semibold border ${on ? "border-[var(--select-border)] bg-violet-50 text-[var(--select)]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
                           {on && <Check size={12} />} {t.value} <span className="text-[10.5px] text-slate-400">{t.count}</span>
                         </button>
                       );
@@ -6039,7 +6039,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
               <table className="w-full border-collapse text-[12.5px]">
                 <thead><tr className="sticky top-0 bg-white z-10">
                   <th className="w-10 px-3 py-2.5 text-center border-b border-slate-200">
-                    <input type="checkbox" checked={allLeadsSelected} ref={(el) => { if (el) el.indeterminate = selectedLeads.size > 0 && !allLeadsSelected; }} onChange={toggleAllLeads} className="w-3.5 h-3.5 cursor-pointer accent-[#8B2E3A]" />
+                    <input type="checkbox" checked={allLeadsSelected} ref={(el) => { if (el) el.indeterminate = selectedLeads.size > 0 && !allLeadsSelected; }} onChange={toggleAllLeads} className="w-3.5 h-3.5 cursor-pointer accent-[var(--select)]" />
                   </th>
                   {["Full Name", "First Name", "Last Name", "Title", "Company", "Email", "LinkedIn"].map((h) => <th key={h} className="px-4 py-2.5 text-left text-[10px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200 whitespace-nowrap">{h}</th>)}
                 </tr></thead>
@@ -6051,7 +6051,7 @@ function WatchlistSection({ projectId, clientName, actorEmail, onOpenLead, isAdm
                     return (
                       <tr key={c.leadId || key || i} className={`${sel ? "bg-violet-50/40" : "hover:bg-slate-50/70"}`}>
                         <td className="w-10 px-3 py-2 text-center border-b border-slate-100">
-                          <input type="checkbox" disabled={!selectable} checked={sel} onChange={() => selectable && toggleLead(key)} className="w-3.5 h-3.5 cursor-pointer accent-[#8B2E3A] disabled:opacity-30" />
+                          <input type="checkbox" disabled={!selectable} checked={sel} onChange={() => selectable && toggleLead(key)} className="w-3.5 h-3.5 cursor-pointer accent-[var(--select)] disabled:opacity-30" />
                         </td>
                         <td className="px-4 py-2 border-b border-slate-100"><span className="font-semibold text-slate-800">{c.name || "—"}</span></td>
                         <td className="px-4 py-2 border-b border-slate-100 text-slate-600">{c.firstName || "—"}</td>

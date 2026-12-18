@@ -383,7 +383,7 @@ export default function LinkedInInboxView({ toast, apiPath = "/api/sdr/inbox/lin
             return (
               <li key={c.id}>
                 <button type="button" onClick={() => { setSelectedId(c.id); setUnreadIds((p) => { const n = new Set(p); n.delete(c.id); return n; }); }}
-                  className={cx("w-full text-left rounded-2xl border transition-colors overflow-hidden", on ? "bg-[#FAEFF1] border-[#F2B79A]" : "bg-white border-slate-200 hover:border-slate-300")}>
+                  className={cx("w-full text-left rounded-2xl border transition-colors overflow-hidden", on ? "bg-[var(--select-soft)] border-[#F2B79A]" : "bg-white border-slate-200 hover:border-slate-300")}>
                   <div className="flex gap-3 px-4 pt-4 pb-3">
                     <Photo src={c.avatar} name={c.name} size={44} />
                     <div className="min-w-0 flex-1">

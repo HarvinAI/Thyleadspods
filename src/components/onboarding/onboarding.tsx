@@ -132,7 +132,7 @@ export default function OnboardingDashboard() {
             <button
               key={s.key}
               onClick={() => setStageFilter(stageFilter === s.key ? "all" : s.key)}
-              className={`bg-white rounded-xl border p-3 text-left transition-colors hover:border-[#8B2E3A]/40 ${stageFilter === s.key ? "border-[#8B2E3A] ring-1 ring-[#8B2E3A]/20" : "border-slate-200"}`}
+              className={`bg-white rounded-xl border p-3 text-left transition-colors hover:border-[#8B2E3A]/40 ${stageFilter === s.key ? "border-[var(--select-border)] ring-1 ring-[var(--select-border)]" : "border-slate-200"}`}
             >
               <div className="flex items-center justify-between gap-1">
                 <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${STAGE_ACCENT[s.key]}`}>{s.shortLabel}</span>

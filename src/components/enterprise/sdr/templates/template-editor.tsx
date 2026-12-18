@@ -77,7 +77,7 @@ export default function TemplateEditor({ initial, projects, title, saveLabel, on
             <div className="mt-1 inline-flex flex-wrap rounded-xl border border-slate-200 p-1 bg-white gap-1">
               {channels.map((c) => (
                 <button key={c.key} type="button" onClick={() => set("channel", c.key)}
-                  className={cx("inline-flex items-center gap-2 h-8 px-3 rounded-lg text-[13px] font-semibold", d.channel === c.key ? "bg-[#FAEFF1] text-[#8B2E3A]" : "text-slate-600 hover:bg-slate-50")}>
+                  className={cx("inline-flex items-center gap-2 h-8 px-3 rounded-lg text-[13px] font-semibold", d.channel === c.key ? "bg-[var(--select-soft)] text-[var(--select)]" : "text-slate-600 hover:bg-slate-50")}>
                   {c.icon}{c.label}
                 </button>
               ))}
@@ -131,7 +131,7 @@ export default function TemplateEditor({ initial, projects, title, saveLabel, on
           <span className="text-[12.5px] font-semibold text-slate-700 mr-1">Status</span>
           {(["active", "draft"] as const).map((s) => (
             <button key={s} type="button" onClick={() => set("status", s)}
-              className={cx("h-8 px-3 rounded-lg border text-[12.5px] font-semibold", d.status === s ? "border-[#8B2E3A] bg-[#FAEFF1] text-[#8B2E3A]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
+              className={cx("h-8 px-3 rounded-lg border text-[12.5px] font-semibold", d.status === s ? "border-[var(--select-border)] bg-[var(--select-soft)] text-[var(--select)]" : "border-slate-200 text-slate-600 hover:bg-slate-50")}>
               {s === "active" ? "Active" : "Draft"}
             </button>
           ))}

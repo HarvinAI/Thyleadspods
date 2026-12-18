@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarDays, CheckCircle2, Circle, Loader2, MessageSquare, Pencil, Plus, Sparkles, X } from "lucide-react";
+import { CalendarDays, CheckCircle2, Circle, Loader2, MessageSquare, Pencil, Plus, X, GraduationCap, Lightbulb } from "lucide-react";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import CoachingPlanModal from "./coaching-plan-modal";
 import { coachingSend, fmtDay, progressOf, useCoaching, type CoachingPlan } from "./coaching-data";
@@ -42,7 +42,7 @@ export function PlanRow({ plan, showMember, onOpen }: { plan: CoachingPlan; show
             {showMember && <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">{plan.memberRole === "ae" ? "AE" : "SDR"}</span>}
             <StatusPill status={plan.status} />
           </div>
-          <p className="text-[13px] text-slate-700 mt-0.5 truncate"><Sparkles size={12} className="inline text-violet-500 mr-1 -mt-0.5" />{plan.skill}</p>
+          <p className="text-[13px] text-slate-700 mt-0.5 truncate"><GraduationCap size={12} className="inline text-violet-500 mr-1 -mt-0.5" />{plan.skill}</p>
           <div className="mt-2"><Progress plan={plan} /></div>
           <p className={cx("mt-1.5 text-[11.5px] inline-flex items-center gap-1", overdue(plan) ? "text-rose-600 font-semibold" : "text-slate-400")}>
             <CalendarDays size={11} /> Review {fmtDay(plan.reviewDate)}{overdue(plan) ? " · Overdue" : ""}
@@ -224,7 +224,7 @@ export default function CoachingPlans({ mode, member, presetMember, title = "Coa
   return (
     <section className={cx("bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.04)] p-5", className)}>
       <div className="flex items-center justify-between gap-3 mb-3">
-        <h3 className="text-[15px] font-bold text-slate-900 inline-flex items-center gap-2"><Sparkles size={16} className="text-violet-600" />{title}</h3>
+        <h3 className="text-[15px] font-bold text-slate-900 inline-flex items-center gap-2"><Lightbulb size={16} className="text-violet-600" />{title}</h3>
         <div className="flex items-center gap-2">
           {all.length > 0 && (
             <select value={filter} onChange={(e) => setFilter(e.target.value as "active" | "all")} className="h-8 px-2 rounded-lg border border-slate-200 text-[12px] text-slate-600 bg-white">

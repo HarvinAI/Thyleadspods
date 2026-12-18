@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { CreditCard, Phone, ShieldCheck, Sparkles, User, Users } from "lucide-react";
+import { CreditCard, Phone, ShieldCheck, User, Users, GraduationCap } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { useAuth } from "@/lib/auth-context";
@@ -22,7 +22,7 @@ const TABS: Array<{ key: TabKey; label: string; icon: LucideIcon | "linkedin" }>
   { key: "aes", label: "My AEs", icon: Users },
   { key: "numbers", label: "My numbers", icon: Phone },
   { key: "linkedin", label: "My LinkedIn accounts", icon: "linkedin" },
-  { key: "coaching", label: "My coaching", icon: Sparkles },
+  { key: "coaching", label: "My coaching", icon: GraduationCap },
 ];
 
 function isTab(v: string | null): v is TabKey {
@@ -86,7 +86,7 @@ function ProfileInner() {
             return (
               <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => go(t.key)}
                 className={cx("relative flex-1 inline-flex items-center justify-center gap-2.5 px-6 py-5 text-[15px] whitespace-nowrap transition-colors",
-                  on ? "text-[#8B2E3A] font-semibold" : "text-slate-700 hover:text-slate-900")}>
+                  on ? "text-[var(--select)] font-semibold" : "text-slate-700 hover:text-slate-900")}>
                 {t.icon === "linkedin" ? <LinkedinMark size={19} /> : <t.icon size={20} strokeWidth={1.8} />}
                 {t.label}
                 {on && <span className="absolute left-3 right-3 bottom-0 h-[2.5px] bg-[#8B2E3A] rounded" />}

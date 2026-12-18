@@ -354,7 +354,7 @@ export default function HrLetters() {
               if (def.type === "check") {
                 return (
                   <label key={def.key} className="flex items-center gap-2 text-sm text-slate-700">
-                    <input type="checkbox" checked={Boolean(f[def.key])} onChange={(e) => set(def.key, e.target.checked as never)} className="accent-[#8B2E3A]" />
+                    <input type="checkbox" checked={Boolean(f[def.key])} onChange={(e) => set(def.key, e.target.checked as never)} className="accent-[var(--select)]" />
                     {def.label}
                   </label>
                 );
@@ -380,7 +380,7 @@ export default function HrLetters() {
 
             {kind !== "email" && (
               <label className="flex items-center gap-2 pt-1 text-sm text-slate-700">
-                <input type="checkbox" checked={withSign} onChange={(e) => setWithSign(e.target.checked)} className="accent-[#8B2E3A]" />
+                <input type="checkbox" checked={withSign} onChange={(e) => setWithSign(e.target.checked)} className="accent-[var(--select)]" />
                 Add signature and company seal
               </label>
             )}
