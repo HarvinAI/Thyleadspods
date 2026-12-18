@@ -19,7 +19,7 @@ const TEXT_FIELDS = "kw_txtm,spec_txtm,ind_txtm,site_txtm,about_txtm";
 const FL = "id,name_s,domain_s,industry_s,hq_country_s,emp_i,emp_eff_i,linkedin_s,tech_lc_ss,kw_txtm,spec_txtm,site_txtm,about_txtm,ind_txtm";
 const AI_CHECK_LIMIT = 1000;
 const AI_CHUNK = 25;
-const AI_PARALLEL = 10;
+const AI_PARALLEL = 6;
 const POOL_TTL_MS = 24 * 3600_000;
 const quote = (t: string) => `"${String(t).replace(/["\\]/g, " ").trim()}"`;
 
@@ -209,27 +209,30 @@ async function aiCheck(fp: Fingerprint, list: Candidate[], rejected: string[] = 
   const parts: Candidate[][] = [];
   for (let i = 0; i < list.length; i += AI_CHUNK) parts.push(list.slice(i, i + AI_CHUNK));
   const brief = [seedBrief(fp), rejected.length ? `The user rejected these as NOT look-alikes; answer "no" for companies like them:\n${rejected.join("\n")}` : ""].filter(Boolean).join("\n\n");
-  for (let i = 0; i < parts.length; i += AI_PARALLEL) {
-    await Promise.all(parts.slice(i, i + AI_PARALLEL).map(async (part) => {
+  const failed: Candidate[][] = [];
+  const run = async (part: Candidate[], retry: boolean) => {
       const user = `SEED COMPANY:\n${brief}\n\nCANDIDATES:\n${JSON.stringify(part.map((c) => ({ domain: c.domain, name: c.name, industry: c.industry, about: c.about })))}`;
       const j = await askJson(CHECK_SYSTEM, user, 3000).catch(() => null);
       const rows = Array.isArray(j?.results) ? (j!.results as Array<Record<string, unknown>>) : [];
+      if (!rows.length) { if (!retry) failed.push(part); else console.warn(`[lookalike] AI check failed twice for ${part.length} candidates of ${fp.domain}`); return; }
       for (const r of rows) {
         const d = normalizeDomain(String(r.domain || ""));
         if (!d) continue;
         const v = String(r.verdict || "").toLowerCase();
         out.set(d, { verdict: v === "yes" ? "yes" : v === "no" ? "no" : "partly", match: Math.max(0, Math.min(100, Number(r.match) || 0)), reason: String(r.reason || "").slice(0, 120) });
       }
-    }));
-  }
+  };
+  for (let i = 0; i < parts.length; i += AI_PARALLEL) await Promise.all(parts.slice(i, i + AI_PARALLEL).map((part) => run(part, false)));
+  for (const part of failed) await run(part, true);
   return out;
 }
 
 const ruleReason = (c: Candidate) => (c.hits.length ? `Matches ${c.hits.slice(0, 3).join(", ")}` : c.industry ? `Same space: ${c.industry}` : "");
 
-async function extendAccepted(fp: Fingerprint, pool: PoolDoc, want: number, checkAll = false): Promise<void> {
-  while (pool.accepted.length < want && pool.cursor < pool.candidates.length) {
-    const need = want - pool.accepted.length;
+async function extendAccepted(fp: Fingerprint, pool: PoolDoc, want: number, checkAll = false): Promise<Accepted[]> {
+  const unsaved: Accepted[] = [];
+  while (pool.accepted.length + unsaved.length < want && pool.cursor < pool.candidates.length) {
+    const need = want - pool.accepted.length - unsaved.length;
     const checking = checkAll || pool.accepted.length < AI_CHECK_LIMIT;
     const take = checking ? Math.min(pool.candidates.length - pool.cursor, Math.max(AI_CHUNK, Math.ceil(need * 1.5 / AI_CHUNK) * AI_CHUNK)) : need;
     const slice = pool.candidates.slice(pool.cursor, pool.cursor + take);
@@ -242,13 +245,16 @@ async function extendAccepted(fp: Fingerprint, pool: PoolDoc, want: number, chec
     const batch: Accepted[] = [];
     for (const c of slice) {
       const v = verdicts.get(c.domain);
-      if (!v) { batch.push({ domain: c.domain, match: Math.round(c.score * 0.8), reason: ruleReason(c), verdict: "unchecked" }); continue; }
+      if (!v) { unsaved.push({ domain: c.domain, match: Math.round(c.score * 0.8), reason: ruleReason(c), verdict: "unchecked" }); continue; }
       if (v.verdict === "no" || (v.verdict === "partly" && v.match < 40)) continue;
       batch.push({ domain: c.domain, match: Math.round(0.4 * c.score + 0.6 * v.match), reason: v.reason || ruleReason(c), verdict: v.verdict });
     }
     batch.sort((a, b) => b.match - a.match);
     pool.accepted.push(...batch);
+    if (verdicts.size === 0) { pool.cursor -= slice.length; break; }
   }
+  unsaved.sort((a, b) => b.match - a.match);
+  return unsaved;
 }
 
 export async function fingerprintForSeed(seed: LookalikeSeed): Promise<Fingerprint | null> {
@@ -273,6 +279,7 @@ export async function findLookalikes(seedIn: LookalikeSeed, opts: LookalikeOptio
   const all = await hasUnlimitedLookalikes(opts.companyId);
   const key = poolKey(fp, opts, removed, all);
   let pool = await Pool.findOne({ key }).lean<PoolDoc | null>();
+  if (pool && pool.accepted.some((x, i) => x.verdict === "unchecked" && (all || i < AI_CHECK_LIMIT))) pool = { ...pool, accepted: [], cursor: 0 };
   if (!pool) {
     const g = await gatherCandidates(fp, opts, removed, all);
     pool = { key, candidates: g.list, accepted: [], cursor: 0, total: g.total, rejected: g.rejected };
@@ -280,12 +287,12 @@ export async function findLookalikes(seedIn: LookalikeSeed, opts: LookalikeOptio
   const offset = Math.max(0, opts.offset || 0);
   const limit = Math.min(1000, Math.max(1, opts.limit || 25));
   const before = pool.accepted.length;
-  await extendAccepted(fp, pool, offset + limit, all);
+  const unsaved = await extendAccepted(fp, pool, offset + limit, all);
   if (pool.accepted.length !== before || pool.cursor === 0) {
     await Pool.updateOne({ key }, { $set: { candidates: pool.candidates, accepted: pool.accepted, cursor: pool.cursor, total: pool.total, rejected: pool.rejected || [] }, $setOnInsert: { createdAt: new Date() } }, { upsert: true }).catch(() => undefined);
   }
   const byDomain = new Map(pool.candidates.map((c) => [c.domain, c]));
-  const page = pool.accepted.slice(offset, offset + limit);
+  const page = [...pool.accepted, ...unsaved].slice(offset, offset + limit);
   const left = pool.candidates.length - pool.cursor;
   const passRate = pool.cursor ? pool.accepted.length / pool.cursor : 0.6;
   return {

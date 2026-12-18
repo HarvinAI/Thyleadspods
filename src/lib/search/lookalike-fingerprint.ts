@@ -144,9 +144,11 @@ async function ask(system: string, user: string, maxTokens: number, model: strin
       const j = parseJson(r.text);
       if (j) return j;
     }
+    console.warn(`[lookalike] gemini ${model} failed: ${(r.error || "unparseable reply").slice(0, 200)}`);
   }
-  if (!isLlmLive()) return null;
+  if (!isLlmLive()) { console.warn("[lookalike] no fallback model available"); return null; }
   const out = await llm({ system, user, jsonOnly: true, maxTokens, mockOutput: "{}", model: "haiku", timeoutMs: 40_000 });
+  if (out.error || !out.isLive) console.warn(`[lookalike] haiku fallback failed: ${String(out.error || "not live").slice(0, 200)}`);
   return out.error || !out.isLive ? null : parseJson(out.text);
 }
 
