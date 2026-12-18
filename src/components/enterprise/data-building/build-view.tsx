@@ -1036,7 +1036,7 @@ function LeadDetailsModal({ run, count, free, profile, onClose, onSubmit }: { ru
           <span className="text-[12.5px] text-slate-500">Up to {(count * per).toLocaleString()} leads · finding leads is free</span>
           <div className="flex gap-2">
             <Btn onClick={onClose}>Cancel</Btn>
-            <Btn variant="primary" onClick={submit} icon={<Users size={15} />}>Find leads</Btn>
+            <Btn variant="primary" onClick={submit} icon={<Users size={15} />}>Find people</Btn>
           </div>
         </footer>
       </div>
