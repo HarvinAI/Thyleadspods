@@ -27,9 +27,9 @@ import { detectTechnologies } from "@/lib/techscan";
 import { blitzCompany, blitzPerson, blitzReady } from "@/lib/enterprise/blitz";
 import { findLookalikes } from "@/lib/search/lookalike";
 import type { FingerprintEdits } from "@/lib/search/lookalike-fingerprint";
-import { countryCodesOf, geographyOf } from "@/lib/search/harvest-criteria";
+import { countryCodesOf, criteriaFrom, geographyOf, type IcpLike } from "@/lib/search/harvest-criteria";
 import { cityMatches } from "@/lib/enterprise/place-resolve";
-import { solrConfigured, solrFactsByDomain, staffAvoided, staffMatches, type DomainFacts } from "@/lib/search/solr";
+import { searchSolr, solrConfigured, solrFactsByDomain, staffAvoided, staffMatches, type DomainFacts } from "@/lib/search/solr";
 import { countryCode, countryName } from "@/lib/enterprise/countries";
 import { fitScore, profileSimilarity } from "@/lib/enterprise/fit-score";
 
@@ -864,6 +864,43 @@ async function continueDiscovery(run: Run, t: Task) {
 
 const LOOKALIKE_STEP = 200;
 
+const searchesPlaces = (run: Run) => run.journey === "generate" && !lookalikeOf(run) && solrConfigured() && geographyOf(includedLocations(run.icp)).places.length > 0;
+
+async function placeBatch(run: Run, t: Task) {
+  const state = (unpackState(run.discoverState) || {}) as { solrOffset?: number };
+  const offset = Number(state.solrOffset) || 0;
+  const first = offset === 0 && (run.counts.discovered || 0) === 0;
+  const room = await isFreePlan(run.companyId) ? Math.max(1, FREE_PLAN.discoverAccounts - (run.counts.discovered || 0)) : DISCOVER_BATCH;
+  const limit = Math.max(1, Math.min(room, testLimits().discover_limit ?? (first ? FIRST_CHUNK : DISCOVER_BATCH)));
+  t.attempts += 1;
+  const criteria = criteriaFrom(run.icp as unknown as IcpLike);
+  criteria.excludeJunk = true;
+  let out: Awaited<ReturnType<typeof searchSolr>>;
+  try {
+    out = await searchSolr(criteria, offset, limit);
+  } catch (e) {
+    t.error = e instanceof Error ? e.message : String(e);
+    if (t.attempts >= 3) { t.status = "error"; t.endedAt = new Date(); run.errors.push(`fresh: ${t.error}`); }
+    return;
+  }
+  run.counts.searched = (run.counts.searched || 0) + out.hits.length;
+  run.discoverState = { solrOffset: offset + out.hits.length, via: "solr-place" };
+  run.discoverExhausted = out.hits.length < limit;
+  run.discoverTotal = Math.max(run.discoverTotal || 0, out.total ?? out.atLeast ?? 0);
+  await BuildRun.updateOne({ id: run.id }, { $set: { discoverState: packState(run.discoverState), discoverExhausted: run.discoverExhausted, discoverTotal: run.discoverTotal } });
+  if (out.hits.length === 0) { t.status = "done"; t.endedAt = new Date(); t.progress = ""; return; }
+  const companies: LeadgenCompany[] = out.hits.map((h, i) => ({
+    company_name: h.name, domain: h.domain, industry: h.industry || null, employee_count: h.employees,
+    location: [h.city, h.country ? countryName(h.country) : ""].filter(Boolean).join(", ") || null,
+    profile_estimated: true, company_linkedin: h.linkedinUrl || null,
+    score: Math.max(1, 100 - Math.floor((offset + i) / 10)),
+  }));
+  t.status = "running"; t.startedAt = t.startedAt || new Date();
+  await applyResults(run, t, [], companies);
+  await continueDiscovery(run, t);
+  t.status = "done"; t.endedAt = new Date(); t.progress = "";
+}
+
 async function chargeLookalike(run: Run, n: number): Promise<number> {
   if (n <= 0) return 0;
   if (await hasUnlimitedLookalikes(run.companyId)) return n;
@@ -1581,6 +1618,7 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
   if (t.status === "pending" && t.kind === "leads" && blitzLeadsReady()) return blitzLeadTask(run, t);
   if (t.status === "pending") {
     if (t.kind === "fresh" && lookalikeOf(run)) return lookalikeBatch(run, t);
+    if (t.kind === "fresh" && searchesPlaces(run)) return placeBatch(run, t);
     const keep = await affordable(run, t);
     if (!keep) { t.status = "done"; t.endedAt = new Date(); t.error = "credits"; if (t.kind === "fresh") run.counts.creditsShort = (run.counts.creditsShort || 0) + 1; return; }
     t.domains = keep;
