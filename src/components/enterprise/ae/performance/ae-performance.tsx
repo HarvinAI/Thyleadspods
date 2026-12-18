@@ -242,10 +242,10 @@ export default function AePerformance() {
 
             <div className="grid gap-5 @min-[1100px]:grid-cols-[1.15fr_0.9fr_0.95fr_1fr]">
               <Panel title="Closed won and win rate trend">
-                <ChartLegend items={[{ label: "Closed won revenue (₹L)", color: "#A23B4A" }, { label: "Win rate (%)", color: "#1E293B" }]} />
+                <ChartLegend items={[{ label: "Closed won revenue (₹L)", color: "#A23B4A" }, { label: "Win rate (%)", color: "var(--color-slate-800)" }]} />
                 <div className="mt-3">
                   <BarChart labels={data.trend.map((t) => t.label)} series={[{ name: "Revenue", color: "#A23B4A", values: data.trend.map((t) => Math.round((t.revenue / 1e5) * 10) / 10) }]}
-                    unit="" height={210} line={{ color: "#1E293B", values: data.trend.map((t) => t.winRate), max: maxRate, unit: "%" }} />
+                    unit="" height={210} line={{ color: "var(--color-slate-800)", values: data.trend.map((t) => t.winRate), max: maxRate, unit: "%" }} />
                 </div>
               </Panel>
 

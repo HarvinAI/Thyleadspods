@@ -81,17 +81,17 @@ export default function HeadMeetingsBooked() {
               title={<span className="text-[18px]">Meetings booked trend</span>}
               action={<ChartLegend items={[
                 { label: "Meetings booked", color: "#3B82F6", kind: "square" },
-                { label: "Target", color: "#DBEAFE", kind: "square" },
-                { label: "Conversion (contacted to meeting)", color: "#0F172A", kind: "line" },
+                { label: "Target", color: "var(--color-blue-100)", kind: "square" },
+                { label: "Conversion (contacted to meeting)", color: "var(--color-slate-900)", kind: "line" },
               ]} />}
             >
               <BarChart
                 labels={data.trend.map((t) => t.label)}
                 series={[
                   { name: "Meetings booked", color: "#3B82F6", values: data.trend.map((t) => t.booked) },
-                  { name: "Target", color: "#DBEAFE", values: data.trend.map((t) => Math.round(t.target)) },
+                  { name: "Target", color: "var(--color-blue-100)", values: data.trend.map((t) => Math.round(t.target)) },
                 ]}
-                line={{ color: "#0F172A", values: data.trend.map((t) => t.conversion ?? 0), max: Math.max(8, ...data.trend.map((t) => Math.ceil(t.conversion ?? 0) + 2)), unit: "%" }}
+                line={{ color: "var(--color-slate-900)", values: data.trend.map((t) => t.conversion ?? 0), max: Math.max(8, ...data.trend.map((t) => Math.ceil(t.conversion ?? 0) + 2)), unit: "%" }}
                 height={300}
               />
             </Card>

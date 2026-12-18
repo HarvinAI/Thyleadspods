@@ -320,7 +320,11 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
   const remove = (v: string) => setAll(without(value, v), without(exc, v));
   const needle = q.trim().toLowerCase();
   const alt = needle && resolve ? resolve(q).trim().toLowerCase() : "";
-  const list = options.filter((o) => !needle || o.toLowerCase().includes(needle) || (alt && o.toLowerCase() === alt)).slice(0, 400);
+  const matches = options.filter((o) => !needle || o.toLowerCase().includes(needle) || (alt && o.toLowerCase() === alt));
+  const list = matches.slice(0, 400);
+  const selectable = matches.filter((o) => o.trim().toLowerCase() !== "any" && !has(o));
+  const selectAll = () => { setAll([...value.filter((v) => v.trim().toLowerCase() !== "any"), ...selectable], exc.filter((v) => !selectable.some((o) => same(o, v)))); setQ(""); input.current?.focus(); };
+  const shown = value.length > 12 ? value.slice(0, 10) : value;
   const canAdd = !!needle && !options.some((o) => o.toLowerCase() === needle || (alt && o.toLowerCase() === alt)) && !has(q);
   const rows = (canAdd ? 1 : 0) + list.length;
   useEffect(() => { if (open) menu.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" }); }, [active, open]);
@@ -330,12 +334,15 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
       <div onClick={() => { setOpen(true); input.current?.focus(); }}
         className={cx("min-h-[40px] w-full flex flex-wrap items-center gap-1.5 pl-2 pr-9 py-1.5 rounded-lg border bg-white cursor-text transition-colors",
           open ? "border-[#8B2E3A] ring-2 ring-[#8B2E3A]/15" : invalid ? "border-rose-300" : "border-slate-200 hover:border-slate-300")}>
-        {value.map((v) => (
+        {shown.map((v) => (
           <span key={v} className="inline-flex items-center gap-1 h-6 pl-2 pr-1 rounded-md bg-[#8B2E3A]/10 text-[#70232E] text-[12.5px] font-medium">
             {v}
             <button type="button" aria-label={`Remove ${v}`} onClick={(e) => { e.stopPropagation(); remove(v); }} className="p-0.5 rounded text-[#8B2E3A]/70 hover:text-[#70232E] hover:bg-[#8B2E3A]/15"><X size={12} /></button>
           </span>
         ))}
+        {shown.length < value.length && (
+          <span className="inline-flex items-center h-6 px-2 rounded-md bg-[#8B2E3A]/10 text-[#70232E] text-[12.5px] font-semibold" title={value.slice(shown.length).join(", ")}>+{(value.length - shown.length).toLocaleString()} more</span>
+        )}
         {exc.map((v) => (
           <span key={`x-${v}`} title={`Excluded: ${v}`} className="inline-flex items-center gap-1 h-6 pl-2 pr-1 rounded-md bg-slate-100 border border-dashed border-slate-300 text-slate-600 text-[12.5px] font-medium">
             {v}<span className="ml-0.5 text-[11px] font-semibold text-slate-500">Excluded</span>
@@ -361,7 +368,8 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
           <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-3 py-2 text-[12px] text-slate-500">
             <Search size={13} className="text-slate-400" />
             <span className="min-w-0 flex-1 truncate">{needle ? `${list.length.toLocaleString()} match${list.length === 1 ? "" : "es"} for “${q.trim()}”` : `${options.length.toLocaleString()} options · type to search`}</span>
-            {all.length > 0 && <button type="button" onClick={() => setAll([], [])} className="shrink-0 font-medium text-[#8B2E3A] hover:underline">Clear {all.length}</button>}
+            {options.length > 1 && selectable.length > 0 && (needle || selectable.length <= 1000) && <button type="button" onClick={selectAll} className="shrink-0 font-medium text-[#8B2E3A] hover:underline">{needle ? `Select ${selectable.length.toLocaleString()} match${selectable.length === 1 ? "" : "es"}` : "Select all"}</button>}
+            {all.length > 0 && <button type="button" onClick={() => setAll([], [])} className="shrink-0 font-medium text-[#8B2E3A] hover:underline">Clear {all.length.toLocaleString()}</button>}
           </div>
           <div role="listbox" aria-multiselectable className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
             {canAdd && (
