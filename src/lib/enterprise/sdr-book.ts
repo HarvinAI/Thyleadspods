@@ -15,6 +15,7 @@ import type { SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { cleanCompanyName, cleanPersonName } from "@/lib/enterprise/normalize";
 import { markStale } from "@/lib/enterprise/db-warm";
 import { invalidateShared, lockShared, readShared, unlockShared, writeShared } from "@/lib/enterprise/shared-book";
+import { capMap, guardMap, relieve } from "@/lib/mem-guard";
 
 export type AccountStage = "Not Started" | "In Sequence" | "In Campaign" | "Engaged" | "Meeting Booked";
 export const ACCOUNT_STAGES: AccountStage[] = ["Not Started", "In Sequence", "In Campaign", "Engaged", "Meeting Booked"];
@@ -159,7 +160,7 @@ function emailDomain(email: string): string {
 
 const TTL_MS = 20_000;
 const STALE_MS = 24 * 60 * 60_000;
-const CACHE = new Map<string, { at: number; value: unknown }>();
+const CACHE = guardMap("sdrBook", new Map<string, { at: number; value: unknown }>());
 const LOADING = new Map<string, Promise<unknown>>();
 
 function reload<T>(key: string, load: () => Promise<T>): Promise<T> {
@@ -167,11 +168,10 @@ function reload<T>(key: string, load: () => Promise<T>): Promise<T> {
   if (running) return running as Promise<T>;
   const started = Date.now();
   const p = load().then((value) => {
+    CACHE.delete(key);
     CACHE.set(key, { at: Date.now(), value });
-    if (CACHE.size > 200) {
-      const oldest = Array.from(CACHE.entries()).sort((a, b) => a[1].at - b[1].at)[0];
-      if (oldest) CACHE.delete(oldest[0]);
-    }
+    capMap(CACHE, 40);
+    relieve();
     void writeShared(key, started, value);
     return value;
   }).finally(() => { LOADING.delete(key); });
@@ -200,7 +200,7 @@ function refresh<T>(key: string, load: () => Promise<T>) {
     }
     const s = await sharedOnce(key);
     const cur = CACHE.get(key);
-    if (s && (!cur || s.at > cur.at)) CACHE.set(key, { at: s.at, value: s.value });
+    if (s && (!cur || s.at > cur.at)) { CACHE.set(key, { at: s.at, value: s.value }); relieve(); }
   })().catch(() => undefined).finally(() => REFRESHING.delete(key));
 }
 
@@ -208,7 +208,7 @@ export async function cachedBook<T>(key: string, fresh: boolean, load: () => Pro
   let hit = CACHE.get(key);
   if (!fresh && !hit && !LOADING.has(key)) {
     const s = await sharedOnce(key);
-    if (s && !CACHE.has(key)) CACHE.set(key, { at: s.at, value: s.value });
+    if (s && !CACHE.has(key)) { CACHE.set(key, { at: s.at, value: s.value }); relieve(); }
     hit = CACHE.get(key);
   }
   if (!fresh && hit) {

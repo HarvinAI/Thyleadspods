@@ -5,6 +5,7 @@ import UserModel from "@/lib/models/user";
 import { RevealRecord } from "@/lib/models/reveal-credits";
 import ContactDirectory from "@/lib/models/contact-directory";
 import { BuildRun } from "@/lib/models/build-run";
+import { capMap } from "@/lib/mem-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,40 @@ function tally(recs: Rec[], kind: "email" | "phone", statuses: Map<string, strin
   return t;
 }
 
+const LOADED = new Map<string, { at: number; value: Promise<{ groups: Rec[][]; counts: Record<Origin, number> }> }>();
+const LOADED_MS = 30_000;
+
+function loadGroups(companyId: string, scope: { actor?: string }, tab: "email" | "phone", origin: Origin) {
+  const key = `${companyId}|${scope.actor || "*"}|${tab}|${origin}`;
+  const hit = LOADED.get(key);
+  if (hit && Date.now() - hit.at < LOADED_MS) return hit.value;
+  const value = (async () => {
+    const since = new Date(Date.now() - 365 * 86_400_000);
+    const originMatch = origin === "app" ? { origin: { $nin: ["extension", "list"] } } : { origin };
+    const recs = await RevealRecord.find({ companyId, kind: tab, createdAt: { $gte: since }, ...scope, ...originMatch })
+      .sort({ createdAt: -1 }).limit(20_000).select("kind status value credits origin actor name title company domain linkedin createdAt").lean<Rec[]>();
+    const counts: Record<Origin, number> = { app: 0, extension: 0, list: 0 };
+    const byOrigin = await RevealRecord.aggregate<{ _id: string; n: number }>([
+      { $match: { companyId, kind: tab, createdAt: { $gte: since }, ...scope } },
+      { $group: { _id: "$origin", n: { $sum: 1 } } },
+    ]);
+    for (const o of byOrigin) counts[originOf({ origin: o._id })] += o.n;
+
+    const groups: Rec[][] = [];
+    for (const r of recs) {
+      const g = groups[groups.length - 1];
+      const last = g?.[g.length - 1];
+      if (g && last && last.actor === r.actor && last.createdAt.getTime() - r.createdAt.getTime() <= GAP_MS) g.push(r);
+      else groups.push([r]);
+    }
+    return { groups, counts };
+  })();
+  LOADED.set(key, { at: Date.now(), value });
+  value.catch(() => { if (LOADED.get(key)?.value === value) LOADED.delete(key); });
+  capMap(LOADED, 40);
+  return value;
+}
+
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const me = await enterpriseActor(sp.get("actor") || "");
@@ -77,24 +112,7 @@ export async function GET(req: NextRequest) {
   }
 
   const origin = (ORIGINS as readonly string[]).includes(sp.get("origin") || "") ? (sp.get("origin") as Origin) : "app";
-  const since = new Date(Date.now() - 365 * 86_400_000);
-  const originMatch = origin === "app" ? { origin: { $nin: ["extension", "list"] } } : { origin };
-  const recs = await RevealRecord.find({ companyId: me.companyId, kind: tab, createdAt: { $gte: since }, ...scope, ...originMatch })
-    .sort({ createdAt: -1 }).limit(20_000).select("kind status value credits origin actor name title company domain linkedin createdAt").lean<Rec[]>();
-  const counts: Record<Origin, number> = { app: 0, extension: 0, list: 0 };
-  const byOrigin = await RevealRecord.aggregate<{ _id: string; n: number }>([
-    { $match: { companyId: me.companyId, kind: tab, createdAt: { $gte: since }, ...scope } },
-    { $group: { _id: "$origin", n: { $sum: 1 } } },
-  ]);
-  for (const o of byOrigin) counts[originOf({ origin: o._id })] += o.n;
-
-  const groups: Rec[][] = [];
-  for (const r of recs) {
-    const g = groups[groups.length - 1];
-    const last = g?.[g.length - 1];
-    if (g && last && last.actor === r.actor && last.createdAt.getTime() - r.createdAt.getTime() <= GAP_MS) g.push(r);
-    else groups.push([r]);
-  }
+  const { groups, counts } = await loadGroups(me.companyId, scope, tab, origin);
 
   if (sp.get("view") === "contacts") {
     const at = Number(sp.get("index"));

@@ -1,9 +1,10 @@
 import { connectDB } from "@/lib/mongodb";
 import SmartleadCache from "@/lib/models/smartlead-cache";
+import { capMap, guardMap, relieve } from "@/lib/mem-guard";
 
 type CacheRecord = { value: unknown; expiresAt: number };
 
-const memory = new Map<string, CacheRecord>();
+const memory = guardMap("routeCache", new Map<string, CacheRecord>(), 0);
 const inFlight = new Map<string, Promise<unknown>>();
 
 export type CachedResponse<T> = {
@@ -38,7 +39,7 @@ function refresh<T>(key: string, opts: CachedResponseOptions<T>): Promise<T> {
   const p = (async () => {
     try {
       const data = await opts.compute();
-      memory.set(key, { value: data, expiresAt: Date.now() + opts.ttlMs });
+      memory.set(key, { value: data, expiresAt: Date.now() + opts.ttlMs }); capMap(memory, 500); relieve();
       await persist(key, data);
       return data;
     } finally {

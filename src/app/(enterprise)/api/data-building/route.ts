@@ -6,6 +6,7 @@ import { nameParts } from "@/lib/enterprise/person-name";
 import { moreMatcher, moreOptions } from "@/lib/enterprise/lead-more-filters";
 import { splitTitles, titleMatcher, titleSuggestions } from "@/lib/enterprise/title-suggest";
 import { activeActors, markStale, noteActive, trackStale } from "@/lib/enterprise/db-warm";
+import { capMap, guardMap, relieve } from "@/lib/mem-guard";
 import { bumpResponses, cacheable, refreshResponse, sharedResponse } from "@/lib/enterprise/db-response-cache";
 import { cleanCompanyName } from "@/lib/enterprise/normalize";
 import { ACCOUNT_FIELDS, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
@@ -468,7 +469,7 @@ function leadMatcher(sp: URLSearchParams, q: string, universe: Map<string, Unive
   };
 }
 
-const LEAD_ACCOUNT_ROWS = new Map<string, { at: number; rowBy: Map<string, FilterRow>; facets: ReturnType<typeof facetsExcludingSelf> }>();
+const LEAD_ACCOUNT_ROWS = guardMap("leadAccountRows", new Map<string, { at: number; rowBy: Map<string, FilterRow>; facets: ReturnType<typeof facetsExcludingSelf> }>());
 const LEAD_ACCOUNT_ROWS_MS = 30_000;
 const LEAD_ROWS_REFRESHING = new Set<string>();
 
@@ -483,7 +484,7 @@ async function leadAccountFilter(me: SdrIdentity, universe: Map<string, Universe
     for (const k of keys) { const u = universe.get(k); if (u) built.set(k, accountFilterRow(u, dv.get(k) || {}, fitBy.get(k) ?? null)); }
     const next = { at: Date.now(), rowBy: built, facets: facetsExcludingSelf(Array.from(built.values()), {}) };
     LEAD_ACCOUNT_ROWS.set(memoKey, next);
-    if (LEAD_ACCOUNT_ROWS.size > 100) { const first = LEAD_ACCOUNT_ROWS.keys().next().value; if (first) LEAD_ACCOUNT_ROWS.delete(first); }
+    capMap(LEAD_ACCOUNT_ROWS, 12); relieve();
     return next;
   };
   let memo = fresh ? undefined : LEAD_ACCOUNT_ROWS.get(memoKey);
@@ -555,13 +556,13 @@ type CandidateBase = {
   summary: Awaited<ReturnType<typeof summary>>;
 };
 
-const CANDIDATE_BASE = new Map<string, { at: number; fp: string; value: Promise<CandidateBase>; refreshing?: boolean }>();
+const CANDIDATE_BASE = guardMap("candidateBase", new Map<string, { at: number; fp: string; value: Promise<CandidateBase>; refreshing?: boolean }>());
 const CANDIDATE_FRESH_MS = 30_000;
 const CANDIDATE_STALE_MS = 24 * 60 * 60_000;
 
 type LeadRec = Item & { state?: string; score?: number; status?: string };
 type TalRec = TalDoc & { stakeholdersFollow?: boolean };
-const TAL_RECS = new Map<string, { fp: string; value: Promise<TalRec[]> }>();
+const TAL_RECS = guardMap("talRecs", new Map<string, { fp: string; value: Promise<TalRec[]> }>());
 
 async function talRecs(me: SdrIdentity, fresh = false): Promise<TalRec[]> {
   const key = `${me.companyId}|${me.projectIds.join(",")}`;
@@ -571,7 +572,7 @@ async function talRecs(me: SdrIdentity, fresh = false): Promise<TalRec[]> {
   const value = TalAccount.find({ companyId: me.companyId, projectId: { $in: me.projectIds } }).select("-outcomes").lean<TalRec[]>().exec();
   TAL_RECS.set(key, { fp, value });
   value.catch(() => { if (TAL_RECS.get(key)?.value === value) TAL_RECS.delete(key); });
-  if (TAL_RECS.size > 40) { const first = TAL_RECS.keys().next().value; if (first) TAL_RECS.delete(first); }
+  capMap(TAL_RECS, 10); relieve();
   return value;
 }
 
@@ -621,14 +622,14 @@ function candidateBase(key: string, fp: string, fresh: boolean, build: () => Pro
     if (old) markStale();
     if (old && !hit.refreshing) {
       hit.refreshing = true;
-      build().then((v) => { CANDIDATE_BASE.set(key, { at: Date.now(), fp, value: Promise.resolve(v) }); }).catch(() => { hit.refreshing = false; });
+      build().then((v) => { CANDIDATE_BASE.set(key, { at: Date.now(), fp, value: Promise.resolve(v) }); relieve(); }).catch(() => { hit.refreshing = false; });
     }
     return hit.value;
   }
   const value = build();
   CANDIDATE_BASE.set(key, { at: now, fp, value });
   value.catch(() => { if (CANDIDATE_BASE.get(key)?.value === value) CANDIDATE_BASE.delete(key); });
-  if (CANDIDATE_BASE.size > 60) { const first = CANDIDATE_BASE.keys().next().value; if (first) CANDIDATE_BASE.delete(first); }
+  capMap(CANDIDATE_BASE, 6); relieve();
   return value;
 }
 
@@ -641,7 +642,7 @@ type CandidateCore = {
   recsInUniverse: number; rejected: number; archived: number; everything: number; netNew: number;
   owners: Awaited<ReturnType<typeof companyOwners>>["owners"];
 };
-const CANDIDATE_CORE = new Map<string, { at: number; fp: string; value: Promise<CandidateCore> }>();
+const CANDIDATE_CORE = guardMap("candidateCore", new Map<string, { at: number; fp: string; value: Promise<CandidateCore> }>());
 
 function candidateCore(key: string, fp: string, fresh: boolean, build: () => Promise<CandidateCore>): Promise<CandidateCore> {
   const hit = CANDIDATE_CORE.get(key);
@@ -649,7 +650,7 @@ function candidateCore(key: string, fp: string, fresh: boolean, build: () => Pro
   const value = build();
   CANDIDATE_CORE.set(key, { at: Date.now(), fp, value });
   value.catch(() => { if (CANDIDATE_CORE.get(key)?.value === value) CANDIDATE_CORE.delete(key); });
-  if (CANDIDATE_CORE.size > 30) { const first = CANDIDATE_CORE.keys().next().value; if (first) CANDIDATE_CORE.delete(first); }
+  capMap(CANDIDATE_CORE, 6); relieve();
   return value;
 }
 
