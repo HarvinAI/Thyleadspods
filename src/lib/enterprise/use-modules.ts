@@ -16,7 +16,7 @@ export function useModuleGate(pathname: string, nav: Array<{ key: string; href: 
   const router = useRouter();
   const home = DATA_BUILDING_ONLY && pathname === "/";
   const blocked = home || (!!modules && (!pathAllowed(modules, pathname, role) || (!!homeKey && pathname === "/" && !navAllowed(modules, homeKey, role))));
-  const fallback = home ? "/data-building" : nav.find((n) => navAllowed(modules, n.key, role) && n.href !== pathname)?.href || "/members";
+  const fallback = home ? "/data-building/build" : nav.find((n) => navAllowed(modules, n.key, role) && n.href !== pathname)?.href || "/members";
   useEffect(() => {
     if (blocked) router.replace(fallback);
   }, [blocked, fallback, router]);

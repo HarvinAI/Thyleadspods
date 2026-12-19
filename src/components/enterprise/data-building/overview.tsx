@@ -7,6 +7,8 @@ import { cx } from "@/components/enterprise/head/kit";
 import { GhostBtn, Modal, fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
 import type { Base, Summary } from "@/components/enterprise/data-building/shared";
 import { summary, useRuns } from "@/components/enterprise/data-building/builds-list";
+import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
+import GetStarted, { getStartedSteps } from "@/components/enterprise/onboarding/get-started";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import type { Run } from "@/components/enterprise/data-building/build-view";
@@ -76,8 +78,8 @@ function Panel({ title, sub, link, children, className }: { title: string; sub?:
 const START = [
   {
     key: "generate" as const, title: "Create a new list",
-    body: "Describe your ideal customer. Harvin finds matching companies, helps you shortlist the best fits and surfaces the right contacts.",
-    steps: ["Describe target companies", "Pick accounts", "Choose lead details"], cta: "Create list", primary: true,
+    body: "Describe your ideal customer. Harvin finds the companies that match, you save the list, then find the right people at the ones you pick.",
+    steps: ["Choose target companies", "Review and start", "Save and find people"], cta: "Create list", primary: true,
   },
   {
     key: "enrich" as const, title: "Enrich existing data",
@@ -289,6 +291,16 @@ export default function Overview({ ctx, data, error, onStart }: { ctx: Ctx; data
   const runs = allRuns ? allRuns.slice(0, 6) : null;
   const m = data?.metrics;
   const sm = data?.summary;
+  const company = useCompanyContext(ctx.actor, ctx.version);
+  const steps = getStartedSteps({
+    head: !!company.data?.head, filled: company.filled, runs: allRuns || [],
+    go: {
+      profile: () => (company.filled ? ctx.go("company") : ctx.go("overview", { mode: "company", welcome: "1" })),
+      create: () => onStart("generate"),
+      lists: () => ctx.go("builds", { view: "saved" }),
+      enrich: () => onStart("enrich"),
+    },
+  });
 
   const allStages: Stage[] = [
     { key: "db", label: "In your database", value: sm ? sm.accounts : null, onClick: () => ctx.go("candidates") },
@@ -303,6 +315,8 @@ export default function Overview({ ctx, data, error, onStart }: { ctx: Ctx; data
   return (
     <div className="space-y-6">
       {error && <p className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
+
+      <GetStarted email={ctx.actor} steps={steps} ready={company.ready && !!allRuns} />
 
       <StartPanel onStart={onStart} />
 

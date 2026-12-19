@@ -23,7 +23,6 @@ import { HeadCornerProvider } from "@/components/enterprise/head/head-corner";
 import { HARVIN_LOGO } from "@/lib/base-path";
 import { UpgradeHost } from "@/components/enterprise/upgrade-gate";
 import { useDefaultTheme } from "@/lib/theme";
-import ProductTour from "@/components/enterprise/product-tour";
 
 export type HeadNavSub = { label: string; href: string; match: string[] };
 export type HeadNavItem = { key: string; href: string; label: string; icon: LucideIcon; match: string[]; subs?: HeadNavSub[] };
@@ -35,7 +34,7 @@ export const HEAD_NAV: HeadNavItem[] = [
   { key: "inbox", href: "/inbox", label: "Inbox", icon: InboxIcon, match: ["/inbox"] },
   { key: "inbound", href: "/inbound", label: "Inbound", icon: Workflow, match: ["/inbound"] },
   {
-    key: "database", href: "/data-building", label: "Data Building", icon: Building2, match: ["/data-building", "/accounts", "/leads"],
+    key: "database", href: "/data-building/build", label: "Data Building", icon: Building2, match: ["/data-building", "/accounts", "/leads"],
   },
   { key: "intelligence", href: "/signals", label: "Account Intelligence", icon: Radio, match: ["/signals"] },
   { key: "watchlists", href: "/watchlists", label: "Watchlists", icon: Eye, match: ["/watchlists"] },
@@ -146,13 +145,13 @@ function Sidebar() {
             <button type="button" onClick={toggle} title="Expand sidebar (Ctrl/⌘ B)" aria-label="Expand sidebar" className="grid place-items-center w-10 h-9 rounded-md text-slate-400 hover:text-white hover:bg-white/[0.06]">
               <PanelLeftOpen size={17} />
             </button>
-            <Link href={DATA_BUILDING_ONLY ? "/data-building" : "/"} title="Harvin AI" className="grid place-items-center w-10 h-10 rounded-md hover:bg-white/[0.06]">
+            <Link href={DATA_BUILDING_ONLY ? "/data-building/build" : "/"} title="Harvin AI" className="grid place-items-center w-10 h-10 rounded-md hover:bg-white/[0.06]">
               <img src={HARVIN_LOGO} alt="Harvin" width={24} height={24} />
             </Link>
           </>
         ) : (
           <>
-            <Link href={DATA_BUILDING_ONLY ? "/data-building" : "/"} className="flex items-center gap-2 min-w-0" title="Harvin AI">
+            <Link href={DATA_BUILDING_ONLY ? "/data-building/build" : "/"} className="flex items-center gap-2 min-w-0" title="Harvin AI">
               <img src={HARVIN_LOGO} alt="" width={24} height={24} />
               <span className="text-[17px] font-semibold text-white tracking-tight">Harvin AI</span>
             </Link>
@@ -199,7 +198,6 @@ export default function HeadShell({ children }: { children: ReactNode }) {
         <Sidebar />
         <div className="flex-1 min-w-0 flex flex-col">
           <main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner /><HeadCornerProvider>{blocked ? null : children}</HeadCornerProvider><UpgradeHost canBuy /></main>
-          <ProductTour role="admin" auto={isHeadUser(user)} />
         </div>
       </div>
     </HeadRangeContext.Provider>
@@ -252,7 +250,7 @@ const ADMIN_LINKS: Array<{ href: string; label: string; icon: LucideIcon }> = [
   { href: "/credits", label: "Credit usage", icon: Coins },
   { href: "/billing", label: "Plan overview", icon: CreditCard },
   { href: dbHref("company"), label: "Company Profile", icon: Building2 },
-  { href: dbHref("activity"), label: "System activity", icon: ActivityIcon },
+  { href: "/data-requests", label: "System activity", icon: ActivityIcon },
 ];
 
 function AdminMenu({ collapsed, email, children }: { collapsed: boolean; email: string; children: ReactNode }) {

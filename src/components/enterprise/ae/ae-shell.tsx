@@ -140,7 +140,7 @@ function TopBar() {
       </form>
       <div className="ml-auto flex items-center gap-3">
         <NotificationBell />
-        <a href="mailto:support@harvin.ai" className="p-2 rounded-xl text-slate-600 hover:bg-slate-100" title="Help"><CircleHelp size={21} /></a>
+        <button type="button" onClick={() => window.dispatchEvent(new Event("harvin:support"))} className="p-2 rounded-xl text-slate-600 hover:bg-slate-100" title="Help and support" aria-label="Help and support"><CircleHelp size={21} /></button>
         <div ref={menuRef} className="relative">
           <button type="button" onClick={() => setMenu((m) => !m)} className="flex items-center"><Avatar name={name} size={40} /></button>
           {menu && (

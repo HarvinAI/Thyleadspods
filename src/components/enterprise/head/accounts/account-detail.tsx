@@ -299,8 +299,8 @@ export default function HeadAccountDetail({ domain, variant = "default" }: { dom
   const params = useSearchParams();
   const fromRaw = params.get("from") || "";
   const fromDb = !ae && (fromRaw.startsWith("/data-building") || fromRaw.startsWith("/active-tal") || fromRaw.startsWith("/watchlists") || fromRaw.startsWith("/signals"));
-  const fromLabel = fromRaw.startsWith("/active-tal") ? "Back to Target List" : fromRaw.startsWith("/watchlists") ? "Back to Watchlist" : fromRaw.startsWith("/signals") ? "Back to Account Intelligence" : fromRaw.includes("tab=candidates") ? "Back to Discover" : "Back to Data Building";
-  const back = ae ? { href: "/ae/meetings", label: "Back to Meetings" } : fromDb ? { href: fromRaw, label: fromLabel } : DATA_BUILDING_ONLY ? { href: "/data-building?tab=candidates", label: "Back to Discover" } : { href: "/accounts", label: "Back to Accounts" };
+  const fromLabel = fromRaw.startsWith("/active-tal") ? "Back to Target List" : fromRaw.startsWith("/watchlists") ? "Back to Watchlist" : fromRaw.startsWith("/signals") ? "Back to Account Intelligence" : fromRaw.includes("tab=candidates") || fromRaw.startsWith("/data-building/discover") ? "Back to Discover" : fromRaw.startsWith("/data-building/lists") ? "Back to Lists" : "Back to Data Building";
+  const back = ae ? { href: "/ae/meetings", label: "Back to Meetings" } : fromDb ? { href: fromRaw, label: fromLabel } : DATA_BUILDING_ONLY ? { href: "/data-building/discover", label: "Back to Discover" } : { href: "/accounts", label: "Back to Accounts" };
   const goBack = () => { if (typeof window !== "undefined" && window.history.length > 1) router.back(); else router.push(back.href); };
   const projectId = params.get("p") || "";
   const dbLookup = params.get("db") === "1";

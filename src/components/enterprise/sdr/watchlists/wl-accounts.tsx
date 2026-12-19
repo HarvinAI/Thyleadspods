@@ -162,7 +162,7 @@ export default function WatchlistAccounts({ id }: { id: string }) {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "Couldn't start the people search. Try again.");
       setPeopleOpen(false);
-      router.push(`/data-building?tab=builds&build=${encodeURIComponent(j.id)}`);
+      router.push(`/data-building/lists?build=${encodeURIComponent(j.id)}`);
     } catch (e) {
       toast(false, e instanceof Error ? e.message : "Couldn't start the people search. Try again.");
     } finally {

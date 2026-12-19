@@ -65,7 +65,7 @@ async function guest(req: NextRequest, headers: Record<string, string>, body: { 
       return NextResponse.json({ error: `You've used your free ${kind === "phone" ? "phone numbers" : "emails"}. Sign in to Harvin AI to keep revealing.`, needLogin: true, trial: trialSummary(await trialUsage(device)) }, { status: 402, headers });
     }
     await ensureTrialWallet();
-    const result = await reveal({ companyId: TRIAL_COMPANY, actor: `device:${device}`, kind, input, retry: body.retry === true, via: "pipecorn" });
+    const result = await reveal({ companyId: TRIAL_COMPANY, actor: `device:${device}`, kind, input, retry: body.retry === true, via: "pipecorn", origin: "extension" });
     if (taken === "ok" && !counted(result.status)) await giveBackTrial(req, device, bucket, key);
     return NextResponse.json({ ...result, credits: 0, balance: 0, key, guest: true, trial: trialSummary(await trialUsage(device)), ...(result.status === "error" ? { error: result.message } : {}) }, { status: result.status === "error" ? 400 : 200, headers });
   }
@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
 
   if (body.action === "reveal") {
     const kind: RevealKind = body.kind === "phone" ? "phone" : "email";
-    const result = await reveal({ companyId: me.companyId, actor: me.email, kind, input, retry: body.retry === true, via: "pipecorn", webhookBase: req.nextUrl.origin.includes("localhost") ? "" : req.nextUrl.origin });
+    const result = await reveal({ companyId: me.companyId, actor: me.email, kind, input, retry: body.retry === true, via: "pipecorn", origin: "extension", webhookBase: req.nextUrl.origin.includes("localhost") ? "" : req.nextUrl.origin });
     if ((result.status === "revealed" && result.source !== "history") || result.status === "pending") {
       const who = [input.name, input.company].filter(Boolean).join(" at ") || input.linkedin || "a contact";
       void logAudit({

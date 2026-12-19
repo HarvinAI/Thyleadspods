@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronRight, CircleHelp, LogOut, Monitor, Moon, Puzzle, Rocket, SlidersHorizontal, Sun, SunMoon, Table2, User, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, CircleHelp, ListChecks, LogOut, Monitor, Moon, Puzzle, Rocket, SlidersHorizontal, Sun, SunMoon, Table2, User, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import NotificationBell from "@/components/enterprise/head/notification-bell";
@@ -88,7 +88,8 @@ function Cluster() {
             <Sep />
             <ThemeItem />
             <Sep />
-            <MenuLink href="mailto:support@harvin.ai" icon={CircleHelp} onGo={close} external>Help &amp; support</MenuLink>
+            <MenuLink href="/data-building/build?getstarted=1" icon={ListChecks} onGo={close}>Getting started</MenuLink>
+            <button type="button" onClick={() => { close(); window.dispatchEvent(new Event("harvin:support")); }} className="w-full flex items-center gap-3 px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50 text-left"><CircleHelp size={16} className="text-slate-500 shrink-0" />Help &amp; support</button>
             <Sep />
             {workspace && <p className="px-3.5 pt-1.5 pb-1 text-[12px] text-slate-500 truncate">Workspace: {workspace}</p>}
             <MenuLink href="/credits" icon={Table2} onGo={close}>View credit usage</MenuLink>

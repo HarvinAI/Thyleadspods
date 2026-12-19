@@ -12,7 +12,31 @@ export const DB_SECTIONS: DbSection[] = [
   { tab: "company", label: "Company Profile", icon: Building2, sub: "Define your business and buyers so every list targets your ideal customer." },
 ];
 
-export const dbHref = (tab: string) => (tab === "overview" ? "/data-building" : `/data-building?tab=${tab}`);
+export const DB_SLUG: Record<string, string> = { overview: "build", candidates: "discover", builds: "lists", exclusions: "exclusions", activity: "activity", company: "company-profile" };
+
+const SLUG_TAB: Record<string, string> = Object.fromEntries(Object.entries(DB_SLUG).map(([t, s]) => [s, t]));
+
+export const dbPath = (tab: string) => `/data-building/${DB_SLUG[tab] || "build"}`;
+
+export const dbHref = (tab: string, extra?: Record<string, string>) => {
+  const q = new URLSearchParams(Object.entries(extra || {}).filter(([, v]) => v));
+  return `${dbPath(tab)}${q.toString() ? `?${q}` : ""}`;
+};
+
+export function dbTabOfPath(pathname: string): string {
+  const seg = pathname.replace(/^\/data-building\/?/, "").split("/")[0] || "";
+  return SLUG_TAB[seg] || "";
+}
+
+export function legacyDbHref(q: URLSearchParams): string {
+  const sp = new URLSearchParams(q);
+  const tab = sp.get("tab") || "";
+  sp.delete("tab");
+  const mode = sp.get("mode") || "";
+  if (mode === "company") { sp.delete("mode"); return dbHref("company", Object.fromEntries(sp)); }
+  const target = mode ? "overview" : sp.get("build") || sp.get("edit") ? "builds" : DB_SLUG[tab] ? tab : "overview";
+  return dbHref(target, Object.fromEntries(sp));
+}
 
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
 
@@ -28,9 +52,12 @@ export function dbSectionOf(rawPath: string, rawQ: URLSearchParams | null): stri
   const { path: pathname, q } = navOrigin(rawPath, rawQ);
   if (under(pathname, "/accounts") || under(pathname, "/leads")) return "candidates";
   if (!under(pathname, "/data-building")) return "";
+  const fromPath = dbTabOfPath(pathname);
+  if (fromPath) return fromPath;
   const mode = q?.get("mode") || "";
   if (mode === "company") return "company";
-  if (mode || q?.get("build") || q?.get("edit")) return "builds";
+  if (mode) return "overview";
+  if (q?.get("build") || q?.get("edit")) return "builds";
   const tab = q?.get("tab") || "";
   return DB_SECTIONS.some((s) => s.tab === tab) ? tab : "overview";
 }

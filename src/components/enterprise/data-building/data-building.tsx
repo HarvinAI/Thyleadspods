@@ -17,11 +17,13 @@ import BuildView from "@/components/enterprise/data-building/build-view";
 import BuildsList, { prefetchRuns } from "@/components/enterprise/data-building/builds-list";
 import JourneyPicker from "@/components/enterprise/data-building/journeys";
 import ProfileEditor from "@/components/enterprise/data-building/profile-editor";
-import CompanyProfile from "@/components/enterprise/data-building/company-profile";
+import CompanyProfile, { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
+import { markWelcomeSeen, welcomeSeen } from "@/components/enterprise/onboarding/get-started";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
-import { DB_SECTIONS } from "@/lib/enterprise/db-nav";
+import { DB_SECTIONS, dbPath, dbTabOfPath, legacyDbHref } from "@/lib/enterprise/db-nav";
 import { softPush } from "@/lib/enterprise/soft-nav";
+import { withBase } from "@/lib/base-path";
 
 export type Tab = "overview" | "builds" | "exclusions" | "activity" | "company" | "candidates" | "tal" | "leads";
 
@@ -42,7 +44,7 @@ const TAL_TABS: TabDef[] = [
 ];
 
 const TAL_KEYS: Tab[] = ["tal", "leads"];
-const pathFor = (t: Tab) => (TAL_KEYS.includes(t) ? "/active-tal" : "/data-building");
+const pathFor = (t: Tab) => (TAL_KEYS.includes(t) ? "/active-tal" : dbPath(t));
 
 const TITLE: Record<"building" | "tal", { title: string; sub: string }> = {
   building: { title: "Data Building", sub: "Configure Target Profiles, upload data, enrich companies and people, and review recommendations." },
@@ -76,17 +78,29 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
   const pathname = usePathname() || "/data-building";
   const params = useSearchParams();
   const tabs = section === "tal" ? TAL_TABS : BUILDING_TABS;
-  const raw = params.get("tab") || "";
+  const raw = section === "tal" ? params.get("tab") || "" : dbTabOfPath(pathname);
+  const legacy = section === "building" && !raw;
   const tab = (tabs.some((t) => t.key === raw) ? raw : tabs[0].key) as Tab;
   const mode = params.get("mode") || "";
   const buildId = params.get("build") || "";
   const editId = params.get("edit") || "";
+  const welcome = mode === "company" && params.get("welcome") === "1";
+  const company = useCompanyContext(actor);
   const [version, setVersion] = useState(0);
   const [toast, say] = useToast();
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const ov = useDb<OverviewResp>(actor, { view: "overview" }, version);
 
+  useEffect(() => { if (legacy) window.history.replaceState(null, "", withBase(legacyDbHref(new URLSearchParams(params.toString())))); }, [legacy, params]);
+
   useEffect(() => { prefetchRuns(actor); }, [actor]);
+
+  const firstVisit = section === "building" && !legacy && tab === "overview" && !mode && !buildId && !editId && company.ready && !!company.data?.head && !company.filled;
+  useEffect(() => {
+    if (!firstVisit || !actor || welcomeSeen(actor)) return;
+    markWelcomeSeen(actor);
+    window.history.replaceState(null, "", withBase(`${dbPath("overview")}?mode=company&welcome=1`));
+  }, [firstVisit, actor]);
 
   useEffect(() => {
     if (!actor) return;
@@ -102,10 +116,10 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
   }, [actor, section]);
 
   const refresh = useCallback((fresh?: boolean) => { if (fresh) ov.markFresh(); setVersion((v) => v + 1); }, [ov]);
-  const push = useCallback((sp: URLSearchParams, path = "/data-building") => { const qs = sp.toString(); const href = `${path}${qs ? `?${qs}` : ""}`; if (!softPush(href)) router.push(href); }, [router]);
+  const push = useCallback((sp: URLSearchParams, path = dbPath("overview")) => { const qs = sp.toString(); const href = `${path}${qs ? `?${qs}` : ""}`; if (!softPush(href)) router.push(href); }, [router]);
   const go = useCallback((t: Tab, extra?: Record<string, string>) => {
     const sp = new URLSearchParams();
-    if (t !== "overview" && t !== "tal") sp.set("tab", t);
+    if (TAL_KEYS.includes(t) && t !== "tal") sp.set("tab", t);
     for (const [k, v] of Object.entries(extra || {})) if (v) sp.set(k, v);
     push(sp, pathFor(t));
   }, [push]);
@@ -119,7 +133,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
     },
     openUpload: () => start("enrich"),
     createProfile: () => start(),
-    editProfile: (id) => push(new URLSearchParams({ tab: "builds", edit: id })),
+    editProfile: (id) => push(new URLSearchParams({ edit: id }), dbPath("builds")),
     headerSlot,
   };
 
@@ -131,8 +145,8 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
   return (
     <div className="px-8 pt-2 pb-10 max-w-[1680px] @container">
       {section === "building" && mode === "start" && <JourneyPicker onPick={start} onBack={() => go("overview")} full />}
-      {section === "building" && mode === "company" && <CompanyProfile ctx={ctx} onDone={() => go("overview")} onBack={() => go("overview")} />}
-      {section === "building" && (mode === "enrich" || mode === "generate") && <BuildWizard ctx={ctx} journey={mode} fromRun={params.get("from") || ""} lookalike={params.get("lookalike") || ""} onExit={() => go("overview")} onStarted={(id) => push(new URLSearchParams({ build: id }))} />}
+      {section === "building" && mode === "company" && <CompanyProfile ctx={ctx} first={welcome} onDone={() => go("overview")} onBack={() => go("overview")} onSkip={welcome ? () => go("overview") : undefined} />}
+      {section === "building" && (mode === "enrich" || mode === "generate") && <BuildWizard ctx={ctx} journey={mode} fromRun={params.get("from") || ""} lookalike={params.get("lookalike") || ""} onExit={() => go("overview")} onStarted={(id) => push(new URLSearchParams({ build: id }), dbPath("overview"))} />}
       {section === "building" && buildId && !mode && <BuildView ctx={ctx} id={buildId} onBack={() => go("builds")} onSaved={() => go("builds", { view: "saved" })} />}
       {section === "building" && editId && !mode && !buildId && <ProfileEditor ctx={ctx} id={editId} onExit={() => go("builds")} />}
 

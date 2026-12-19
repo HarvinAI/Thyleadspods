@@ -56,7 +56,7 @@ export default function Dashboard() {
   }, [sdrHome, router]);
 
   useEffect(() => {
-    if (DATA_BUILDING_ONLY && (isEntSdr || isEntHead)) router.replace("/data-building");
+    if (DATA_BUILDING_ONLY && (isEntSdr || isEntHead)) router.replace("/data-building/build");
   }, [isEntSdr, isEntHead, router]);
 
   if (!user) return null;

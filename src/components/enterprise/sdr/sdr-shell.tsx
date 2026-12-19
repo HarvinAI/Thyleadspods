@@ -22,7 +22,6 @@ import { exitSdrView, useSdrView, type SdrView } from "@/lib/enterprise/sdr-view
 import { CreditsPill, DATA_PAGE } from "@/components/enterprise/reveal-contact";
 import { UpgradeHost } from "@/components/enterprise/upgrade-gate";
 import { HARVIN_LOGO } from "@/lib/base-path";
-import ProductTour, { startTour } from "@/components/enterprise/product-tour";
 
 type Sub = { label: string; href: string; match: (path: string, q: URLSearchParams) => boolean };
 type Item = { key: string; label: string; href: string; icon: LucideIcon; match: (path: string, q: URLSearchParams) => boolean; subs?: Sub[]; gate?: string };
@@ -44,10 +43,10 @@ const ALL_NAV: Item[] = [
   },
   { key: "meetings", label: "Meetings", href: "/meetings", icon: CalendarDays, match: (p) => starts(p, "/meetings") },
   {
-    key: "database", label: "Data Building", href: "/data-building", icon: Building2,
+    key: "database", label: "Data Building", href: "/data-building/build", icon: Building2,
     match: (p) => starts(p, "/data-building") || starts(p, "/accounts") || starts(p, "/leads") || starts(p, "/watchlists"),
     subs: [
-      { label: "TAL Builder", href: "/data-building", match: (p) => starts(p, "/data-building") || starts(p, "/accounts") || starts(p, "/leads") },
+      { label: "TAL Builder", href: "/data-building/build", match: (p) => starts(p, "/data-building") || starts(p, "/accounts") || starts(p, "/leads") },
       { label: "Watchlists", href: "/watchlists", match: (p) => starts(p, "/watchlists") },
     ],
   },
@@ -149,7 +148,7 @@ function Sidebar({ viewing, onExitView }: { viewing: SdrView | null; onExitView:
   return (
     <aside className={cx("theme-static side-dark shrink-0 h-full bg-[#111111] text-slate-300 flex flex-col border-r border-white/[0.09] transition-[width] duration-200", collapsed ? "w-[76px]" : "w-[240px]")}>
       <div className={cx("flex items-center h-[68px] shrink-0", collapsed ? "flex-col justify-center gap-1 px-2" : "justify-between pl-6 pr-3")}>
-        <Link href={DATA_BUILDING_ONLY ? "/data-building" : "/"} className="flex items-center gap-2.5 min-w-0" title="Harvin AI">
+        <Link href={DATA_BUILDING_ONLY ? "/data-building/build" : "/"} className="flex items-center gap-2.5 min-w-0" title="Harvin AI">
           <img src={HARVIN_LOGO} alt="" width={collapsed ? 28 : 30} height={collapsed ? 28 : 30} />
           {!collapsed && (
             <span className="leading-tight">
@@ -216,13 +215,13 @@ function TopBar() {
       <div className="ml-auto flex items-center gap-3">
         {DATA_PAGE.test(pathname) && <CreditsPill />}
         <NotificationBell />
-        <a href="mailto:support@harvin.ai" className="p-2 rounded-xl text-slate-600 hover:bg-slate-100" title="Help"><CircleHelp size={21} /></a>
+        <button type="button" onClick={() => window.dispatchEvent(new Event("harvin:support"))} className="p-2 rounded-xl text-slate-600 hover:bg-slate-100" title="Help and support" aria-label="Help and support"><CircleHelp size={21} /></button>
         <div ref={menuRef} className="relative">
           <button type="button" onClick={() => setMenu((m) => !m)} className="flex items-center"><Avatar name={name} size={40} /></button>
           {menu && (
             <div className="absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-40">
               <Link href="/profile" onClick={() => setMenu(false)} className="flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50"><User size={15} /> Profile settings</Link>
-              <button type="button" onClick={() => { setMenu(false); startTour(); }} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50"><MapIcon size={15} /> Take the tour</button>
+              <Link href="/data-building/build?getstarted=1" onClick={() => setMenu(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50"><MapIcon size={15} /> Getting started</Link>
               <button type="button" onClick={logout} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-rose-600 hover:bg-rose-50"><LogOut size={15} /> Sign out</button>
             </div>
           )}
@@ -345,7 +344,6 @@ export default function SdrShell({ children }: { children: ReactNode }) {
         <TopBar />
         <div className="flex-1 min-h-0">{blocked ? null : children}<UpgradeHost canBuy={false} /></div>
       </main>
-      <ProductTour role="member" auto={!viewing && user?.accountType === "enterprise" && user?.entRole === "sdr"} />
     </div>
   );
 }

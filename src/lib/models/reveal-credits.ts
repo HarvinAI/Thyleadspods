@@ -54,6 +54,7 @@ const RevealRecordSchema = new Schema({
   fromAllowance: { type: Number, default: 0 },
   fromTopup: { type: Number, default: 0 },
   source: { type: String, default: "" },
+  origin: { type: String, default: "" },
   actor: { type: String, default: "", lowercase: true },
   projectId: { type: String, default: "" },
   name: { type: String, default: "" },

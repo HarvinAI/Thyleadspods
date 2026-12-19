@@ -340,8 +340,9 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
             <p className="py-16 text-center text-[13px] text-slate-500">{loading ? "Loading…" : "No news to chart yet."}</p>
           ) : (
             <div className="flex-1 flex flex-col px-5 py-5">
-              <div className="grid place-items-center py-2">
-                <div className="relative w-[210px] h-[210px]">
+              <div className="flex-1 min-h-[240px] relative">
+                <div className="absolute inset-0 grid place-items-center">
+                <div className="relative h-full max-h-[360px] aspect-square">
                   <svg viewBox="0 0 42 42" className="w-full h-full -rotate-90">
                     <circle cx="21" cy="21" r="15.915" fill="none" stroke="currentColor" strokeWidth="5" className="text-slate-100" />
                     {donut.map((d) => (
@@ -352,13 +353,14 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
                   </svg>
                   <div className="absolute inset-0 grid place-items-center text-center">
                     <div>
-                      <p className="text-[38px] leading-none font-bold text-slate-900 tabular-nums">{mixTotal.toLocaleString("en-US")}</p>
-                      <p className="text-[13px] text-slate-500 mt-1.5">total news</p>
+                      <p className="text-[46px] leading-none font-bold text-slate-900 tabular-nums">{mixTotal.toLocaleString("en-US")}</p>
+                      <p className="text-[14px] text-slate-500 mt-2">total news</p>
                     </div>
                   </div>
                 </div>
+                </div>
               </div>
-              <ul className="mt-auto pt-4 divide-y divide-slate-100">
+              <ul className="pt-4 divide-y divide-slate-100">
                 {mixShown.map((m) => (
                   <li key={m.cat}>
                     <button type="button" onClick={() => setMixCat(mixCat === m.cat ? "" : m.cat)} className="flex items-center gap-3 w-full py-2.5 text-left hover:bg-slate-50/70 rounded-md px-1">

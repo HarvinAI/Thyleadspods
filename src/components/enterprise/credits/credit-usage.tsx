@@ -66,7 +66,7 @@ function Card({ title, right, children, className }: { title?: string; right?: R
   );
 }
 
-function Underline<T extends string>({ items, value, onChange, size = "md" }: { items: ReadonlyArray<readonly [T, string]>; value: T; onChange: (v: T) => void; size?: "md" | "sm" }) {
+export function Underline<T extends string>({ items, value, onChange, size = "md" }: { items: ReadonlyArray<readonly [T, string]>; value: T; onChange: (v: T) => void; size?: "md" | "sm" }) {
   return (
     <div role="tablist" className={cx("flex items-end gap-6", size === "md" && "border-b border-slate-200")}>
       {items.map(([k, label]) => (
@@ -259,7 +259,7 @@ function Bars({ d, colors }: { d: Usage; colors: Map<string, string> }) {
         <div className="absolute inset-0 flex items-end gap-[3px]">
           {series.map((w, i) => (
             <div key={w.week} onMouseEnter={() => setHover(i)} className={cx("relative flex-1 h-full flex flex-col-reverse items-center rounded-md", hover === i && "bg-slate-100/70")}>
-              <div className={cx("w-full flex flex-col-reverse", day ? "max-w-[26px]" : "max-w-[64px]")} style={{ height: `${(totals[i] / top) * 100}%` }}>
+              <div className="w-[84%] flex flex-col-reverse" style={{ height: `${(totals[i] / top) * 100}%` }}>
                 {order(w.features).map(([f, v], j, arr) => (
                   <div key={f} style={{ height: `${(v / (totals[i] || 1)) * 100}%`, background: colors.get(f) || colorOfCategory(f) }}
                     className={cx("w-full transition-opacity", j === arr.length - 1 && "rounded-t-[4px]", hover != null && hover !== i && "opacity-50")} />

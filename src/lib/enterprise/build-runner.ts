@@ -724,7 +724,7 @@ async function enrichEmails(run: Run, t: Task, kind: "email" | "phone" = "email"
     if (stop) { run.counts.creditsShort = (run.counts.creditsShort || 0) + 1; return; }
     const name = l.input.full_name || `${l.input.first_name || ""} ${l.input.last_name || ""}`.trim();
     const input = { linkedin: l.input.linkedin_url || l.enriched.linkedin_url || "", name, company: l.input.company_name || "", domain: l.accountDomain || l.input.company_domain || "", title: l.input.job_title || "" };
-    const r = await reveal({ companyId: run.companyId, actor: run.actor, projectId: run.projectId, kind, input, wait: 0 });
+    const r = await reveal({ companyId: run.companyId, actor: run.actor, projectId: run.projectId, kind, input, wait: 0, origin: "list" });
     if (r.status === "no_credits") { stop = true; run.counts.creditsShort = (run.counts.creditsShort || 0) + 1; return; }
     if (r.status === "pending") {
       const key = contactKeyOf(input);

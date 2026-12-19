@@ -561,7 +561,7 @@ function ProfilesWorkspace({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
   );
 }
 
-export default function CompanyProfile({ ctx, first, embedded, onDone, onBack }: { ctx: Ctx; first?: boolean; embedded?: boolean; onDone: () => void; onBack: () => void }) {
+export default function CompanyProfile({ ctx, first, embedded, onDone, onBack, onSkip }: { ctx: Ctx; first?: boolean; embedded?: boolean; onDone: () => void; onBack: () => void; onSkip?: () => void }) {
   const { data, context, ready } = useCompanyContext(ctx.actor);
   const [draft, setDraft] = useState<CompanyCtx | null>(null);
   const [error, setError] = useState("");
@@ -596,16 +596,16 @@ export default function CompanyProfile({ ctx, first, embedded, onDone, onBack }:
   return (
     <div className="max-w-[1180px]">
       <div className="flex items-center justify-between gap-4 mb-3">
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-slate-900"><ArrowLeft size={15} />Data Building</button>
+        <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-slate-900"><ArrowLeft size={15} />{onSkip ? "Back" : "Data Building"}</button>
         <HeadCorner />
       </div>
       <h1 className="text-[26px] leading-tight font-semibold text-slate-900">{first ? "First, tell Harvin about your company" : "Company Profile"}</h1>
-      <p className="text-[14px] text-slate-500 mt-1 mb-7">{first ? "Complete this once. Harvin uses it to shape every list you build." : "Your business and the buyers you sell to. Harvin applies it to every new list you build."}</p>
+      <p className="text-[14px] text-slate-500 mt-1 mb-7">{first ? onSkip ? "Harvin uses it to suggest companies that fit what you sell. Just trying Harvin out? Skip this and build a list now; you can add it any time." : "Complete this once. Harvin uses it to shape every list you build." : "Your business and the buyers you sell to. Harvin applies it to every new list you build."}</p>
       {!draft ? <div className="h-96 rounded-xl skln" /> : (
         <>
           <CompanyFields value={draft} fill={af.fill} onAutofill={validDomain(domain) ? runFill : undefined} onChange={(v) => { setDraft(v); if (error === "sellsTo" ? sellsToOf(v.sellsTo) : v.overview.trim()) setError(""); }} companyName={data?.company.name} error={error === "sellsTo" ? "" : error} sellsToError={error === "sellsTo" ? "Select who your customers are." : ""} />
           <div className="sticky bottom-4 z-10 mt-6 flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl border border-slate-200 px-5 py-3 shadow-[0_8px_24px_rgba(15,23,42,0.08)]">
-            <button type="button" onClick={onBack} className="h-9 px-4 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50">Cancel</button>
+            <button type="button" onClick={onSkip || onBack} className="h-9 px-4 rounded-lg border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50">{onSkip ? "Skip for now" : "Cancel"}</button>
             <button type="button" onClick={() => void save()} disabled={busy}
               className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-[#8B2E3A] text-white text-[13px] font-semibold hover:bg-[#70232E] disabled:opacity-60">
               {busy && <Loader2 size={14} className="animate-spin" />}{first ? "Save and continue" : "Save Company Profile"}

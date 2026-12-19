@@ -743,7 +743,8 @@ async function handlePost(req: NextRequest) {
     if (forId !== "own" && !chosen) return bad("That company profile no longer exists. Pick another one.");
     const saved = chosen || await BuildContext.findOne({ companyId: m.companyId }).lean<ProfileRow | null>();
     const context = { ...ctxOf(saved), ...(chosen ? { companyProfileId: forId, companyName: String(chosen.name || ""), domain: String(chosen.domain || "") } : {}) };
-    if (!context.overview) return bad(chosen ? `Fill in what ${chosen.name || "this company"} does in its Company Profile first.` : "Fill in your customer profile first. Harvin uses it for every list.");
+    const willScore = journey === "generate" ? body.scoring === true : scoringOn;
+    if (!context.overview && willScore) return bad(chosen ? `Fill in what ${chosen.name || "this company"} does in its Company Profile first.` : "Fill in your customer profile first. Harvin uses it for every list.");
     if (!context.sellsTo) {
       const picked = sellsToOf(body.sellsTo);
       if (!picked) return bad(`Tell us who ${chosen ? chosen.name || "this company" : "your company"} sells to: businesses (B2B), consumer brands (B2C) or both.`);

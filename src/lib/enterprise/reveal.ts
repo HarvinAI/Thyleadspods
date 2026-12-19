@@ -187,9 +187,11 @@ async function blitzEmail(linkedin: string): Promise<{ email: string; error: str
 
 const usableEmail = (e?: string, status?: string) => !!e && /@/.test(e) && !/^email_not_unlocked/i.test(e) && !/unavailable|invalid/i.test(String(status || ""));
 
-function baseRecord(companyId: string, key: string, kind: RevealKind, input: RevealInput, actor: string, projectId: string) {
+export type RevealOrigin = "app" | "extension" | "list";
+
+function baseRecord(companyId: string, key: string, kind: RevealKind, input: RevealInput, actor: string, projectId: string, origin: RevealOrigin = "app") {
   return {
-    companyId, contactKey: key, kind, actor, projectId,
+    companyId, contactKey: key, kind, actor, projectId, origin,
     name: splitName(input).full, title: input.title || "", company: input.company || "", domain: normDomain(input.domain || ""), linkedin: input.linkedin || "",
   };
 }
@@ -201,7 +203,7 @@ export async function revealedFor(companyId: string, keys: string[]) {
   return rows.map((r) => ({ contactKey: r.contactKey, kind: r.kind, status: r.status, value: r.value, credits: r.credits, flag: r.flagStatus || "", source: r.source || "" }));
 }
 
-export async function reveal(opts: { companyId: string; actor: string; projectId?: string; kind: RevealKind; input: RevealInput; webhookBase?: string; wait?: number; retry?: boolean; via?: "pipecorn" }): Promise<RevealResult> {
+export async function reveal(opts: { companyId: string; actor: string; projectId?: string; kind: RevealKind; input: RevealInput; webhookBase?: string; wait?: number; retry?: boolean; via?: "pipecorn"; origin?: RevealOrigin }): Promise<RevealResult> {
   await connectDB();
   const { companyId, actor, kind, input } = opts;
   const projectId = opts.projectId || "";
@@ -230,7 +232,7 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
     const s = free ? null : await spend(companyId, price, actor, { feature: "Contacts", action: kind === "email" ? "Email reveal" : "Phone reveal", description: [splitName(input).full, input.company].filter(Boolean).join(" · ") });
     if (s && !s.ok) { const w = await walletOf(companyId, actor); return out("no_credits", "", price, shortMessage(w, price, "This"), w.balance); }
     const credits = free ? 0 : price;
-    await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId), status: "revealed", value, credits, fromAllowance: s?.fromAllowance || 0, fromTopup: s?.fromTopup || 0, parts: s?.parts || null, freeReveal: free, source, token: "" } }, { upsert: true });
+    await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId, opts.origin), status: "revealed", value, credits, fromAllowance: s?.fromAllowance || 0, fromTopup: s?.fromTopup || 0, parts: s?.parts || null, freeReveal: free, source, token: "" } }, { upsert: true });
     return out("revealed", value, credits, free ? "Used one of your free reveals." : "", (await walletOf(companyId, actor)).balance, source);
   };
 
@@ -276,7 +278,7 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
 
   const noneFound = async () => {
     if (prior?.status === "invalid") return;
-    await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId), status: "not_found", value: "", credits: 0, fromAllowance: 0, fromTopup: 0, parts: null, freeReveal: false, source: "none", token: "", providerId: "" } }, { upsert: true });
+    await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId, opts.origin), status: "not_found", value: "", credits: 0, fromAllowance: 0, fromTopup: 0, parts: null, freeReveal: false, source: "none", token: "", providerId: "" } }, { upsert: true });
   };
   const missing = async () => {
     await noneFound();
@@ -302,7 +304,7 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
     return job.error === "not enough to search" ? lastLayer() : busy();
   }
   const token = crypto.randomBytes(18).toString("hex");
-  await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId), status: "pending", value: "", credits: heldFree ? 0 : estimate, fromAllowance: held.fromAllowance, fromTopup: held.fromTopup, parts: held.parts, freeReveal: heldFree, source: "pipecorn", token, providerId: job.id } }, { upsert: true });
+  await RevealRecord.updateOne({ companyId, contactKey: key, kind }, { $set: { ...baseRecord(companyId, key, kind, input, actor, projectId, opts.origin), status: "pending", value: "", credits: heldFree ? 0 : estimate, fromAllowance: held.fromAllowance, fromTopup: held.fromTopup, parts: held.parts, freeReveal: heldFree, source: "pipecorn", token, providerId: job.id } }, { upsert: true });
   const settled = await awaitProvider(token, kind, job.id, opts.wait ?? (kind === "email" ? EMAIL_INLINE_WAIT : PHONE_INLINE_WAIT));
   if (settled === "found") {
     const rec = await RevealRecord.findOne({ companyId, contactKey: key, kind }).select("value").lean<{ value?: string } | null>();

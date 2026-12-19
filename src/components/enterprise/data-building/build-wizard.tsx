@@ -8,6 +8,7 @@ import { cx } from "@/components/enterprise/head/kit";
 import { useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
 import IcpForm, { CRITERION_ADDON, EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile, targetingErrors, withFreeCriteria, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
 import SheetCard, { ACCT_PREFIX, canonicalRows, coverage, fieldsFor, uploadProblems, type SheetUpload } from "@/components/enterprise/data-building/column-mapper";
+import { markWelcomeSeen, welcomeSeen } from "@/components/enterprise/onboarding/get-started";
 import CompanyProfile, { NewCompany, SellsToPicker, useCompanyContext, type CompanyProfileRow } from "@/components/enterprise/data-building/company-profile";
 import { sellsToOf } from "@/lib/enterprise/data-building-rules";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
@@ -82,6 +83,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
   const [leads, setLeads] = useState<SheetUpload | null>(null);
   const [scoreAccounts, setScoreAccounts] = useState(false);
   const scoring = scoreAccounts;
+  const [skipProfile, setSkipProfile] = useState(() => welcomeSeen(ctx.actor));
   const [skipLeads, setSkipLeads] = useState(false);
   const [ownTitles, setTitles] = useState<string[]>(DEFAULT_TITLES);
   const [leadMode] = useState<"all" | "selected">("all");
@@ -264,8 +266,9 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
     onStarted(String(j.id));
   }
 
-  if (company.ready && !company.filled) {
-    return <CompanyProfile ctx={ctx} first onDone={() => setCtxVersion((v) => v + 1)} onBack={onExit} />;
+  const noProfile = company.ready && !company.filled;
+  if (noProfile && !skipProfile) {
+    return <CompanyProfile ctx={ctx} first onDone={() => setCtxVersion((v) => v + 1)} onBack={onExit} onSkip={() => { markWelcomeSeen(ctx.actor); setSkipProfile(true); setScoreAccounts(false); }} />;
   }
 
   const leadCodes = leadPlaces.map(countryCode).filter(Boolean);
@@ -329,7 +332,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
       {needSellsTo && !runId && forProfile && (
         <div className="mb-4 rounded-lg border border-[#8B2E3A]/40 bg-[#8B2E3A]/[0.04] px-4 py-3.5">
           <p className="text-[13.5px] font-semibold text-slate-900">Business model: who are {forProfile.own ? "your" : `${forProfile.name}'s`} customers?<span className="text-rose-500 ml-0.5">*</span></p>
-          <p className="text-[12.5px] text-slate-500 mt-0.5 mb-3">Select all that apply. Your answer is saved to the Company Profile. Harvin scores every company against it and excludes the rest, so a B2B-only seller won&apos;t see consumer apps.</p>
+          <p className="text-[12.5px] text-slate-500 mt-0.5 mb-3">Select all that apply. Your answer is saved to the Company Profile. Harvin only includes companies with these business models, so a B2B-only seller won&apos;t see consumer apps.</p>
           <SellsToPicker value={pickedSellsTo} onChange={(v) => setAskedSellsTo((a) => ({ ...a, [forProfile.id]: v }))} />
         </div>
       )}
@@ -462,9 +465,10 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
                     { on: true, title: "Score every company", tag: "Uses credits", body: "Each company gets a 0–100 fit score and the reason it fits, so you can sort and filter by fit." },
                   ] as const).map((o) => {
                     const active = scoreAccounts === o.on;
+                    const locked = o.on && noProfile;
                     return (
-                      <button key={o.title} type="button" role="radio" aria-checked={active} onClick={() => setScoreAccounts(o.on)}
-                        className={cx("relative text-left rounded-xl border px-4 py-4 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
+                      <button key={o.title} type="button" role="radio" aria-checked={active} disabled={locked} title={locked ? "Add your Company Profile to score companies" : undefined} onClick={() => setScoreAccounts(o.on)}
+                        className={cx("relative text-left rounded-xl border px-4 py-4 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
                           active ? "border-[var(--select-border)] bg-[var(--select-soft)] ring-1 ring-[var(--select-border)]" : "border-slate-200 bg-white hover:border-slate-300")}>
                         <span className="flex items-center gap-2.5">
                           <span className={cx("grid place-items-center w-5 h-5 rounded-full border-2 shrink-0", active ? "border-[var(--select-border)]" : "border-slate-300")}>

@@ -3,7 +3,7 @@
 import { useVelocityTilt } from "@/components/ui/motion";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, ArrowUp, CalendarClock, Check, ChevronLeft, ChevronRight, Headphones, House, Loader2, MessageSquare, MessageSquareText, Send, Ticket, TicketCheck, X } from "lucide-react";
+import { ArrowRight, ArrowUp, CalendarClock, Check, ChevronLeft, ChevronRight, Headphones, Headset, House, Loader2, MessageSquare, MessageSquareText, Send, Ticket, TicketCheck, X } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { HARVIN_LOGO } from "@/lib/base-path";
 
@@ -63,7 +63,7 @@ function Shell({ title, onClose, onBack, children, footer }: { title: ReactNode;
 }
 
 const FAB_KEY = "harvin.supportFab";
-const FAB_SIZE = 52;
+const FAB_SIZE = 36;
 const FAB_GAP = 12;
 
 export default function SupportWidget() {
@@ -489,17 +489,17 @@ export default function SupportWidget() {
     <>
       {open && (
         <div role="dialog" aria-label="Harvin support" style={panelStyle}
-          className="fixed z-[80] bottom-0 right-0 sm:bottom-24 sm:right-6 w-full sm:w-[392px] h-[100dvh] sm:h-[640px] sm:max-h-[calc(100dvh-120px)] bg-white sm:rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.20)] border border-neutral-200 flex flex-col overflow-hidden">
+          className="fixed z-[80] bottom-0 right-0 sm:bottom-16 sm:right-3 w-full sm:w-[392px] h-[100dvh] sm:h-[640px] sm:max-h-[calc(100dvh-120px)] bg-white sm:rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.20)] border border-neutral-200 flex flex-col overflow-hidden">
           {body}
         </div>
       )}
       <button type="button" onClick={() => { if (dragged.current) { dragged.current = false; return; } setOpen((o) => !o); if (!open) void loadHome(); }} aria-label={open ? "Close support" : "Open support"}
         title={open ? undefined : "Support. Drag to move"}
         onPointerDown={onFabDown} onPointerMove={onFabMove} onPointerUp={onFabUp} onPointerCancel={() => { drag.current = null; tilt.end(); }}
-        className={cx("print:hidden fixed z-[80] w-[52px] h-[52px] rounded-full bg-[#8B2E3A] text-white shadow-[0_10px_30px_rgba(0,0,0,0.25)] grid place-items-center hover:bg-[#70232E] transition-colors touch-none select-none cursor-grab active:cursor-grabbing", !fab && "bottom-5 right-5 sm:bottom-6 sm:right-6")}
+        className={cx("print:hidden fixed z-[80] w-9 h-9 rounded-full border grid place-items-center transition-colors touch-none select-none cursor-grab active:cursor-grabbing shadow-[0_4px_14px_rgba(15,23,42,0.16)]", open ? "bg-slate-900 border-slate-900 text-white" : "bg-white border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300", !fab && "bottom-3 right-3")}
         style={fab ? { right: fab.right, bottom: fab.bottom } : { marginBottom: "env(safe-area-inset-bottom, 0px)" }}>
-        <span className="grid place-items-center" style={tilt.style}>{open ? <X size={22} /> : <MessageSquare size={21} />}</span>
-        {!open && (unread > 0 || ticketDot) && <span className="absolute -top-0.5 -right-0.5 min-w-[19px] h-[19px] px-1 rounded-full bg-neutral-900 text-white ring-2 ring-[#8B2E3A] text-[10.5px] font-bold grid place-items-center">{unread || "•"}</span>}
+        <span className="grid place-items-center" style={tilt.style}>{open ? <X size={16} /> : <Headset size={17} />}</span>
+        {!open && (unread > 0 || ticketDot) && <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#8B2E3A] text-white ring-2 ring-white text-[9.5px] font-bold grid place-items-center">{unread || ""}</span>}
       </button>
     </>
   );
