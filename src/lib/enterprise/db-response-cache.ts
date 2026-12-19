@@ -44,15 +44,17 @@ function replay(s: Stored, stale: boolean): NextResponse {
   return res;
 }
 
-export async function sharedResponse(companyId: string, sp: URLSearchParams, compute: () => Promise<NextResponse>): Promise<NextResponse> {
+export async function sharedResponse(companyId: string, sp: URLSearchParams, compute: () => Promise<NextResponse>, opts: { freshMs?: number; maxStaleMs?: number; scope?: string } = {}): Promise<NextResponse> {
   const r = getRedis();
   if (!r || !companyId || !cacheable(sp)) return compute();
   const ver = (await r.get(verKey(companyId)).catch(() => null)) || "0";
-  const key = responseKey(companyId, ver, sp);
+  const fresh = opts.freshMs ?? FRESH_MS;
+  const keySp = opts.scope ? new URLSearchParams([...sp.entries(), ["__scope", opts.scope]]) : sp;
+  const key = responseKey(companyId, ver, keySp);
   const raw = await r.get(key).catch(() => null);
   const hit = raw ? (() => { try { return JSON.parse(raw) as Stored; } catch { return null; } })() : null;
-  if (hit && Date.now() - hit.at < FRESH_MS) return replay(hit, false);
-  if (hit) {
+  if (hit && Date.now() - hit.at < fresh) return replay(hit, false);
+  if (hit && Date.now() - hit.at < (opts.maxStaleMs ?? Infinity)) {
     const got = await r.set(`${key}:lock`, "1", "PX", LOCK_MS, "NX").catch(() => null);
     if (got === "OK") void compute().then((res) => store(key, res)).catch(() => undefined).finally(() => { void r.del(`${key}:lock`).catch(() => undefined); });
     return replay(hit, true);

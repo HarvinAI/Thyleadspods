@@ -8,6 +8,7 @@ import UserModel from "@/lib/models/user";
 import { CreditAllocation, CreditSpend, CreditWallet, LeadExportCharge, RevealRecord } from "@/lib/models/reveal-credits";
 import { BuildRun } from "@/lib/models/build-run";
 import DataBuildingActivity from "@/lib/models/data-building-activity";
+import { sharedResponse } from "@/lib/enterprise/db-response-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -92,7 +93,7 @@ async function inferLabels(companyId: string, rows: Spend[]): Promise<Labeled[]>
   });
 }
 
-export async function GET(req: NextRequest) {
+async function handle(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const me = await enterpriseActor(sp.get("actor") || "");
   if (!me?.companyId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -160,4 +161,11 @@ export async function GET(req: NextRequest) {
     members: head ? team.map((m) => ({ email: m.email.toLowerCase(), name: m.name || m.email })).sort((a, b) => a.name.localeCompare(b.name)) : [],
     features: Array.from(new Set(labeledRows.map((r) => r.category))).sort(),
   });
+}
+
+export async function GET(req: NextRequest) {
+  const sp = req.nextUrl.searchParams;
+  const me = await enterpriseActor(sp.get("actor") || "");
+  if (!me?.companyId) return handle(req);
+  return sharedResponse(me.companyId, sp, () => handle(req), { freshMs: 20_000, maxStaleMs: 10 * 60_000, scope: "credit-usage" });
 }

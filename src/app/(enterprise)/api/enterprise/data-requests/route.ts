@@ -6,6 +6,7 @@ import { RevealRecord } from "@/lib/models/reveal-credits";
 import ContactDirectory from "@/lib/models/contact-directory";
 import { BuildRun } from "@/lib/models/build-run";
 import { capMap } from "@/lib/mem-guard";
+import { sharedResponse } from "@/lib/enterprise/db-response-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -81,7 +82,7 @@ function loadGroups(companyId: string, scope: { actor?: string }, tab: "email" |
   return value;
 }
 
-export async function GET(req: NextRequest) {
+async function handle(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const me = await enterpriseActor(sp.get("actor") || "");
   if (!me?.companyId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -141,4 +142,11 @@ export async function GET(req: NextRequest) {
     };
   });
   return NextResponse.json({ tab, origin, counts, total: groups.length, page, perPage: PER_PAGE, rows });
+}
+
+export async function GET(req: NextRequest) {
+  const sp = req.nextUrl.searchParams;
+  const me = await enterpriseActor(sp.get("actor") || "");
+  if (!me?.companyId) return handle(req);
+  return sharedResponse(me.companyId, sp, () => handle(req), { freshMs: 20_000, maxStaleMs: 10 * 60_000, scope: "data-requests" });
 }
