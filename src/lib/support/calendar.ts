@@ -1,4 +1,4 @@
-import { google } from "googleapis";
+import { calendar as calendarApi } from "@googleapis/calendar";
 import { getOAuth2Client } from "@/lib/google-calendar";
 import { signState } from "@/lib/enterprise/ae-calendar";
 import { SupportSettings } from "@/lib/models/support";
@@ -24,7 +24,7 @@ export async function saveSupportCalendar(refreshToken: string, account: string)
 function api(token: string) {
   const c = getOAuth2Client();
   c.setCredentials({ refresh_token: token });
-  return google.calendar({ version: "v3", auth: c });
+  return calendarApi({ version: "v3", auth: c });
 }
 
 const tzOffsetMs = (tz: string, at: Date) => {

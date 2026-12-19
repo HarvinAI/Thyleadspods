@@ -1,4 +1,5 @@
-import { google } from "googleapis";
+import { calendar as calendarApi } from "@googleapis/calendar";
+import { OAuth2Client } from "google-auth-library";
 
 export function appOrigin(): string {
   const fromEnv = (
@@ -15,7 +16,7 @@ export function appOrigin(): string {
 }
 
 export function getOAuth2Client() {
-  return new google.auth.OAuth2(
+  return new OAuth2Client(
     process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID,
     process.env.GOOGLE_CLIENT_SECRET,
     `${appOrigin()}/api/calendar/callback`
@@ -39,7 +40,7 @@ export async function getCalendarEvents(refreshToken: string, timeMin?: string, 
   const client = getOAuth2Client();
   client.setCredentials({ refresh_token: refreshToken });
 
-  const calendar = google.calendar({ version: "v3", auth: client });
+  const calendar = calendarApi({ version: "v3", auth: client });
 
   const now = new Date();
   const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());

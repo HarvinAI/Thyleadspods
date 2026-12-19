@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { google } from "googleapis";
+import { calendar as calendarApi } from "@googleapis/calendar";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import { getOAuth2Client } from "@/lib/google-calendar";
@@ -94,7 +94,7 @@ async function onFailure(email: string, e: unknown): Promise<never> {
 function client(token: string) {
   const c = getOAuth2Client();
   c.setCredentials({ refresh_token: token });
-  return google.calendar({ version: "v3", auth: c });
+  return calendarApi({ version: "v3", auth: c });
 }
 
 export async function eventsFor(email: string, from: number, to: number): Promise<CalendarEvent[] | null> {

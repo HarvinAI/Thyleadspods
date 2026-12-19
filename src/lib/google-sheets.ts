@@ -1,4 +1,4 @@
-import { google, type sheets_v4 } from "googleapis";
+import { sheets as sheetsApi, type sheets_v4 } from "@googleapis/sheets";
 import { JWT } from "google-auth-library";
 
 export type SheetTab = { title: string; sheetId: number; rowCount: number; columnCount: number };
@@ -79,7 +79,7 @@ function sheetsClient(): sheets_v4.Sheets | null {
     key: sa.private_key,
     scopes: ["https://www.googleapis.com/auth/spreadsheets.readonly"],
   });
-  cachedSheetsClient = google.sheets({ version: "v4", auth });
+  cachedSheetsClient = sheetsApi({ version: "v4", auth });
   return cachedSheetsClient;
 }
 
