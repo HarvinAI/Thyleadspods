@@ -6,6 +6,7 @@ const FRESH_MS = 180_000;
 const KEEP_S = 6 * 60 * 60;
 const LOCK_MS = 90_000;
 const MAX_BYTES = 3_000_000;
+const WARM_SKIP_MS = 10 * 60_000;
 const SKIP = new Set(["fresh", "_", "format", "partial"]);
 
 type Stored = { at: number; body: string; type: string };
@@ -66,6 +67,9 @@ export async function refreshResponse(companyId: string, sp: URLSearchParams, co
   if (!r || !companyId) return;
   const ver = (await r.get(verKey(companyId)).catch(() => null)) || "0";
   const key = responseKey(companyId, ver, sp);
+  const raw = await r.get(key).catch(() => null);
+  const prev = raw ? (() => { try { return JSON.parse(raw) as Stored; } catch { return null; } })() : null;
+  if (prev && Date.now() - prev.at < WARM_SKIP_MS) return;
   const got = await r.set(`${key}:lock`, "1", "PX", LOCK_MS, "NX").catch(() => null);
   if (got !== "OK") return;
   try { await store(key, await compute()); } finally { await r.del(`${key}:lock`).catch(() => undefined); }

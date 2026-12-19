@@ -2,11 +2,11 @@
 
 import { softClick } from "@/lib/enterprise/soft-nav";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Building2, CalendarDays, CreditCard, Eye, Globe2, Target, FileText, LogOut, Mail, Megaphone, Phone,
-  PanelLeftClose, PanelLeftOpen, Radio, Settings, SquareTerminal, Trophy, Users, Inbox as InboxIcon, Workflow, Crown, ChevronRight, Coins, Activity as ActivityIcon,
+  PanelLeftClose, PanelLeftOpen, Radio, Settings, SquareTerminal, Trophy, Users, Inbox as InboxIcon, Workflow, Crown, ChevronRight, Coins, Activity as ActivityIcon, Loader2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCredits } from "@/components/enterprise/reveal-contact";
@@ -21,6 +21,7 @@ import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
 import { HeadCornerProvider } from "@/components/enterprise/head/head-corner";
 import { HARVIN_LOGO } from "@/lib/base-path";
+import NavWatchdog from "@/components/nav-watchdog";
 import { UpgradeHost } from "@/components/enterprise/upgrade-gate";
 import { useDefaultTheme } from "@/lib/theme";
 
@@ -197,7 +198,7 @@ export default function HeadShell({ children }: { children: ReactNode }) {
       <div className="ent-canvas fixed inset-0 flex">
         <Sidebar />
         <div className="flex-1 min-w-0 flex flex-col">
-          <main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner /><HeadCornerProvider>{blocked ? null : children}</HeadCornerProvider><UpgradeHost canBuy /></main>
+          <NavWatchdog /><main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner /><HeadCornerProvider>{blocked ? null : children}</HeadCornerProvider><UpgradeHost canBuy /></main>
         </div>
       </div>
     </HeadRangeContext.Provider>
@@ -255,7 +256,21 @@ const ADMIN_LINKS: Array<{ href: string; label: string; icon: LucideIcon }> = [
 
 function AdminMenu({ collapsed, email, children }: { collapsed: boolean; email: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState<{ href: string; from: string } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  const pathname = usePathname() || "/";
+  const landed = !!pending && pathname !== pending.from;
+  if (landed) { setPending(null); setOpen(false); }
+  useEffect(() => {
+    const t = window.setTimeout(() => { for (const l of ADMIN_LINKS) router.prefetch(l.href); router.prefetch("/profile"); }, 2500);
+    return () => window.clearTimeout(t);
+  }, [router]);
+  const go = (href: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    if (href.split("?")[0] === pathname) { setOpen(false); return; }
+    setPending({ href, from: pathname });
+  };
   useEffect(() => {
     if (!open) return;
     const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
@@ -279,13 +294,14 @@ function AdminMenu({ collapsed, email, children }: { collapsed: boolean; email: 
           </div>
           <div className="py-1.5">
             {ADMIN_LINKS.map((l) => (
-              <Link key={l.label} href={l.href} role="menuitem" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2 text-[13.5px] text-slate-200 hover:bg-white/[0.06]">
+              <Link key={l.label} href={l.href} role="menuitem" onClick={go(l.href)} aria-busy={pending?.href === l.href || undefined} className={cx("flex items-center gap-3 px-4 py-2 text-[13.5px] text-slate-200 hover:bg-white/[0.06]", pending?.href === l.href && "bg-white/[0.06]")}>
                 <l.icon size={16} className="text-slate-400 shrink-0" />{l.label}
+                {pending?.href === l.href && <Loader2 size={14} className="ml-auto animate-spin text-slate-400" />}
               </Link>
             ))}
           </div>
           <div className="border-t border-white/[0.06] pt-1.5">
-            <Link href="/profile" role="menuitem" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2 text-[13.5px] text-slate-200 hover:bg-white/[0.06]"><Settings size={16} className="text-slate-400 shrink-0" />Your profile</Link>
+            <Link href="/profile" role="menuitem" onClick={go("/profile")} className="flex items-center gap-3 px-4 py-2 text-[13.5px] text-slate-200 hover:bg-white/[0.06]"><Settings size={16} className="text-slate-400 shrink-0" />Your profile{pending?.href === "/profile" && <Loader2 size={14} className="ml-auto animate-spin text-slate-400" />}</Link>
           </div>
         </div>
       )}

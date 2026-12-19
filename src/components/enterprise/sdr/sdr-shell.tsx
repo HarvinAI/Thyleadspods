@@ -22,6 +22,7 @@ import { exitSdrView, useSdrView, type SdrView } from "@/lib/enterprise/sdr-view
 import { CreditsPill, DATA_PAGE } from "@/components/enterprise/reveal-contact";
 import { UpgradeHost } from "@/components/enterprise/upgrade-gate";
 import { HARVIN_LOGO } from "@/lib/base-path";
+import NavWatchdog from "@/components/nav-watchdog";
 
 type Sub = { label: string; href: string; match: (path: string, q: URLSearchParams) => boolean };
 type Item = { key: string; label: string; href: string; icon: LucideIcon; match: (path: string, q: URLSearchParams) => boolean; subs?: Sub[]; gate?: string };
@@ -339,7 +340,7 @@ export default function SdrShell({ children }: { children: ReactNode }) {
       {viewing
         ? <Suspense fallback={<div className="w-60 shrink-0" />}><ViewSections viewing={viewing} onBack={() => leave(home)} /></Suspense>
         : <Sidebar viewing={null} onExitView={() => leave(home)} />}
-      <main id="app-scroll-main" className="head-main sdr-main @container flex-1 min-w-0 overflow-auto flex flex-col">
+      <NavWatchdog /><main id="app-scroll-main" className="head-main sdr-main @container flex-1 min-w-0 overflow-auto flex flex-col">
         <WorkspaceBanner />
         <TopBar />
         <div className="flex-1 min-h-0">{blocked ? null : children}<UpgradeHost canBuy={false} /></div>

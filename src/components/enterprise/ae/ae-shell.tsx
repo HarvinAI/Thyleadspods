@@ -16,6 +16,7 @@ import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
 import NotificationBell from "@/components/enterprise/head/notification-bell";
 import { HARVIN_LOGO } from "@/lib/base-path";
+import NavWatchdog from "@/components/nav-watchdog";
 
 type Item = { key: string; label: string; href: string; icon: LucideIcon; match: (path: string) => boolean };
 
@@ -166,7 +167,7 @@ export default function AeShell({ children }: { children: ReactNode }) {
   return (
     <div className="ent-canvas fixed inset-0 flex">
       <Sidebar />
-      <main id="app-scroll-main" className="head-main sdr-main @container flex-1 min-w-0 overflow-auto flex flex-col">
+      <NavWatchdog /><main id="app-scroll-main" className="head-main sdr-main @container flex-1 min-w-0 overflow-auto flex flex-col">
         <WorkspaceBanner />
         <TopBar />
         <div className="flex-1 min-h-0">
