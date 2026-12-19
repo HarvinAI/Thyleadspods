@@ -57,7 +57,7 @@ export function Stepper<K extends string>({ steps, step, done, onJump }: {
               className={`inline-flex items-center gap-2 ${reachable ? "cursor-pointer" : "cursor-default"}`}
             >
               <span className={`h-5 w-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                isDone ? "bg-[#8B2E3A] text-white" : isActive ? "border-2 border-[var(--select-border)] text-[var(--select)]" : "border-2 border-slate-300 text-slate-400"
+                isDone ? "bg-[#8B2E3A] text-white" : isActive ? "border-2 border-[var(--select)] text-[var(--select)]" : "border-2 border-slate-300 text-slate-400"
               }`}>
                 {isDone ? <Check size={11} /> : i + 1}
               </span>

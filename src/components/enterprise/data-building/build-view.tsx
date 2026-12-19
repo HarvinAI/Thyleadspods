@@ -889,7 +889,7 @@ export default function BuildView({ ctx, id, onBack, onSaved }: { ctx: Ctx; id: 
   const saveForm = (
     <form onSubmit={(e) => { e.preventDefault(); void saveList(); }} className="flex flex-wrap items-center gap-2">
       <input value={saveName} onChange={(e) => setSaveName(e.target.value)} maxLength={120} aria-label="List name" placeholder="Name this list, e.g. Indian SaaS, 10–50 employees"
-        className="h-10 w-[320px] max-w-full px-3 rounded-lg border border-slate-200 bg-white text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[var(--select-border)] focus:ring-2 focus:ring-[var(--focus-ring)]" />
+        className="h-10 w-[320px] max-w-full px-3 rounded-lg border border-slate-200 bg-white text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[var(--focus)] focus:ring-2 focus:ring-[var(--focus-ring)]" />
       <Btn variant="primary" busy={saving} disabled={!saveName.trim()} onClick={() => void saveList()} icon={<Bookmark size={14} />}>Save list</Btn>
     </form>
   );
@@ -952,7 +952,7 @@ export default function BuildView({ ctx, id, onBack, onSaved }: { ctx: Ctx; id: 
               <p className="text-[13.5px] text-slate-600">Do you want to look through the companies first? You can save the list any time from the top of the page.</p>
               <label className="block mt-4 text-[12.5px] text-slate-700" htmlFor="save-list-name">List name</label>
               <input id="save-list-name" autoFocus value={saveName} onChange={(e) => setSaveName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void saveList(); }} maxLength={120} placeholder="e.g. Indian SaaS, 10–50 employees"
-                className="mt-1.5 w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[var(--select-border)] focus:ring-2 focus:ring-[var(--focus-ring)]" />
+                className="mt-1.5 w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[var(--focus)] focus:ring-2 focus:ring-[var(--focus-ring)]" />
             </Modal>
           )}
           {running && <ProgressStrip run={run} onCancel={cancel} cancelling={cancelling} showSteps={showProgress} onToggleSteps={() => setShowProgress((s) => !s)} />}

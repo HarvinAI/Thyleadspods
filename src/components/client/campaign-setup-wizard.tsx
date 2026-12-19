@@ -1962,7 +1962,7 @@ function CampaignSettingsModal({ smartleadCampaignId, localCampaignId, name, set
 
 function Radio({ checked, onChange }: { checked: boolean; onChange: () => void }) {
   return (
-    <button type="button" onClick={onChange} className={`h-5 w-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${checked ? "border-[var(--select-border)]" : "border-slate-300"}`}>
+    <button type="button" onClick={onChange} className={`h-5 w-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${checked ? "border-[var(--select)]" : "border-slate-300"}`}>
       {checked && <span className="h-2.5 w-2.5 rounded-full bg-[#8B2E3A]" />}
     </button>
   );

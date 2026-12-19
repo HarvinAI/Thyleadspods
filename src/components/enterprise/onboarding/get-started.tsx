@@ -97,7 +97,7 @@ export default function GetStarted({ email, steps, ready }: { email: string; ste
               <li key={s.key}>
                 <button type="button" onClick={() => setPicked(s.key)} aria-current={on ? "step" : undefined}
                   className={cx("w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors", on ? "bg-[var(--select-soft)]" : "hover:bg-slate-50")}>
-                  <span className={cx("grid place-items-center w-6 h-6 rounded-full shrink-0 text-[12px] font-semibold tabular-nums", s.done ? "bg-[#8B2E3A] text-white" : on ? "border-2 border-[var(--select-border)] text-slate-900" : "border border-slate-300 text-slate-500")}>
+                  <span className={cx("grid place-items-center w-6 h-6 rounded-full shrink-0 text-[12px] font-semibold tabular-nums", s.done ? "bg-[#8B2E3A] text-white" : on ? "border-2 border-[var(--select)] text-slate-900" : "border border-slate-300 text-slate-500")}>
                     {s.done ? <Check size={13} strokeWidth={3} /> : i + 1}
                   </span>
                   <span className={cx("flex-1 min-w-0 truncate text-[13.5px]", s.done ? "text-slate-500 line-through decoration-slate-300" : "text-slate-900")}>{s.title}</span>

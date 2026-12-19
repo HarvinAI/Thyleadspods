@@ -1844,7 +1844,7 @@ function LeadsConnectSheetModal({ actor, projectId, current, onClose, onConnecte
                   {tabs.map((t) => (
                     <button key={t.title} onClick={() => setSelectedTab(t.title)} className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors flex items-center justify-between gap-2 ${selectedTab === t.title ? "border-[var(--select-border)] bg-[var(--select-soft)]" : "border-slate-200 hover:bg-slate-50"}`}>
                       <span className="flex items-center gap-2 min-w-0">
-                        <span className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 ${selectedTab === t.title ? "border-[var(--select-border)] bg-[var(--select-fill)]" : "border-slate-300"}`} />
+                        <span className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 ${selectedTab === t.title ? "border-[var(--select)] bg-[var(--select-fill)]" : "border-slate-300"}`} />
                         <span className="text-[13px] font-semibold text-slate-900 truncate">{t.title}</span>
                       </span>
                       <span className="text-[10px] text-slate-500 tabular-nums shrink-0">{t.rowCount} rows · {t.columnCount} cols</span>

@@ -1075,7 +1075,7 @@ function TemplateEditor({ projectId, actorEmail, editing, smartleadCampaigns, sm
                         onClick={() => setLinkedIds(on ? linkedIds.filter((x) => x !== c.id) : [...linkedIds, c.id])}
                         className={`text-left px-2.5 py-1.5 rounded-md border text-[11.5px] flex items-center gap-2 transition-colors ${on ? "border-[var(--select-border)] bg-[var(--select-soft)] text-[var(--select)]" : "border-slate-200 hover:bg-slate-50 text-slate-700"}`}
                       >
-                        <span className={`w-3 h-3 rounded border-2 shrink-0 flex items-center justify-center ${on ? "border-[var(--select-border)] bg-[var(--select-fill)]" : "border-slate-300 bg-white"}`}>
+                        <span className={`w-3 h-3 rounded border-2 shrink-0 flex items-center justify-center ${on ? "border-[var(--select)] bg-[var(--select-fill)]" : "border-slate-300 bg-white"}`}>
                           {on && <span className="text-white text-[8px] font-bold">✓</span>}
                         </span>
                         <span className="truncate flex-1" title={c.name}>{c.name}</span>

@@ -153,6 +153,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
       ];
   const cur = steps[Math.min(step, steps.length - 1)]?.key || "upload";
   const final = cleanDraft(journey === "generate" ? withFreeCriteria(icp) : icp);
+  const scoreProfile = journey === "generate" ? company.profiles.find((p) => p.id === final.profileId) || forProfile : forProfile;
   const addons = journey === "generate" ? Array.from(new Set(final.criteria.map((k) => CRITERION_ADDON[k]).filter((k): k is string => !!k))) : [];
   const addonLabels = ACCOUNT_FIELDS.filter((f) => addons.includes(f.key)).map((f) => f.label);
 
@@ -238,7 +239,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
       missing: (kind === "accounts" ? acctCov : leadCov).filter((c) => c.pct < 100).map((c) => c.label),
     } : null;
     const body = journey === "generate"
-      ? { journey, scoring: false, leadMode: "selected", profileId: final.profileId, icp: { ...final, titles: [], description: final.customerProfile, leadLocations: [], leadsPerAccount: perAccount }, ...(addons.length ? { fields: { accounts: [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...addons], leads: [] } } : {}), profileFields: { leads: [], accounts: [] } }
+      ? { journey, scoring: scoreAccounts && !noProfile, leadMode: "selected", profileId: final.profileId, icp: { ...final, titles: [], description: final.customerProfile, leadLocations: [], leadsPerAccount: perAccount }, ...(addons.length ? { fields: { accounts: [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...addons], leads: [] } } : {}), profileFields: { leads: [], accounts: [] } }
       : {
         journey, scoring, profileId: "", leadMode: noPeople ? "none" : scoring ? leadMode : "all",
         icp: { titles: noPeople ? [] : titles, leadLocations: leadCodes, leadsPerAccount: perAccount },
@@ -454,14 +455,14 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
                 <p className="text-[12.5px] text-slate-500 mt-3">Values Harvin can&apos;t confirm are marked as estimates. Anything it can&apos;t find stays empty.</p>
                 </Section>
               )}
-              {journey !== "generate" && <section className="rounded-xl border border-slate-200 bg-white">
+              {<section className="rounded-xl border border-slate-200 bg-white">
                 <div className="px-6 pt-5 pb-4">
                   <h2 className="text-[16px] text-slate-900">Fit scoring</h2>
-                  <p className="mt-0.5 text-[13px] text-slate-500">{`Choose whether Harvin scores each uploaded company against ${forProfile && !forProfile.own ? `${forProfile.name}'s` : "your"} Company Profile.`}</p>
+                  <p className="mt-0.5 text-[13px] text-slate-500">{`Choose whether Harvin scores each ${journey === "generate" ? "company it finds" : "uploaded company"} against ${scoreProfile && !scoreProfile.own ? `${scoreProfile.name}'s` : "your"} Company Profile.`}{noProfile ? " Add your Company Profile to turn scoring on." : ""}</p>
                 </div>
                 <div role="radiogroup" aria-label="Fit scoring" className="px-6 grid grid-cols-1 @min-[720px]:grid-cols-2 gap-3">
                   {([
-                    { on: false, title: "Don't score", tag: "Free", body: "Fill in the missing details without a fit score." },
+                    { on: false, title: "Don't score", tag: "Free", body: journey === "generate" ? "Find matching companies without a fit score." : "Fill in the missing details without a fit score." },
                     { on: true, title: "Score every company", tag: "Uses credits", body: "Each company gets a 0–100 fit score and the reason it fits, so you can sort and filter by fit." },
                   ] as const).map((o) => {
                     const active = scoreAccounts === o.on;
@@ -471,7 +472,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
                         className={cx("relative text-left rounded-xl border px-4 py-4 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]",
                           active ? "border-[var(--select-border)] bg-[var(--select-soft)] ring-1 ring-[var(--select-border)]" : "border-slate-200 bg-white hover:border-slate-300")}>
                         <span className="flex items-center gap-2.5">
-                          <span className={cx("grid place-items-center w-5 h-5 rounded-full border-2 shrink-0", active ? "border-[var(--select-border)]" : "border-slate-300")}>
+                          <span className={cx("grid place-items-center w-5 h-5 rounded-full border-2 shrink-0", active ? "border-[var(--select)]" : "border-slate-300")}>
                             {active && <span className="w-2.5 h-2.5 rounded-full bg-[var(--select)]" />}
                           </span>
                           <span className="text-[14px] text-slate-900">{o.title}</span>

@@ -1,11 +1,11 @@
 html {
-  --select: #1F7A70;
-  --select-soft: #EAF5F3;
-  --select-border: #1F7A70;
-  --select-fill: #1F7A70;
+  --select: #3B5FA0;
+  --select-soft: #EBF1FA;
+  --select-border: #DDE6F3;
+  --select-fill: #3B5FA0;
   --select-ink: #FFFFFF;
-  --focus: #1F7A70;
-  --focus-ring: rgba(31, 122, 112, 0.16);
+  --focus: #5A7DB5;
+  --focus-ring: rgba(90, 125, 181, 0.18);
 }
 
 html[data-theme="dark"] {

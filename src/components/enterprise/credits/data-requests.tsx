@@ -227,7 +227,7 @@ function ContactsView({ row, tab, contacts, exporting, onExport, onBack }: { row
         </div>
         <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
           <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-200">
-            <label className="flex items-center gap-2 h-9 w-[320px] max-w-full px-3 rounded-lg border border-slate-200 text-slate-500 focus-within:border-[var(--select-border)]">
+            <label className="flex items-center gap-2 h-9 w-[320px] max-w-full px-3 rounded-lg border border-slate-200 text-slate-500 focus-within:border-[var(--focus)]">
               <Search size={14} />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, company or email" aria-label="Search contacts" className="flex-1 min-w-0 bg-transparent text-[13px] text-slate-900 outline-none placeholder:text-slate-400" />
             </label>

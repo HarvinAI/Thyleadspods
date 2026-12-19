@@ -131,7 +131,7 @@ export function CreateDealRoomFlow({ opp, meetings, actor, onClose, onDone }: {
                 <span className="block text-[14px] font-semibold text-slate-900">{p.key}</span>
                 <span className="block text-[12.5px] text-slate-500">{p.text}</span>
               </span>
-              <span className={cx("w-4 h-4 rounded-full border-2", platform === p.key ? "border-[var(--select-border)] bg-[var(--select-fill)] shadow-[inset_0_0_0_2px_white]" : "border-slate-300")} />
+              <span className={cx("w-4 h-4 rounded-full border-2", platform === p.key ? "border-[var(--select)] bg-[var(--select-fill)] shadow-[inset_0_0_0_2px_white]" : "border-slate-300")} />
             </button>
           ))}
           {platform === "Other" && (

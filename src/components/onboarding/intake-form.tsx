@@ -295,7 +295,7 @@ export default function IntakeForm({ clientName, onClientNameChange, answers, on
                       done
                         ? "bg-[#8B2E3A] text-white"
                         : active
-                        ? "bg-white border-2 border-[var(--select-border)] text-[var(--select)]"
+                        ? "bg-white border-2 border-[var(--select)] text-[var(--select)]"
                         : "bg-white border border-slate-300 text-slate-400 group-hover:border-slate-400"
                     }`}>
                       {done ? <Check size={13} /> : i + 1}
