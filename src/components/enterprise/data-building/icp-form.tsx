@@ -23,6 +23,7 @@ export function anyAware(prev: string[], next: string[]): string[] {
 import { TITLE_SUGGESTIONS, premiumPrice } from "@/lib/enterprise/build-fields";
 import { CREDIT_RATES, creditsLabel } from "@/lib/enterprise/pricing";
 import { ALL_KNOWN_TITLES } from "@/lib/enterprise/sdr-watchlist-icp";
+import { TableLoading } from "@/components/enterprise/table-loading";
 
 export type CriterionKey = "size" | "geography" | "workforce" | "revenue" | "mau" | "technologies" | "stores" | "funding" | "business" | "category";
 
@@ -511,7 +512,7 @@ function FilterPreview({ actor, value, onReset }: { actor: string; value: IcpDra
       {none ? <PreviewNote text="Add an industry on the left to see matching companies." onReset={dirty ? onReset : undefined} />
         : res?.error && !loading ? <PreviewNote text={res.error} tone="error" onReset={onReset} />
         : loading && !res ? (
-          <ul className="flex-1 min-h-0 flex flex-col divide-y divide-slate-100">{ROWS.map((i) => <li key={i} className="flex-1 min-h-[52px] flex items-center px-6 py-1.5"><div className="h-8 w-full rounded-md skln" /></li>)}</ul>
+          <TableLoading rows={10} label="Loading companies" className="flex-1" />
         ) : shown.length === 0 ? (
           <PreviewNote text="Try adjusting your filters to find what you're looking for." onReset={onReset} />
         ) : (
@@ -644,7 +645,7 @@ function LookalikeCard({ actor, value, onPick, filter }: { actor: string; value:
         {err && <p className="text-[12.5px] text-rose-600 mt-1.5">{err}</p>}
       </div>
 
-      {busy ? <div className="border-t border-slate-100 px-4 py-3"><ReadingSteps /></div> : similar.length > 0 && (
+      {busy ? <div className="flex-1 min-h-0 flex flex-col border-t border-slate-100"><div className="px-4 py-3"><ReadingSteps /></div><TableLoading rows={5} label="Finding similar companies" className="flex-1" /></div> : similar.length > 0 && (
         <div className="flex-1 min-h-0 flex flex-col border-t border-slate-200">
           <div className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2.5">
             <p className="text-[13px] font-semibold text-slate-900">Companies like {who}</p>

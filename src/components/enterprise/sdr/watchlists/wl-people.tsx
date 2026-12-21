@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth-context";
 import { Avatar, SelectPill } from "@/components/enterprise/head/kit";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { Kebab, LinkedInGlyph, Pager, SortHead, WlTitle, downloadCsv, fmtDate, readError, useToast } from "./ui";
+import { TableLoading } from "@/components/enterprise/table-loading";
 
 type Person = {
   ref: string; name: string; headline: string; title: string; company: string; companyDomain: string; location: string;
@@ -182,7 +183,7 @@ export default function WatchlistPeople({ id }: { id: string }) {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading && rows.length === 0 ? (
-                <tr><td colSpan={7} className="py-16 text-center text-slate-400"><Loader2 size={20} className="inline animate-spin" /></td></tr>
+                <tr><td colSpan={7} className="p-0"><TableLoading rows={7} label="Loading people" /></td></tr>
               ) : rows.length === 0 ? (
                 <tr><td colSpan={7} className="py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-800">{meta?.count ? "No one matches this search" : "No one in this watchlist yet"}</p>

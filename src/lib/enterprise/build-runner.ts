@@ -368,7 +368,11 @@ function applyCompany(a: AcctDoc, c: LeadgenCompany, run?: Run, scoreNow = false
       a.enriched.location = String(c.location);
       const country = String(c.location).split(",").pop()?.trim();
       if (country && !has("country")) a.enriched.country = country;
-    } else a.estimated.location = String(c.location);
+    } else {
+      a.estimated.location = String(c.location);
+      const country = String(c.location).split(",").pop()?.trim();
+      if (country && !has("country")) a.estimated.country = country;
+    }
   }
   if (c.company_linkedin && !has("company_linkedin_url")) a.enriched.company_linkedin_url = String(c.company_linkedin);
   if (!a.name && c.company_name) a.name = cleanCompanyName(String(c.company_name));

@@ -20,6 +20,7 @@ import { useCreditExport } from "@/components/enterprise/data-building/export-ga
 import type { TalPriority } from "@/lib/enterprise/data-building-rules";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
+import { TableLoading } from "@/components/enterprise/table-loading";
 
 type Row = {
   projectId: string; domain: string; name: string; workspace: string; profileId: string; profileName: string; linkedin?: string;
@@ -533,7 +534,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
                 </tr>
               </thead>
               <tbody>
-                {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={shown.length + 2} className="px-4 py-2.5"><div className="h-8 rounded-md skln" /></td></tr>)}
+                {loading && !data && <tr><td colSpan={shown.length + 2} className="p-0"><TableLoading rows={7} label="Loading companies" /></td></tr>}
                 {data && rows.length === 0 && <tr><td colSpan={shown.length + 2} className="px-4 py-12 text-center text-[13.5px] text-slate-500">No Target List companies match these filters.</td></tr>}
                 {rows.map((r) => {
                   const on = checked.has(key(r));

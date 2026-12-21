@@ -10,6 +10,7 @@ import EditWatchlistModal from "./edit-watchlist-modal";
 import EnrichPeopleModal, { type PeopleRequest } from "./enrich-people-modal";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
+import { TableLoading } from "@/components/enterprise/table-loading";
 import {
   Checkbox, FitPill, Kebab, Logo, Pager, Popover, SortHead, WlTitle, downloadCsv, fmtDate, readError, readSession, selKey, useToast, writeSession,
 } from "./ui";
@@ -310,7 +311,7 @@ export default function WatchlistAccounts({ id }: { id: string }) {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading && rows.length === 0 ? (
-                <tr><td colSpan={10} className="py-16 text-center text-slate-400"><Loader2 size={20} className="inline animate-spin" /></td></tr>
+                <tr><td colSpan={10} className="p-0"><TableLoading rows={7} label="Loading accounts" /></td></tr>
               ) : rows.length === 0 ? (
                 <tr><td colSpan={10} className="py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-800">{meta?.count ? "No accounts match these filters" : "This watchlist has no accounts yet"}</p>

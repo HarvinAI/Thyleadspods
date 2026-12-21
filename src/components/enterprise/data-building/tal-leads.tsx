@@ -12,6 +12,7 @@ import { FilterSelect, ViewTabs } from "@/components/enterprise/data-building/ca
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
+import { TableLoading } from "@/components/enterprise/table-loading";
 
 type Lead = { company?: Record<string, string>; id: string; projectId: string; name: string; title: string; email: string; phone: string; linkedin: string; photo?: string; accountName: string; accountDomain: string; status: string; owner: string; profileName: string; employees?: string; extra?: Record<string, string>; location?: string };
 type Kpi = { value: number; delta: number };
@@ -112,7 +113,7 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
                 {xcols.map((c) => <th key={`x:${c.key}`} className={thCls} style={cw.colStyle(`x:${c.key}`)}>{c.label}<ColResizer {...cw.handle(`x:${c.key}`)} /></th>)}
               </tr></thead>
               <tbody>
-                {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={13 + fcols.length + mcols.length + xcols.length} className="px-4 py-3"><div className="h-8 rounded-lg bg-slate-100 animate-pulse" /></td></tr>)}
+                {loading && !data && <tr><td colSpan={13 + fcols.length + mcols.length + xcols.length} className="p-0"><TableLoading rows={7} label="Loading people" /></td></tr>}
                 {data && data.items.length === 0 && <tr><td colSpan={13 + fcols.length + mcols.length + xcols.length} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{debQ || status || lfCount ? "No people match these filters." : "No people found at your Target List companies yet. Upload contacts that use these companies' domains."}</td></tr>}
                 {rows.map((l) => (
                   <tr key={l.id} className={cx("group", picked.has(rk(l)) ? "bg-[#FDF8F9]" : "hover:bg-slate-50")}>

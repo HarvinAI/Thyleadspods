@@ -11,6 +11,7 @@ import ScoreAccountsModal from "@/components/enterprise/sdr/accounts/score-accou
 import { DeleteAccountsModal } from "@/components/enterprise/sdr/accounts/delete-modal";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
+import { TableLoading } from "@/components/enterprise/table-loading";
 import {
   CampaignModal, Field, GhostBtn, KebabMenu, LabeledSelect, LinkedInGlyph, LocationCell, Modal, Pager, PrimaryBtn, ProjectSelect, SplitButton,
   downloadCsv, fmtAgo, inputCls, useToast, type CampaignTarget, type Option,
@@ -427,9 +428,7 @@ export default function SdrAccounts() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {!loaded && Array.from({ length: 6 }).map((_, i) => (
-                <tr key={i}><td colSpan={11} className="px-4 py-4"><div className="h-6 rounded-lg bg-slate-100 animate-pulse" /></td></tr>
-              ))}
+              {!loaded && <tr><td colSpan={11} className="p-0"><TableLoading rows={7} label="Loading accounts" /></td></tr>}
               {loaded && rows.length === 0 && live && data.stats.total === 0 && (
                 <tr><td colSpan={11} className="px-4 py-14 text-center">
                   <p className="text-[14px] font-semibold text-slate-700">No accounts yet</p>

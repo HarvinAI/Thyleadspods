@@ -462,7 +462,7 @@ export async function GET(req: NextRequest) {
     if (gate) base.$and = [...((base.$and as Array<Record<string, unknown>> | undefined) || []), { domain: { $in: Array.from(gate.domains) } }];
     type AcctDoc = {
       domain: string; name: string; source: string; input: Record<string, string>; enriched: Record<string, string>; estimated: Record<string, string>;
-      score: number | null; confidence: string; reason: string; passed: boolean | null; contactStatus: string; excluded: string; addedToTal: boolean;
+      score: number | null; confidence: string; reason: string; passed: boolean | null; contactStatus: string; excluded: string; addedToTal: boolean; leadSearched?: boolean;
     };
     const sortParam = sp.get("sort") || "";
     const sortKey = sortParam.replace(/^-/, "");
@@ -504,6 +504,10 @@ export async function GET(req: NextRequest) {
       if (up) return { value: up, state: "uploaded" };
       const en = String(a.enriched?.[f.key] || a.estimated?.[f.key] || "").trim();
       if (en) return { value: en, state: "enriched" };
+      if (f.key === "country") {
+        const hq = String(a.input?.location || a.enriched?.location || a.estimated?.location || "").split(",").pop()?.trim();
+        if (hq) return { value: hq, state: "enriched" };
+      }
       if (!ENRICH_COLUMN_KEYS.includes(f.key)) return { value: "", state: "missing" };
       if (a.domain && isQueued(a.domain, f.key) && !(a.tried || []).includes(f.key)) return { value: "", state: "queued" };
       if (Array.isArray(a.tried) && !a.tried.includes(f.key)) return { value: "", state: "untried" };
@@ -559,7 +563,7 @@ export async function GET(req: NextRequest) {
       total, page: p, pages, per, locked: !!gate,
       items: accts.map((a) => ({
         domain: a.domain, name: cleanCompanyName(a.name || a.input?.company_name || "") || a.domain, source: a.source, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed,
-        excluded: a.excluded, inTal: stateBy.get(a.domain) === "active",
+        excluded: a.excluded, inTal: stateBy.get(a.domain) === "active", searched: !!a.leadSearched,
         fields: Object.fromEntries(listAccountFields(run).map((f) => { const c = cell(f, a); return [f.key, a.source === "discovered" && c.state === "uploaded" ? { ...c, state: "enriched" } : c]; })),
         leads: leads.filter((l) => l.accountDomain === a.domain).map((l) => ({
           key: l.key, source: l.source, tier: l.matchedTier || "", photo: String(l.enriched?.photo_url || "") || photoOf(leadPhotos, String(l.input?.linkedin_url || l.enriched?.linkedin_url || "")),

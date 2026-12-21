@@ -43,3 +43,19 @@ export function TableLoadingOverlay({ show }: { show: boolean }) {
     </div>
   );
 }
+
+export function ActivityLoader({ label = "Loading", className }: { label?: string; className?: string }) {
+  return (
+    <div role="status" aria-live="polite" className={cx("grid place-items-center py-24", className)}>
+      <div className="flex flex-col items-center gap-3">
+        <span aria-hidden className="relative block w-7 h-7 text-slate-500">
+          {Array.from({ length: 12 }, (_, i) => (
+            <span key={i} className="act-spoke absolute left-1/2 top-0 w-[2.5px] h-[30%] -ml-[1.25px] rounded-full bg-current"
+              style={{ transform: `rotate(${i * 30}deg)`, transformOrigin: "50% 166.6%", animationDelay: `${(i - 12) / 12}s` }} />
+          ))}
+        </span>
+        <span className="text-[13px] text-slate-500">{label}</span>
+      </div>
+    </div>
+  );
+}

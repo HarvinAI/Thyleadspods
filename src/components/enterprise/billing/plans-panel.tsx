@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/auth-context";
 import { cx } from "@/components/enterprise/head/kit";
 import { useToast } from "@/components/enterprise/sdr/accounts/ui";
 import { openCheckout } from "@/components/billing/razorpay-checkout";
-import { CREDIT_RULES_TEXT, PLAN_TIERS, PREVIEW_COMPANIES, tierOfKey } from "@/lib/enterprise/pricing";
+import { PLAN_TIERS, PREVIEW_COMPANIES, tierOfKey } from "@/lib/enterprise/pricing";
 
 type Plan = { id: string; name: string; description: string; interval: "monthly" | "yearly"; price: number; usdPrice?: number; chargePrice?: number; credits: number; seats: number; features: string[]; highlight: boolean; tier?: string };
 type Pack = { id: string; name: string; credits: number; price: number; chargePrice?: number; months?: number };
@@ -159,7 +159,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
     <div className="pb-6">
       <button type="button" onClick={onBack} className="mb-3 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-slate-500 hover:text-slate-900"><ArrowLeft size={15} />Account &amp; billing</button>
       <div className="mb-5">
-        <h3 className="text-[24px] font-bold text-slate-900">Plans and credits</h3>
+        <h3 className="text-[22px] text-slate-900">Plans and credits</h3>
         <p className="text-[14px] text-slate-500 mt-1">Every paid plan includes unlimited seats. You only pay for the data Harvin finds{data.companyName ? `, for ${data.companyName}` : ""}.</p>
       </div>
 
@@ -176,22 +176,22 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5">
-          <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-400 flex items-center gap-1.5"><CreditCard size={13} /> Current plan</p>
-          <p className="mt-2 text-[22px] font-semibold text-slate-900">{sub ? sub.plan.name : tier.name}</p>
+      <div className="grid grid-cols-1 md:grid-cols-3 rounded-xl border border-slate-200 bg-white divide-y md:divide-y-0 md:divide-x divide-slate-200">
+        <section className="px-6 py-5 min-w-0">
+          <p className="text-[12px] uppercase tracking-wide text-slate-500 flex items-center gap-1.5"><CreditCard size={13} />Current plan</p>
+          <p className="mt-2 text-[22px] text-slate-900">{sub ? sub.plan.name : tier.name}</p>
           {sub ? (
             <>
               <p className="text-[13.5px] text-slate-500">{sub.plan.usdPrice != null ? money(sub.plan.usdPrice, "USD") : money(sub.plan.price, sub.plan.currency || "USD")} / {sub.plan.interval === "yearly" ? "year" : "month"}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                {st && <span className={cx("inline-flex h-6 items-center rounded-full border px-2.5 text-[11.5px] font-semibold", st.tone)}>{sub.cancelAtEnd ? "Cancels at period end" : st.label}</span>}
+                {st && <span className={cx("inline-flex h-6 items-center rounded-md border px-2 text-[11.5px] font-medium", st.tone)}>{sub.cancelAtEnd ? "Cancels at period end" : st.label}</span>}
                 {sub.currentEnd && <span className="text-[12.5px] text-slate-500">{sub.cancelAtEnd || sub.prepaid ? "Ends" : "Renews"} {day(sub.currentEnd)}</span>}
               </div>
               {sub.prepaid && !sub.cancelAtEnd && <p className="mt-2 text-[12.5px] text-slate-600">Paid up front. This plan doesn&apos;t renew automatically, so renew it here before it ends. We&apos;ll remind you {day(sub.currentEnd) ? "3 days before" : "before it ends"}.</p>}
               {sub.pendingPlan && <p className="mt-2 text-[12.5px] font-medium text-[var(--primary)]">Moves to {sub.pendingPlan.name} ({sub.pendingPlan.interval === "yearly" ? "annual" : "monthly"}) on {day(sub.currentEnd) || "your next billing date"}.</p>}
               {!sub.cancelAtEnd && (
                 confirmCancel ? (
-                  <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <div className="mt-4 border-t border-slate-200 pt-3">
                     <p className="text-[12.5px] text-slate-700">{sub.prepaid ? "You won't receive renewal reminders. Your plan stays active until its end date, then moves to Free." : sub.status === "active" ? "Your plan stays active until the end of this billing period, then moves to Free." : "Your plan will be cancelled immediately."}</p>
                     <div className="mt-2 flex gap-2">
                       <button type="button" disabled={busy === "cancel"} onClick={() => void cancel()} className="h-8 px-3 rounded-lg bg-[var(--primary)] text-white text-[12.5px] font-semibold disabled:opacity-50 inline-flex items-center gap-1.5">{busy === "cancel" && <Loader2 size={13} className="animate-spin" />}Cancel plan</button>
@@ -199,19 +199,19 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
                     </div>
                   </div>
                 ) : (
-                  <button type="button" onClick={() => setConfirmCancel(true)} className="mt-4 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800 underline underline-offset-2">Cancel plan</button>
+                  <button type="button" onClick={() => setConfirmCancel(true)} className="mt-4 text-[12.5px] text-slate-500 hover:text-slate-800 underline underline-offset-4">Cancel plan</button>
                 )
               )}
             </>
           ) : (
-            <p className="text-[13.5px] text-slate-500">{free ? `Discovery previews of ${PREVIEW_COMPANIES} companies per search${w.freeReveals ? ` and ${w.freeReveals} free contact reveals left` : ""}. Choose a plan below to unlock full access.` : "Managed by the Harvin team."}</p>
+            <p className="mt-1 text-[13px] text-slate-500">{free ? `Discovery previews of ${PREVIEW_COMPANIES} companies per search${w.freeReveals ? ` and ${w.freeReveals} free contact reveals left` : ""}. Choose a plan below to unlock full access.` : "Managed by the Harvin team."}</p>
           )}
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5">
-          <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-400 flex items-center gap-1.5"><Coins size={13} /> Credits</p>
-          <p className="mt-2 text-[22px] font-semibold text-slate-900 tabular-nums">{w.balance.toLocaleString()} <span className="text-[14px] font-medium text-slate-500">available</span></p>
-          <div className="mt-3 space-y-1 text-[12.5px] text-slate-500 tabular-nums">
+        <section className="px-6 py-5 min-w-0">
+          <p className="text-[12px] uppercase tracking-wide text-slate-500 flex items-center gap-1.5"><Coins size={13} />Credits</p>
+          <p className="mt-2 text-[22px] text-slate-900 tabular-nums">{w.balance.toLocaleString()} <span className="text-[13.5px] text-slate-500">available</span></p>
+          <div className="mt-2 space-y-1 text-[12.5px] text-slate-500 tabular-nums">
             {w.monthlyAllowance > 0 && <p>{w.allowanceLeft.toLocaleString()} of {w.monthlyAllowance.toLocaleString()} this month{sub ? "" : ` · resets ${nextReset()}`}</p>}
             {!!w.rolloverLeft && <p>{w.rolloverLeft.toLocaleString()} rolled over from last month, used first</p>}
             {lots.map((l) => <p key={l.id}>{l.left.toLocaleString()} {l.source === "annual" ? "annual plan" : "pack"} credits · expires {day(l.expiresAt)}</p>)}
@@ -219,17 +219,17 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-5">
-          <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-400 flex items-center gap-1.5"><Users size={13} /> Seats</p>
-          <p className="mt-2 text-[22px] font-semibold text-slate-900 tabular-nums">{tier.seats === null ? "Unlimited" : tier.seats.toLocaleString()}</p>
-          <p className="text-[13px] text-slate-500">{tier.seats === null ? "Invite your whole team. Credits are shared across the workspace." : "Upgrade to any paid plan for unlimited seats."}</p>
+        <section className="px-6 py-5 min-w-0">
+          <p className="text-[12px] uppercase tracking-wide text-slate-500 flex items-center gap-1.5"><Users size={13} />Seats</p>
+          <p className="mt-2 text-[22px] text-slate-900 tabular-nums">{tier.seats === null ? "Unlimited" : tier.seats.toLocaleString()}</p>
+          <p className="mt-1 text-[13px] text-slate-500">{tier.seats === null ? "Invite your whole team. Credits are shared across the workspace." : "Upgrade to any paid plan for unlimited seats."}</p>
         </section>
       </div>
 
-      <div className="mt-9 flex flex-wrap items-end justify-between gap-3">
+      <div className="mt-9 mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-[18px] font-semibold text-slate-900">Plans</h2>
-          <p className="text-[13.5px] text-slate-500">Monthly credits roll over for one month. Changes apply from your next billing date.</p>
+          <h2 className="text-[17px] text-slate-900">Plans</h2>
+          <p className="text-[13px] text-slate-500">Monthly credits roll over for one month. Changes apply from your next billing date.</p>
           {inr && data.fx && <p className="mt-1 text-[12.5px] text-slate-500">Prices are in US dollars. You pay in Indian rupees at today&apos;s rate (US$1 = {money(data.fx.rate, "INR", true)}), and your invoice is issued in INR.</p>}
         </div>
         {hasYearly && (
@@ -237,102 +237,104 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
             options={[{ key: "monthly", label: "Monthly" }, { key: "yearly", label: <>Annual <span className="text-[11.5px] font-medium text-[var(--primary)]">Save about 20%</span></> }]} />
         )}
       </div>
-      <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className={cx("grid grid-cols-1 rounded-xl border border-slate-200 bg-white overflow-hidden divide-y lg:divide-y-0 lg:divide-x divide-slate-200", plans.length + 1 >= 4 ? "lg:grid-cols-4" : plans.length + 1 === 3 ? "lg:grid-cols-3" : "lg:grid-cols-2")}>
         {plans.map((p) => {
           const current = sub?.planId === p.id;
           const pending = sub?.pendingPlanId === p.id;
           const switching = !!sub && !current;
           const renew = current && !!sub?.prepaid;
           const blocked = switching && !sub!.prepaid && (sub!.status !== "active" || sub!.cancelAtEnd || !!sub!.pendingPlanId);
+          const tag = current ? "Your plan" : p.highlight ? "Most popular" : "";
           return (
-            <section key={p.id} className={cx("relative flex flex-col rounded-2xl border bg-white p-6 transition-colors",
-              current ? "border-emerald-400" : p.highlight ? "border-[var(--primary)] ring-1 ring-[var(--primary)]" : "border-slate-200 hover:border-slate-300")}>
-              {p.highlight && !current && <span className="absolute -top-3 left-6 rounded-full bg-[var(--primary)] px-3 py-1 text-[11px] font-semibold text-white">Most popular</span>}
-              {current && <span className="absolute -top-3 left-6 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-semibold text-white"><Check size={12} />Your plan</span>}
-              <p className="text-[15px] font-semibold text-slate-900">{p.name}</p>
-              {p.description && <p className="mt-1 text-[13px] leading-snug text-slate-500">{p.description}</p>}
+            <section key={p.id} className={cx("relative flex flex-col px-6 pt-6 pb-6 min-w-0", p.highlight && !current && "bg-[var(--primary-light)]/40")}>
+              {(current || p.highlight) && <span aria-hidden className={cx("absolute inset-x-0 top-0 h-[3px]", current ? "bg-emerald-500" : "bg-[var(--primary)]")} />}
+              <div className="flex items-center justify-between gap-2 min-h-6">
+                <p className="text-[15px] text-slate-900">{p.name}</p>
+                {tag && <span className={cx("inline-flex items-center gap-1 h-6 px-2 rounded-md text-[11.5px] font-medium", current ? "bg-emerald-50 text-emerald-700" : "bg-[var(--primary)] text-white")}>{current && <Check size={12} />}{tag}</span>}
+              </div>
+              {p.description && <p className="mt-1 text-[13px] leading-snug text-slate-500 min-h-[36px]">{p.description}</p>}
               <p className="mt-4 flex items-baseline gap-1 tabular-nums">
-                <span className="text-[34px] font-bold leading-none tracking-tight text-slate-900">{money(Math.round(monthlyOf(p) * 100) / 100, cur)}</span>
-                <span className="text-[13.5px] font-medium text-slate-500">/ month</span>
+                <span className="text-[32px] leading-none tracking-tight text-slate-900">{money(Math.round(monthlyOf(p) * 100) / 100, cur)}</span>
+                <span className="text-[13px] text-slate-500">/ month</span>
               </p>
               <p className="mt-1 text-[12.5px] text-slate-500 tabular-nums">{p.interval === "yearly" ? `${money(p.price, cur)} billed yearly` : "billed monthly"}{inr && p.chargePrice ? ` · ${money(p.chargePrice, "INR")} at checkout` : ""}</p>
-              <p className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-lg bg-[var(--primary-light)] px-2.5 py-1 text-[13px] font-semibold text-[var(--primary)] tabular-nums">
-                <Coins size={14} />{creditsLine(p)}
-              </p>
-              <ul className="mt-5 flex-1 space-y-2.5 border-t border-slate-100 pt-5 text-[13.5px] text-slate-700">
-                {p.features.map((f) => <li key={f} className="flex gap-2.5"><Check size={15} className="mt-0.5 shrink-0 text-[var(--primary)]" />{f}</li>)}
-              </ul>
+              <p className="mt-3 text-[13px] text-slate-800 tabular-nums flex items-center gap-1.5"><Coins size={14} className="text-[var(--primary)]" />{creditsLine(p)}</p>
               <button type="button" disabled={!canPay || (current && !renew) || pending || blocked || !!busy} onClick={() => void subscribe(p)}
                 title={blocked ? "You can switch plans once your current plan is active and no other change is scheduled." : undefined}
-                className={cx("mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-xl text-[14px] font-semibold transition disabled:cursor-not-allowed",
+                className={cx("mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-lg text-[13.5px] font-semibold transition disabled:cursor-not-allowed",
                   renew ? "bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-40"
                   : current || pending ? "border border-emerald-300 bg-emerald-50 text-emerald-700"
                     : p.highlight ? "bg-[var(--primary)] text-white hover:opacity-90 disabled:opacity-40"
-                      : "border border-slate-300 text-slate-900 hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-40 disabled:hover:border-slate-300 disabled:hover:text-slate-900")}>
+                      : "border border-slate-300 bg-white text-slate-900 hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-40 disabled:hover:border-slate-300 disabled:hover:text-slate-900")}>
                 {busy === `plan:${p.id}` && <Loader2 size={14} className="animate-spin" />}
                 {renew ? `Renew for ${p.interval === "yearly" ? "another year" : "another month"}` : current ? "Current plan" : pending ? `Starts ${day(sub?.currentEnd) || "next billing date"}` : switching ? `Switch to ${p.name}` : `Choose ${p.name}`}
               </button>
+              <ul className="mt-6 flex-1 space-y-2.5 border-t border-slate-200 pt-5 text-[13px] text-slate-700">
+                {p.features.map((f) => <li key={f} className="flex gap-2.5"><Check size={14} className="mt-0.5 shrink-0 text-[var(--primary)]" />{f}</li>)}
+              </ul>
             </section>
           );
         })}
-        <section className="relative flex flex-col rounded-2xl border border-slate-200 bg-white p-6">
-          <p className="text-[15px] font-semibold text-slate-900 flex items-center gap-2"><Building2 size={16} className="text-slate-500" />{ENTERPRISE.name}</p>
-          <p className="mt-1 text-[13px] leading-snug text-slate-500">{ENTERPRISE.blurb}</p>
-          <p className="mt-4 text-[28px] font-bold leading-none tracking-tight text-slate-900">Custom</p>
+        <section className="relative flex flex-col px-6 pt-6 pb-6 min-w-0">
+          <div className="flex items-center justify-between gap-2 min-h-6"><p className="text-[15px] text-slate-900 flex items-center gap-2"><Building2 size={15} className="text-slate-500" />{ENTERPRISE.name}</p></div>
+          <p className="mt-1 text-[13px] leading-snug text-slate-500 min-h-[36px]">{ENTERPRISE.blurb}</p>
+          <p className="mt-4 text-[32px] leading-none tracking-tight text-slate-900">Custom</p>
           <p className="mt-1 text-[12.5px] text-slate-500">Annual agreement, priced for your team</p>
-          <ul className="mt-5 flex-1 space-y-2.5 border-t border-slate-100 pt-5 text-[13.5px] text-slate-700">
-            {ENTERPRISE.inclusions.map((f) => <li key={f} className="flex gap-2.5"><Check size={15} className="mt-0.5 shrink-0 text-[var(--primary)]" />{f}</li>)}
-          </ul>
+          <p className="mt-3 text-[13px] text-slate-800 flex items-center gap-1.5"><Coins size={14} className="text-[var(--primary)]" />Credits sized to your volume</p>
           <button type="button" onClick={talkToSales}
-            className="mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 text-[14px] font-semibold text-slate-900 transition hover:border-[var(--primary)] hover:text-[var(--primary)]">
+            className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white text-[13.5px] font-semibold text-slate-900 transition hover:border-[var(--primary)] hover:text-[var(--primary)]">
             {tier.key === "enterprise" && !sub ? "Contact your account team" : "Talk to sales"}
           </button>
+          <ul className="mt-6 flex-1 space-y-2.5 border-t border-slate-200 pt-5 text-[13px] text-slate-700">
+            {ENTERPRISE.inclusions.map((f) => <li key={f} className="flex gap-2.5"><Check size={14} className="mt-0.5 shrink-0 text-[var(--primary)]" />{f}</li>)}
+          </ul>
         </section>
       </div>
 
-      <div className="mt-12">
-        <h2 className="text-[18px] font-semibold text-slate-900">Buy credits</h2>
-        <p className="text-[13.5px] text-slate-500">Add a credit pack any time on a paid plan. Packs last 12 months and are used after your monthly credits.</p>
+      <div className="mt-10 mb-4">
+        <h2 className="text-[17px] text-slate-900">Buy credits</h2>
+        <p className="text-[13px] text-slate-500">Add a credit pack any time on a paid plan. Packs last 12 months and are used after your monthly credits.</p>
       </div>
       {free ? (
-        <p className="mt-4 rounded-xl border border-dashed border-slate-300 px-5 py-6 text-center text-[13.5px] text-slate-500">Credit packs are available on paid plans. Choose Starter or Growth above, then top up any time.</p>
+        <p className="rounded-xl border border-dashed border-slate-300 px-5 py-6 text-center text-[13.5px] text-slate-500">Credit packs are available on paid plans. Choose Starter or Growth above, then top up any time.</p>
       ) : data.packs.length === 0 ? (
-        <p className="mt-4 rounded-xl border border-dashed border-slate-300 px-5 py-8 text-center text-[13.5px] text-slate-500">No credit packs are available right now.</p>
-      ) : (
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {data.packs.map((p) => {
-            const per = (x: Pack) => x.price / Math.max(1, x.credits);
-            const base = data.packs.reduce((m, x) => Math.max(m, per(x)), 0);
-            const save = base ? Math.round((1 - per(p) / base) * 100) : 0;
-            const best = data.packs.length > 1 && p.id === data.packs.reduce((a, x) => (per(x) < per(a) ? x : a)).id;
-            return (
-              <section key={p.id} className={cx("relative flex flex-col rounded-2xl border bg-white p-5 transition-colors hover:border-[var(--primary)]", best ? "border-[var(--primary)] ring-1 ring-[var(--primary)]" : "border-slate-200")}>
-                {best && <span className="absolute -top-2.5 left-5 rounded-full bg-[var(--primary)] px-2.5 py-0.5 text-[11px] font-semibold text-white">Best value</span>}
-                <div className="flex items-center justify-between gap-2">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--primary-light)] text-[var(--primary)]"><Coins size={17} /></span>
-                  {save > 0 && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11.5px] font-semibold text-emerald-700">Save {save}%</span>}
-                </div>
-                <p className="mt-4 text-[26px] font-bold leading-none tracking-tight text-slate-900 tabular-nums">{p.credits.toLocaleString()}</p>
-                <p className="mt-1 text-[13px] text-slate-500">credits · last {p.months || 12} months</p>
-                <p className="mt-3 text-[12.5px] text-slate-500 tabular-nums">{money(per(p) * 1000, cur)} per 1,000 credits</p>
-                {inr && p.chargePrice ? <p className="mt-0.5 text-[12px] text-slate-400 tabular-nums">{money(p.chargePrice, "INR")} at checkout</p> : null}
-                <span className="min-h-5 flex-1" />
-                <button type="button" disabled={!canPay || !!busy} onClick={() => void buyPack(p)}
-                  className={cx("inline-flex h-10 items-center justify-center gap-2 rounded-xl border text-[13.5px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40", best ? "border-[var(--primary)] bg-[var(--primary)] text-white hover:opacity-90" : "border-slate-300 text-slate-900 hover:border-[var(--primary)] hover:bg-[var(--primary)] hover:text-white disabled:hover:border-slate-300 disabled:hover:bg-transparent disabled:hover:text-slate-900")}>
-                  {busy === `pack:${p.id}` && <Loader2 size={14} className="animate-spin" />}Buy · {money(p.price, cur)}
-                </button>
-              </section>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="mt-12 rounded-2xl border border-slate-200 bg-white p-5">
-        <h2 className="text-[15px] font-semibold text-slate-900">How credits work</h2>
-        <ul className="mt-3 space-y-2 text-[13px] leading-relaxed text-slate-600">
-          {CREDIT_RULES_TEXT.map((t) => <li key={t} className="flex gap-2.5"><Check size={14} className="mt-1 shrink-0 text-[var(--primary)]" />{t}</li>)}
-        </ul>
-      </div>
+        <p className="rounded-xl border border-dashed border-slate-300 px-5 py-8 text-center text-[13.5px] text-slate-500">No credit packs are available right now.</p>
+      ) : (() => {
+        const per = (x: Pack) => x.price / Math.max(1, x.credits);
+        const base = data.packs.reduce((m, x) => Math.max(m, per(x)), 0);
+        const bestId = data.packs.length > 1 ? data.packs.reduce((a, x) => (per(x) < per(a) ? x : a)).id : "";
+        return (
+          <div className="rounded-xl border border-slate-200 bg-white overflow-x-auto">
+            <table className="w-full min-w-[620px] text-[13.5px]">
+              <thead><tr className="h-10 text-left text-[11.5px] uppercase tracking-wide text-slate-500 border-b border-slate-200"><th className="pl-6 pr-4 font-medium">Credits</th><th className="px-4 font-medium">Valid for</th><th className="px-4 font-medium text-right">Per 1,000 credits</th><th className="px-4 font-medium text-right">Price</th><th className="pl-4 pr-6 font-medium text-right"><span className="sr-only">Buy</span></th></tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.packs.map((p) => {
+                  const save = base ? Math.round((1 - per(p) / base) * 100) : 0;
+                  const best = p.id === bestId;
+                  return (
+                    <tr key={p.id} className="h-14 hover:bg-slate-50">
+                      <td className="pl-6 pr-4">
+                        <span className="text-[15px] text-slate-900 tabular-nums">{p.credits.toLocaleString()}</span>
+                        {best && <span className="ml-2.5 align-middle inline-flex h-5 items-center px-1.5 rounded bg-[var(--primary)] text-[11px] font-medium text-white">Best value</span>}
+                        {save > 0 && <span className="ml-2 align-middle inline-flex h-5 items-center px-1.5 rounded border border-emerald-200 text-[11px] font-medium text-emerald-700">Save {save}%</span>}
+                      </td>
+                      <td className="px-4 text-slate-600">{p.months || 12} months</td>
+                      <td className="px-4 text-right text-slate-600 tabular-nums">{money(per(p) * 1000, cur)}</td>
+                      <td className="px-4 text-right tabular-nums"><span className="text-slate-900">{money(p.price, cur)}</span>{inr && p.chargePrice ? <span className="block text-[11.5px] text-slate-400">{money(p.chargePrice, "INR")} at checkout</span> : null}</td>
+                      <td className="pl-4 pr-6 text-right">
+                        <button type="button" disabled={!canPay || !!busy} onClick={() => void buyPack(p)}
+                          className={cx("inline-flex h-9 items-center justify-center gap-2 px-4 rounded-lg text-[13px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40", best ? "bg-[var(--primary)] text-white hover:opacity-90" : "border border-slate-300 bg-white text-slate-900 hover:border-[var(--primary)] hover:text-[var(--primary)]")}>
+                          {busy === `pack:${p.id}` && <Loader2 size={14} className="animate-spin" />}Buy
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        );
+      })()}
 
       {toast}
     </div>

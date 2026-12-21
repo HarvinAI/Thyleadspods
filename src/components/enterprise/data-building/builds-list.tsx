@@ -6,12 +6,14 @@ import { Avatar, cx } from "@/components/enterprise/head/kit";
 import { Modal, fmtAgo } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn, EmptyState } from "@/components/enterprise/data-building/shared";
 import { ExpandSearch } from "@/components/ui/motion";
+import { TableLoading } from "@/components/enterprise/table-loading";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { FilterSelect, ViewTabs } from "@/components/enterprise/data-building/candidates";
 import type { Run } from "@/components/enterprise/data-building/build-view";
 import { stagesOf } from "@/components/enterprise/data-building/build-stages";
 import { fmtCompact, splitLocations } from "@/lib/enterprise/data-building-rules";
 import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
+import { Logo } from "@/components/enterprise/head/accounts/data";
 
 const STATUS: Record<string, { label: string }> = {
   queued: { label: "Starting" },
@@ -150,12 +152,6 @@ function Status({ run }: { run: Run }) {
   return <span className="inline-flex items-center gap-2 whitespace-nowrap text-slate-700"><span className={cx("w-1.5 h-1.5 rounded-full", STATE_DOT[run.status] || "bg-slate-300")} />{s.st.label}</span>;
 }
 
-function Criteria({ run }: { run: Run }) {
-  const s = summary(run);
-  const parts = [s.criteria === "Any company" ? "" : s.criteria, s.titles.length ? `${s.titles.slice(0, 2).join(", ")}${s.titles.length > 2 ? ` +${s.titles.length - 2}` : ""}` : ""].filter(Boolean);
-  return <p className="text-[12px] text-slate-500 truncate" title={[s.criteria, s.titles.join(", ")].filter(Boolean).join(" · ")}>{parts.length ? parts.join(" · ") : "Any company"}</p>;
-}
-
 export default function BuildsList({ ctx, onStart, initialView = "all" }: { ctx: Ctx; onStart: (j?: "enrich" | "generate") => void; initialView?: "all" | "saved" }) {
   const fetched = useRuns(ctx.actor, ctx.version, 50);
   const [gone, setGone] = useState<string[]>([]);
@@ -211,6 +207,13 @@ export default function BuildsList({ ctx, onStart, initialView = "all" }: { ctx:
   const coName = new Map<string, string>(company.profiles.map((p) => [p.id, p.own ? `${p.name || "Your company"} (you)` : p.name]));
   if (!coName.has("own")) coName.set("own", "Your company");
   for (const r of all) if (!coName.has(forOf(r))) coName.set(forOf(r), r.forCompany || "Deleted profile");
+  const coOf = (r: Run) => {
+    const id = forOf(r);
+    const prof = company.profiles.find((p) => p.id === id) || (id === "own" ? company.profiles.find((p) => p.own) : undefined);
+    if (prof) return { name: prof.name || r.forCompany || "Your company", domain: prof.domain };
+    if (id === "own" && company.data?.company) return { name: company.data.company.name, domain: company.data.company.domain };
+    return { name: r.forCompany || "Deleted profile", domain: "" };
+  };
   const coOptions = Array.from(coName.entries()).map(([value, label]) => ({ value, label, count: all.filter((r) => forOf(r) === value).length }));
   const rows = all.filter((r) => (kind === "all" || (kind === "saved" ? r.saved !== false : kind === "favorites" ? !!r.favorite : kind === "enrich" ? r.journey === "enrich" : r.journey !== "enrich"))
     && (!state || stateOf(r) === state)
@@ -251,19 +254,32 @@ export default function BuildsList({ ctx, onStart, initialView = "all" }: { ctx:
             <Btn variant="primary" size="sm" onClick={() => onStart("generate")} icon={<Plus size={14} />}>New list</Btn>
           </div>
         </div>
+        <div className="border-t border-slate-200 overflow-x-auto">
+          <table className="w-full min-w-[1120px] text-[13px] table-fixed">
+            <thead>
+              <tr className="h-10 text-left text-[11.5px] uppercase tracking-wide text-slate-500 border-b border-slate-200">
+                <th className="w-11 pl-4" aria-label="Favourite" />
+                <th className="px-3 font-medium w-[30%]">List</th>
+                <th className="px-3 font-medium">Targeting</th>
+                <th className="px-3 font-medium text-right w-[104px]">Companies</th>
+                <th className="px-3 font-medium text-right w-[88px]">People</th>
+                <th className="px-3 font-medium w-[180px]">Owner</th>
+                <th className="pl-3 pr-4 font-medium w-[220px]">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {runs === null && <tr><td colSpan={7} className="p-0"><TableLoading rows={8} label="Loading lists" /></td></tr>}
+              {runs && rows.length === 0 && (
+                <tr><td colSpan={7} className="px-6 py-14 text-center">
+                  <p className="text-[14px] text-slate-800">No lists match these filters</p>
+                  <button type="button" onClick={() => { setQ(""); setState(""); setOwner(""); setForCo(""); setKind("all"); }} className="mt-2 text-[13px] font-medium text-[#8B2E3A] hover:underline">Show all lists</button>
+                </td></tr>
+              )}
+              {rows.map((r) => <ListRow key={r.id} run={r} co={coOf(r)} onFavorite={r.saved === false ? undefined : () => void toggleFav(r)} onOpen={() => open(r.id)} onEdit={() => startEdit(r)} onDelete={r.status === "queued" || r.status === "running" ? undefined : () => setDoomed(r)} />)}
+            </tbody>
+          </table>
+        </div>
       </section>
-
-      {runs && rows.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-slate-300 px-6 py-14 text-center">
-          <p className="text-[14px] font-medium text-slate-800">No lists match these filters</p>
-          <button type="button" onClick={() => { setQ(""); setState(""); setOwner(""); setForCo(""); setKind("all"); }} className="mt-2 text-[13px] font-medium text-[#8B2E3A] hover:underline">Show all lists</button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 @min-[720px]:grid-cols-2 gap-4">
-          {runs === null && Array.from({ length: 6 }, (_, i) => <div key={i} className="h-[200px] rounded-xl skln" />)}
-          {rows.map((r) => <ListCard key={r.id} run={r} onFavorite={r.saved === false ? undefined : () => void toggleFav(r)} onOpen={() => open(r.id)} onEdit={() => startEdit(r)} onDelete={r.status === "queued" || r.status === "running" ? undefined : () => setDoomed(r)} />)}
-        </div>
-      )}
       {runs && runs.length >= 50 && <p className="mt-4 text-[12px] text-slate-500">Showing your 50 most recent lists.</p>}
       {editing && (
         <Modal title="Edit list" subtitle={editing.journey === "enrich" ? "Enrichment" : "New list"} onClose={() => setEditing(null)} width={480}
@@ -290,47 +306,94 @@ export default function BuildsList({ ctx, onStart, initialView = "all" }: { ctx:
   );
 }
 
-function ListCard({ run, onOpen, onEdit, onDelete, onFavorite }: { run: Run; onOpen: () => void; onEdit: () => void; onDelete?: () => void; onFavorite?: () => void }) {
+function Tag({ children, title }: { children: React.ReactNode; title?: string }) {
+  return <span title={title} className="block max-w-[220px] h-6 leading-6 px-2 rounded-md bg-slate-100 text-[12px] text-slate-700 truncate">{children}</span>;
+}
+
+function targeting(run: Run) {
+  const icp = run.icp || {};
+  const inds = arr(icp.industries).filter((x) => !/^any\b/i.test(x));
+  const raw = splitLocations(icp);
+  const notAny = (x: string) => !/^any\b/i.test(x.trim());
+  const loc = { locations: raw.locations.filter(notAny), excludeLocations: raw.excludeLocations.filter(notAny) };
+  const size = sizeText(num(icp.sizeMin), num(icp.sizeMax));
+  const titles = arr(icp.titles);
+  const tags: Array<{ text: string; title?: string }> = [];
+  if (inds.length) tags.push({ text: inds[0] + (inds.length > 1 ? ` +${inds.length - 1}` : ""), title: inds.join(", ") });
+  if (loc.locations.length) tags.push({ text: loc.locations[0] + (loc.locations.length > 1 ? ` +${loc.locations.length - 1}` : ""), title: loc.locations.join(", ") });
+  if (size) tags.push({ text: size.replace(" employees", " emp.") , title: size });
+  if (titles.length) tags.push({ text: `${titles.length} job title${titles.length === 1 ? "" : "s"}`, title: titles.join(", ") });
+  if (loc.excludeLocations.length) tags.push({ text: `Not ${loc.excludeLocations[0]}${loc.excludeLocations.length > 1 ? ` +${loc.excludeLocations.length - 1}` : ""}`, title: `Excluding ${loc.excludeLocations.join(", ")}` });
+  return tags;
+}
+
+function originOf(run: Run) {
+  if (run.journey === "enrich") return "Enrichment of your file";
+  const seed = (run.icp?.lookalike || null) as { name?: string; domain?: string } | null;
+  if (seed?.domain) return `Look-alikes of ${seed.name || seed.domain}`;
+  return "Built from filters";
+}
+
+function ListRow({ run, co, onOpen, onEdit, onDelete, onFavorite }: { run: Run; co: { name: string; domain: string }; onOpen: () => void; onEdit: () => void; onDelete?: () => void; onFavorite?: () => void }) {
   const s = summary(run);
   const enrich = run.journey === "enrich";
   const Icon = enrich ? FileSpreadsheet : Wand2;
   const draft = isDraft(run);
   const owner = run.actorName || "Unknown";
+  const tags = targeting(run);
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const when = run.createdAt ? new Date(run.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
   return (
-    <article role="link" tabIndex={0} onClick={onOpen} onKeyDown={keyOpen(onOpen)} aria-label={`Open ${run.name}`}
-      className="group relative flex flex-col min-w-0 rounded-xl border border-slate-200 bg-white p-4 cursor-pointer transition-[border-color,box-shadow,transform] duration-150 hover:border-slate-300 hover:shadow-[0_6px_20px_rgba(15,23,42,0.08)] hover:-translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B2E3A]/40">
-      <div className="flex items-start justify-between gap-3">
-        <span className={cx("grid place-items-center w-10 h-10 rounded-lg shrink-0", enrich ? "bg-sky-500/10 text-sky-600" : "bg-[#8B2E3A]/10 text-[#8B2E3A]")}><Icon size={18} strokeWidth={1.8} /></span>
-        <div className="min-w-0 flex items-center gap-2 text-[12.5px]">
-          <Status run={run} />
-          {onFavorite && (
-            <button type="button" onClick={(e) => { e.stopPropagation(); onFavorite(); }} onKeyDown={(e) => e.stopPropagation()} aria-pressed={!!run.favorite} title={run.favorite ? "Remove from favourites" : "Add to favourites"} aria-label={run.favorite ? `Remove ${run.name} from favourites` : `Add ${run.name} to favourites`}
-              className="grid place-items-center w-7 h-7 rounded-md hover:bg-slate-100 transition-colors"><Star size={14} className={run.favorite ? "fill-[#C9A47E] text-[#C9A47E]" : "text-slate-400"} /></button>
-          )}
-          {onDelete && (
-            <button type="button" onClick={(e) => { e.stopPropagation(); onDelete(); }} onKeyDown={(e) => e.stopPropagation()} title="Delete list" aria-label={`Delete ${run.name}`}
-              className="grid place-items-center w-7 h-7 -mr-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"><Trash2 size={14} /></button>
-          )}
+    <tr role="link" tabIndex={0} onClick={onOpen} onKeyDown={keyOpen(onOpen)} aria-label={`Open ${run.name}`}
+      className="group h-[68px] cursor-pointer hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50">
+      <td className="pl-4">
+        {onFavorite && (
+          <button type="button" onClick={(e) => { stop(e); onFavorite(); }} onKeyDown={stop} aria-pressed={!!run.favorite} title={run.favorite ? "Remove from favourites" : "Add to favourites"} aria-label={run.favorite ? `Remove ${run.name} from favourites` : `Add ${run.name} to favourites`}
+            className="grid place-items-center w-7 h-7 rounded-md hover:bg-slate-100 transition-colors"><Star size={14} className={run.favorite ? "fill-[#C9A47E] text-[#C9A47E]" : "text-slate-300 group-hover:text-slate-400"} /></button>
+        )}
+      </td>
+      <td className="px-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="theme-static relative grid place-items-center w-9 h-9 rounded-md border border-slate-200 bg-white shrink-0" title={`For ${co.name}`}>
+            <Logo domain={co.domain} name={co.name} size={24} rounded="rounded" />
+            <span className={cx("absolute -bottom-1 -right-1 grid place-items-center w-4 h-4 rounded-full ring-2 ring-white", enrich ? "bg-sky-600" : "bg-[#8B2E3A]")}><Icon size={9} className="text-white" strokeWidth={2.2} /></span>
+          </span>
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 min-w-0">
+              <span className="truncate text-[13.5px] font-medium text-slate-900 group-hover:text-[#8B2E3A]" title={run.name}>{run.saved === false ? "Untitled list" : run.name}</span>
+              {run.saved === false && <span className="shrink-0 inline-flex items-center h-5 px-1.5 rounded border border-slate-200 text-[11px] text-slate-500">Not saved</span>}
+            </p>
+            <p className="mt-0.5 truncate text-[12px] text-slate-500" title={`${originOf(run)} · for ${co.name}`}>{originOf(run)}<span aria-hidden className="mx-1.5 text-slate-300">·</span>for {co.name}</p>
+          </div>
         </div>
-      </div>
-      <h3 className="mt-3.5 text-[15px] font-semibold leading-snug text-slate-900 line-clamp-2" title={run.name}>{run.saved === false ? "Untitled list" : run.name}</h3>
-      <div className="mt-1 flex items-center gap-1.5 min-w-0 text-[12px] text-slate-500">
-        <span className="shrink-0">{enrich ? "Enrichment" : "New list"}</span>
-        {run.saved === false && <span className="shrink-0 inline-flex items-center h-5 px-1.5 rounded border border-slate-200 text-[11px] text-slate-500">Not saved</span>}
-        {run.forCompany && <><span aria-hidden className="text-slate-300">/</span><span className="truncate">For {run.forCompany}</span></>}
-      </div>
-      {(s.criteria !== "Any company" || s.titles.length > 0) && <div className="mt-1.5"><Criteria run={run} /></div>}
-      <dl className="mt-3.5 grid grid-cols-2 rounded-lg bg-slate-50 divide-x divide-slate-200">
-        <div className="px-3.5 py-2.5"><dt className="text-[11.5px] text-slate-500">Companies</dt><dd className="mt-0.5 text-[18px] font-semibold tabular-nums text-slate-900">{s.stats[0].value.toLocaleString()}</dd></div>
-        <div className="px-3.5 py-2.5"><dt className="text-[11.5px] text-slate-500">People</dt><dd className="mt-0.5 text-[18px] font-semibold tabular-nums text-slate-900">{s.stats[1].value.toLocaleString()}</dd></div>
-      </dl>
-      <div className="mt-auto pt-4 flex items-center gap-2.5 min-w-0">
-        <Avatar name={owner} size={24} />
-        <span className="min-w-0 flex-1 text-[12.5px] text-slate-600 truncate"><span className="font-medium text-slate-800">{owner}</span> · {fmtAgo(run.createdAt)}</span>
-        {draft && <span className="inline-flex items-center gap-0.5 text-[12.5px] font-medium text-[#8B2E3A]">Resume<ChevronRight size={14} /></span>}
-        <button type="button" onClick={(e) => { e.stopPropagation(); onEdit(); }} onKeyDown={(e) => e.stopPropagation()} title="Edit list" aria-label={`Edit ${run.name}`}
-          className="inline-flex items-center gap-1 h-7 px-2 rounded-md text-[12.5px] font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"><Pencil size={13} />Edit</button>
-      </div>
-    </article>
+      </td>
+      <td className="px-3">
+        {tags.length ? <div className="flex flex-wrap gap-1 max-h-[52px] overflow-hidden">{tags.map((t) => <Tag key={t.text} title={t.title}>{t.text}</Tag>)}</div> : <span className="text-[12px] text-slate-400">Any company</span>}
+      </td>
+      <td className="px-3 text-right tabular-nums text-[14px] text-slate-900">{s.stats[0].value.toLocaleString()}</td>
+      <td className="px-3 text-right tabular-nums text-[14px] text-slate-900">{s.stats[1].value ? s.stats[1].value.toLocaleString() : <span className="text-slate-400">0</span>}</td>
+      <td className="px-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <Avatar name={owner} size={24} />
+          <div className="min-w-0">
+            <p className="truncate text-slate-800">{owner}</p>
+            <p className="truncate text-[12px] text-slate-500" title={when}>{fmtAgo(run.createdAt)}</p>
+          </div>
+        </div>
+      </td>
+      <td className="pl-3 pr-4">
+        <div className="flex items-center justify-between gap-2 text-[12.5px]">
+          {draft ? <span className="inline-flex items-center gap-1 font-medium text-[#8B2E3A]">Resume draft<ChevronRight size={13} /></span> : <Status run={run} />}
+          <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
+            <button type="button" onClick={(e) => { stop(e); onEdit(); }} onKeyDown={stop} title="Edit list" aria-label={`Edit ${run.name}`}
+              className="grid place-items-center w-8 h-8 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"><Pencil size={14} /></button>
+            {onDelete && (
+              <button type="button" onClick={(e) => { stop(e); onDelete(); }} onKeyDown={stop} title="Delete list" aria-label={`Delete ${run.name}`}
+                className="grid place-items-center w-8 h-8 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"><Trash2 size={14} /></button>
+            )}
+          </div>
+        </div>
+      </td>
+    </tr>
   );
 }

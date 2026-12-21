@@ -10,6 +10,7 @@ import { Btn, Checkbox, ScorePill, dbPost, useDb, type Base } from "@/components
 import { changeState } from "@/components/enterprise/data-building/candidates";
 import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
+import { TableLoading } from "@/components/enterprise/table-loading";
 
 type Item = { id: string; domain: string; name: string; source: string; note: string; at: string | null; removable: boolean; restorable?: boolean; projectId?: string; score?: number | null; logoDomain?: string; profile?: string };
 type Rule = { id: string; field: string; op: string; value: string; active: boolean; label: string; by: string; at: string | null };
@@ -279,7 +280,7 @@ export default function Exclusions({ ctx }: { ctx: Ctx }) {
                     <th className={cx(th, "pl-5")}>Company</th><th className={th}>Source</th>{tab === "rejected" && <th className={th}>Fit score</th>}<th className={th}>Added</th><th className={cx(th, "pr-5 text-right")}><span className="sr-only">Action</span></th>
                   </tr></thead>
                   <tbody>
-                    {loading && !data && Array.from({ length: 6 }, (_, i) => <tr key={i}><td colSpan={6} className="px-5 py-2.5"><div className="h-8 rounded-md skln" /></td></tr>)}
+                    {loading && !data && <tr><td colSpan={6} className="p-0"><TableLoading rows={7} label="Loading excluded companies" /></td></tr>}
                     {data && rows.length === 0 && <tr><td colSpan={6} className="px-5 py-12 text-center text-[13.5px] text-slate-500">No companies match your search.</td></tr>}
                     {rows.map((r) => {
                       const on = checked.has(r.id);

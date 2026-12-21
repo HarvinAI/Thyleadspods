@@ -9,7 +9,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { useFloating } from "@/components/enterprise/data-building/dropdown";
 import { createPortal } from "react-dom";
 import {
-  ArrowLeft, Ban, CheckCircle2, Star, Bookmark, ChevronDown, ChevronRight, CircleAlert, Clock, Download, Gauge, Loader2, RotateCw, Play, Search, Square, UserCog, Users, X,
+  ArrowLeft, Ban, CheckCircle2, Star, Bookmark, ChevronDown, ChevronRight, CircleAlert, Clock, Download, Gauge, Loader2, Pencil, RotateCw, Play, Search, Square, UserCog, Users, X,
 } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { stagesOf } from "@/components/enterprise/data-building/build-stages";
@@ -33,6 +33,7 @@ import { COUNTRIES, countryCode } from "@/lib/enterprise/countries";
 import { ACCOUNT_FIELDS, DEFAULT_TITLES, ENRICH_COLUMNS, ENRICH_COLUMN_KEYS, LEAD_FIELDS } from "@/lib/enterprise/build-fields";
 import { nameParts } from "@/lib/enterprise/person-name";
 import { FilterSidebar, FilterToggleButton, LeadFilterSidebar, chipsFor, companyFilterCols, moreFilterCols, parseFilters, countActive, serializeFilters, type AccountFilters, type FacetCounts, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
+import { ActivityLoader } from "@/components/enterprise/table-loading";
 
 type Stage = { key: string; label: string; status: "pending" | "running" | "done" | "skipped" | "error" | "paused"; detail: string; startedAt: string | null; endedAt: string | null };
 export type Run = {
@@ -50,7 +51,7 @@ export type Run = {
 type Cell = { value: string; state: "uploaded" | "enriched" | "estimated" | "missing" | "queued" | "untried" };
 type Lead = { key: string; source: string; tier: string; name: string; photo?: string; fields: Record<string, Cell> };
 type Item = {
-  domain: string; name: string; source: string; score: number | null; confidence: string; reason: string; passed: boolean | null; excluded: string; inTal: boolean;
+  domain: string; name: string; source: string; score: number | null; confidence: string; reason: string; passed: boolean | null; excluded: string; inTal: boolean; searched?: boolean;
   fields: Record<string, Cell>; leads: Lead[];
 };
 type Cover = { key: string; label: string; before: number; harvin: number; total: number };
@@ -390,13 +391,20 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
     if (r?.ok) onReopened();
   }
 
-  async function findLeads(lead?: LeadDetails) {
-    if (picked.size === 0) { ctx.say(false, "Select at least one account to find leads for."); return; }
+  function findFor(domain: string) {
+    if (run.journey === "generate" && run.saved === false) { ctx.say(false, "Name and save this list first, then find people."); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    setPicked(new Map([[domain, 1]]));
+    if (run.journey === "generate") { setLeadForm(true); return; }
+    void findLeads(undefined, [domain]);
+  }
+
+  async function findLeads(lead?: LeadDetails, only?: string[]) {
+    if (!only && picked.size === 0) { ctx.say(false, "Select at least one account to find leads for."); return; }
     if (run.journey === "generate" && run.saved === false) { ctx.say(false, "Name and save this list first, then find people."); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     if (run.journey === "generate" && !lead) { setLeadForm(true); return; }
     setLeadForm(false);
     setBusy(true);
-    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "findLeads", id, domains: Array.from(picked.keys()), ...(lead ? { lead } : {}) }) }).catch(() => null);
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "findLeads", id, domains: only || Array.from(picked.keys()), ...(lead ? { lead } : {}) }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
     ctx.say(!!r?.ok, j.message || j.error || "Couldn't start the lead search. Try again.");
@@ -423,7 +431,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
         {kpi(run.journey === "enrich" && !leadsFound ? "Leads" : "Leads found", shownLeads, "leads")}
         {kpi("Excluded", c?.excluded ?? 0, "excluded")}
       </div>
-      {run.message && (
+      {run.message && !run.stoppedByUser && !["draft", "cancelled", "error"].includes(run.status) && (
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-800 flex flex-wrap items-center gap-2">
           <CircleAlert size={15} className="shrink-0" /><span className="flex-1 min-w-[220px]">{run.message}</span>
           {run.status === "partial" && (run.counts.failedSteps || 0) > 0 && <Btn onClick={() => void retryFailed()} busy={retrying} className="h-8 px-3 text-[12.5px]">Retry</Btn>}
@@ -538,7 +546,9 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
                       {fields.map((f) => <td key={f.key} className="px-4 py-3 text-[13px]" style={cw.colStyle(f.key)}><CellView c={a.fields[f.key]} k={f.key} domain={a.domain} link={f.key === "company_linkedin_url"} /></td>)}
                       <td className="px-4 py-3" style={cw.colStyle("people")}>
                         {finding?.has(a.domain) && a.leads.length === 0 ? <span className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-indigo-50 text-indigo-700 text-[12.5px] font-semibold whitespace-nowrap"><Loader2 size={13} className="animate-spin" />Finding people…</span>
-                          : a.leads.length === 0 ? (!live(run.status) && run.leadMode !== "none" ? <span className="inline-flex items-center h-7 px-2.5 rounded-full bg-slate-100 text-slate-500 text-[12px] font-semibold whitespace-nowrap" title="No one with these job titles, or a more senior title in the same department, was found at this company.">Not available</span> : <span className="inline-flex items-center h-7 px-2.5 rounded-full bg-amber-50 text-amber-700 text-[12px] font-semibold whitespace-nowrap">None yet</span>)
+                          : a.leads.length === 0 ? (a.searched && !live(run.status) ? <span className="inline-flex items-center h-7 px-2.5 rounded-full bg-slate-100 text-slate-500 text-[12px] font-semibold whitespace-nowrap" title="No one with these job titles, or a more senior title in the same department, was found at this company.">Not available</span>
+                            : <button type="button" onClick={(e) => { e.stopPropagation(); findFor(a.domain); }} disabled={busy} title={`Find people at ${a.name}`}
+                                className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border border-slate-200 bg-white text-[12.5px] font-medium text-slate-700 hover:border-[#8B2E3A] hover:text-[#8B2E3A] whitespace-nowrap disabled:opacity-50"><Users size={13} />People</button>)
                           : <button type="button" onClick={() => setOpen((s) => { const n = new Set(s); if (n.has(a.domain)) n.delete(a.domain); else n.add(a.domain); return n; })}
                               aria-expanded={isOpen} aria-label={`${a.leads.length} ${a.leads.length === 1 ? "person" : "people"} at ${a.name}`} title={a.leads.slice(0, 3).map((l) => l.name).filter(Boolean).join(", ")}
                               className="inline-flex items-center gap-1.5 p-1 pr-2 rounded-full hover:bg-slate-100 text-slate-400">
@@ -861,20 +871,36 @@ export default function BuildView({ ctx, id, onBack, onSaved }: { ctx: Ctx; id: 
   const unsaved = !!run && run.journey === "generate" && run.saved === false;
   const [saveName, setSaveName] = useState("");
   const [saving, setSaving] = useState(false);
-  const [justSaved, setJustSaved] = useState(false);
   const [askSave, setAskSave] = useState<"" | "ask" | "dismissed">("");
   if (run && unsaved && !running && askSave === "") setAskSave("ask");
-  const companiesFound = run ? (run.counts?.resultAccounts ?? run.counts?.accounts ?? 0) : 0;
+  const companiesFound = run ? (run.counts?.resultAccounts || run.counts?.accounts || 0) : 0;
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
 
-  async function saveList() {
-    const name = saveName.trim();
+  async function saveTitle() {
+    if (!run) return;
+    const name = titleDraft.trim();
+    if (!name || (!unsaved && name === run.name)) { setEditingTitle(false); return; }
+    if (unsaved) { setEditingTitle(false); await saveList(name); return; }
+    setSaving(true);
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "rename", id, name }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setSaving(false);
+    if (!r?.ok) { ctx.say(false, j.error || "Couldn't rename this list. Try again."); return; }
+    setRun({ ...run, name });
+    setEditingTitle(false);
+    ctx.refresh(true);
+  }
+
+  async function saveList(named?: string) {
+    const name = (named ?? saveName).trim();
     if (!name) { ctx.say(false, "Give the list a name to save it."); return; }
     setSaving(true);
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "save", id, name }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setSaving(false);
     ctx.say(!!r?.ok, j.message || j.error || "Couldn't save this list. Try again.");
-    if (r?.ok) { setJustSaved(true); setAskSave("dismissed"); ctx.refresh(true); setTick((x) => x + 1); }
+    if (r?.ok) { setAskSave("dismissed"); ctx.refresh(true); setTick((x) => x + 1); }
   }
 
   async function toggleFavorite() {
@@ -886,13 +912,7 @@ export default function BuildView({ ctx, id, onBack, onSaved }: { ctx: Ctx; id: 
     ctx.refresh(true);
   }
 
-  const saveForm = (
-    <form onSubmit={(e) => { e.preventDefault(); void saveList(); }} className="flex flex-wrap items-center gap-2">
-      <input value={saveName} onChange={(e) => setSaveName(e.target.value)} maxLength={120} aria-label="List name" placeholder="Name this list, e.g. Indian SaaS, 10–50 employees"
-        className="h-10 w-[320px] max-w-full px-3 rounded-lg border border-slate-200 bg-white text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[var(--focus)] focus:ring-2 focus:ring-[var(--focus-ring)]" />
-      <Btn variant="primary" busy={saving} disabled={!saveName.trim()} onClick={() => void saveList()} icon={<Bookmark size={14} />}>Save list</Btn>
-    </form>
-  );
+  const draft = !!run && !running && (run.status === "draft" || run.status === "cancelled" || run.status === "error");
   return (
     <div className="max-w-[1600px]">
       <div className="flex items-center justify-between gap-4 mb-2">
@@ -900,13 +920,31 @@ export default function BuildView({ ctx, id, onBack, onSaved }: { ctx: Ctx; id: 
         <HeadCorner />
       </div>
       {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13.5px] text-rose-700">{error}</p>}
-      {!run && !error && <div className="h-80 rounded-2xl bg-slate-100 animate-pulse" />}
+      {!run && !error && <ActivityLoader label="Loading this list" />}
       {run && (
         <>
           <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">{run.journey === "enrich" ? "Enrich existing data" : "New list"}{run.workspace ? ` · ${run.workspace}` : ""}</p>
-              <h1 className="text-[26px] leading-tight font-semibold text-slate-900 mt-1 truncate">{unsaved ? "Untitled list" : run.name}</h1>
+              <div className="mt-1 flex items-center gap-2 min-w-0">
+                {editingTitle ? (
+                  <form onSubmit={(e) => { e.preventDefault(); void saveTitle(); }} className="min-w-0 flex-1 max-w-[560px]">
+                    <input autoFocus value={titleDraft} onChange={(e) => setTitleDraft(e.target.value)} onBlur={() => void saveTitle()} onKeyDown={(e) => { if (e.key === "Escape") setEditingTitle(false); }}
+                      maxLength={120} aria-label="List name" placeholder="Name this list, e.g. Indian SaaS, 10–50 employees"
+                      className="w-full h-10 px-2.5 -ml-2.5 rounded-lg border border-[var(--focus)] bg-white text-[22px] font-semibold text-slate-900 placeholder:text-[16px] placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]" />
+                  </form>
+                ) : (
+                  <>
+                    <h1 className="text-[26px] leading-tight font-semibold text-slate-900 truncate">{unsaved ? "Untitled list" : run.name}</h1>
+                    <button type="button" onClick={() => { setTitleDraft(unsaved ? "" : run.name); setEditingTitle(true); }} disabled={saving}
+                      title={unsaved ? "Name this list to save it" : "Rename list"} aria-label={unsaved ? "Name this list" : "Rename list"}
+                      className="shrink-0 grid place-items-center w-8 h-8 rounded-md text-slate-400 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-50">{saving ? <Loader2 size={15} className="animate-spin" /> : <Pencil size={15} />}</button>
+                  </>
+                )}
+                {unsaved && !editingTitle && <span className="shrink-0 inline-flex items-center h-6 px-2 rounded-md border border-slate-200 text-[11.5px] text-slate-500">Not saved</span>}
+                {draft && <span className="shrink-0 inline-flex items-center h-6 px-2 rounded-md border border-amber-300 text-[11.5px] font-medium text-amber-700">Draft</span>}
+              </div>
+              {draft && !run.stoppedByUser && run.message && <p className="mt-1 text-[12.5px] text-amber-700 truncate" title={run.message}>{run.message}</p>}
             </div>
             <div className="flex items-center gap-2">
               {!unsaved && (
@@ -916,8 +954,9 @@ export default function BuildView({ ctx, id, onBack, onSaved }: { ctx: Ctx; id: 
                 </button>
               )}
               <Btn onClick={onSaved || onBack} icon={<Bookmark size={15} />}>Saved lists</Btn>
+              {draft && <Btn variant="primary" onClick={() => void resume()} busy={resuming} icon={<Play size={14} />}>Resume</Btn>}
               {!running && <Btn onClick={() => setShowProgress((s) => !s)} icon={<Clock size={15} />}>{showProgress ? "Hide steps" : "Show steps"}</Btn>}
-              {!running && run.stoppedByUser && (run.profileId || run.journey === "generate") ? (
+              {!running && !draft && run.stoppedByUser && (run.profileId || run.journey === "generate") ? (
                 <Btn variant="primary" onClick={() => ctx.go("overview", { mode: "generate", from: run.id })} icon={<RotateCw size={15} />}
                   title="Start a new list with the same Target Profile.">
                   Rerun to find more
@@ -930,26 +969,10 @@ export default function BuildView({ ctx, id, onBack, onSaved }: { ctx: Ctx; id: 
               Harvin is finding companies. They appear below as they arrive. When it finishes you can name the list to save it.
             </div>
           )}
-          {unsaved && !running && (
-            <div className="mb-5 rounded-xl border border-[var(--select-border)] bg-white px-5 py-4 flex flex-wrap items-center gap-4">
-              <div className="min-w-0 flex-1">
-                <p className="text-[15px] text-slate-900">Your list is ready · {companiesFound.toLocaleString()} {companiesFound === 1 ? "company" : "companies"}</p>
-                <p className="mt-0.5 text-[13px] text-slate-500">Look through the companies below. Name the list to save it to your lists.</p>
-              </div>
-              {saveForm}
-            </div>
-          )}
-          {justSaved && !unsaved && (
-            <div className="mb-5 rounded-xl border border-slate-200 bg-white px-5 py-3.5 flex flex-wrap items-center gap-3">
-              <CheckCircle2 size={18} className="text-[var(--select)] shrink-0" />
-              <p className="flex-1 min-w-0 text-[13.5px] text-slate-700">Saved to your lists. Select companies below and choose <span className="text-slate-900">Find people</span> to find the right contacts.</p>
-              <Btn onClick={onSaved || onBack} icon={<Bookmark size={14} />}>View saved lists</Btn>
-            </div>
-          )}
           {askSave === "ask" && unsaved && (
             <Modal title="Your list is ready" subtitle={`Harvin found ${companiesFound.toLocaleString()} ${companiesFound === 1 ? "company" : "companies"}.`} onClose={() => setAskSave("dismissed")} width={520}
               footer={<><Btn onClick={() => setAskSave("dismissed")}>View the list first</Btn><Btn variant="primary" busy={saving} disabled={!saveName.trim()} onClick={() => void saveList()} icon={<Bookmark size={14} />}>Save list</Btn></>}>
-              <p className="text-[13.5px] text-slate-600">Do you want to look through the companies first? You can save the list any time from the top of the page.</p>
+              <p className="text-[13.5px] text-slate-600">Do you want to look through the companies first? You can name the list any time with the pencil next to its title.</p>
               <label className="block mt-4 text-[12.5px] text-slate-700" htmlFor="save-list-name">List name</label>
               <input id="save-list-name" autoFocus value={saveName} onChange={(e) => setSaveName(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void saveList(); }} maxLength={120} placeholder="e.g. Indian SaaS, 10–50 employees"
                 className="mt-1.5 w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[var(--focus)] focus:ring-2 focus:ring-[var(--focus-ring)]" />
@@ -958,13 +981,6 @@ export default function BuildView({ ctx, id, onBack, onSaved }: { ctx: Ctx; id: 
           {running && <ProgressStrip run={run} onCancel={cancel} cancelling={cancelling} showSteps={showProgress} onToggleSteps={() => setShowProgress((s) => !s)} />}
           {running && showProgress && <div className="mb-6"><Progress run={run} onCancel={cancel} cancelling={cancelling} /></div>}
           {finding?.has("__profiles__") && <p className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-[13px] text-indigo-800 flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Reading LinkedIn profiles. Person and company details appear below as they arrive.</p>}
-          {!running && (run.status === "draft" || run.status === "cancelled" || run.status === "error") && (
-            <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-              <span className="inline-flex h-6 items-center rounded-md bg-white border border-amber-200 px-2 text-[11.5px] font-bold text-amber-700">DRAFT</span>
-              <p className="flex-1 min-w-0 text-[13.5px] text-amber-900">{run.message || "This list stopped before it finished. Results found so far are saved."}</p>
-              <Btn variant="primary" onClick={() => void resume()} busy={resuming} icon={<Play size={14} />}>Resume</Btn>
-            </div>
-          )}
           {!running && showProgress && <div className="mb-6"><StepsList run={run} /></div>}
           <ResultsView ctx={ctx} id={id} run={run} finding={finding} refresh={running ? tick : 0} onReopened={() => setTick((x) => x + 1)} />
         </>
