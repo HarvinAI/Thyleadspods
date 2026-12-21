@@ -42,6 +42,18 @@ export function leadExportDue(leads: ExportLead[]): string[] {
   return Array.from(keys);
 }
 
+export async function leadExportQuote(companyId: string, leads: ExportLead[]): Promise<number> {
+  const rate = CREDIT_RATES.leadExport;
+  const due = leadExportDue(leads);
+  if (rate <= 0 || due.length === 0) return 0;
+  await connectDB();
+  const already = new Set<string>();
+  for (let i = 0; i < due.length; i += 5000) {
+    for (const k of await LeadExportCharge.find({ companyId, leadKey: { $in: due.slice(i, i + 5000) } }).distinct("leadKey")) already.add(String(k));
+  }
+  return due.filter((k) => !already.has(k)).length * rate;
+}
+
 export type ExportCharge = { denied: NextResponse; keep?: undefined; skipped?: undefined } | { denied?: undefined; keep: boolean[]; skipped: number };
 
 async function chargeLeadExportInner(companyId: string, actor: string, leads: ExportLead[], opts: { partial?: boolean } = {}): Promise<ExportCharge> {

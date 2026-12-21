@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft, BarChart3, Building2, CalendarDays, CircleHelp, ClipboardList, Eye, FileText, Home, LogOut, Mail, Megaphone, Map as MapIcon,
-  PanelLeftClose, PanelLeftOpen, Phone, Radio, Search, Target, Trophy, User, Inbox as InboxIcon, Globe2,
+  PanelLeftClose, PanelLeftOpen, Phone, Radio, Search, Target, Trophy, User, Inbox as InboxIcon, Globe2, KeyRound,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -222,6 +222,7 @@ function TopBar() {
           {menu && (
             <div className="absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-40">
               <Link href="/profile" onClick={() => setMenu(false)} className="flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50"><User size={15} /> Profile settings</Link>
+              <Link href="/api-access" onClick={() => setMenu(false)} className="flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50"><KeyRound size={15} /> API & MCP</Link>
               <Link href="/data-building/build?getstarted=1" onClick={() => setMenu(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-slate-700 hover:bg-slate-50"><MapIcon size={15} /> Getting started</Link>
               <button type="button" onClick={logout} className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[13.5px] text-rose-600 hover:bg-rose-50"><LogOut size={15} /> Sign out</button>
             </div>
