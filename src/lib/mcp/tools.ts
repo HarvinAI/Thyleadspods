@@ -4,6 +4,9 @@ import type { EnterpriseActor } from "@/lib/enterprise/enterprise";
 import { GET as buildsGet, POST as buildsPost } from "@/app/(enterprise)/api/data-building/builds/route";
 import { GET as lookalikeGet, POST as lookalikePost } from "@/app/(enterprise)/api/data-building/lookalike/route";
 import { GET as revealGet, POST as revealPost } from "@/app/(enterprise)/api/enterprise/reveal/route";
+import { GET as dataGet, POST as dataPost } from "@/app/(enterprise)/api/data-building/route";
+import { GET as watchlistsGet } from "@/app/(enterprise)/api/sdr/watchlists/route";
+import { GET as signalsGet, POST as signalsPost } from "@/app/(enterprise)/api/enterprise/signals/route";
 import { walletOf } from "@/lib/enterprise/reveal";
 import { costOf } from "@/lib/enterprise/reveal-rules";
 import { chargeLeadExport, leadExportQuote, type ExportLead } from "@/lib/enterprise/export-credits";
@@ -17,6 +20,8 @@ type Out = { content: Array<{ type: "text"; text: string }>; structuredContent?:
 const BUILDS = "/api/data-building/builds";
 const LOOKALIKE = "/api/data-building/lookalike";
 const REVEAL = "/api/enterprise/reveal";
+const DATA = "/api/data-building";
+const EXCLUSION_TABS = { customers: "customer", existing: "existing", opportunities: "opportunity", dnc: "dnc", competitors: "competitor", rejected: "rejected" } as const;
 
 const reply = (data: Record<string, unknown>, summary?: string): Out => ({
   content: [{ type: "text", text: summary ? `${summary}\n\n${JSON.stringify(data, null, 2)}` : JSON.stringify(data, null, 2) }],
@@ -297,5 +302,68 @@ export function registerHarvinTools(server: McpServer, ctx: Ctx) {
   }, async ({ list_id }) => {
     const r = await post(BUILDS, { action: "cancel", id: list_id });
     return r.ok ? reply({ ok: true }) : failed(r, "Couldn't stop the list.");
+  });
+
+  server.registerTool("harvin_exclusions", {
+    title: "Exclusions",
+    description: "Companies Harvin keeps out of new lists: active customers, existing domains, open opportunities, Do Not Contact, competitors and rejected companies. Free.",
+    inputSchema: { tab: z.enum(["customers", "existing", "opportunities", "dnc", "competitors", "rejected"]).optional(), limit: z.number().int().min(1).max(100).optional() },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, async ({ tab, limit }) => {
+    const r = await get(DATA, { view: "exclusions", tab: tab || "customers", per: limit || 100 }, dataGet);
+    if (!r.ok) return failed(r, "Couldn't load exclusions.");
+    const rows = (Array.isArray(r.data.items) ? r.data.items : []) as Array<Record<string, unknown>>;
+    return reply({ counts: r.data.counts, tab: tab || "customers", total: r.data.total, companies: rows.slice(0, limit || 100).map((x) => ({ name: x.name, domain: x.domain, source: x.source })) });
+  });
+
+  server.registerTool("harvin_add_exclusions", {
+    title: "Add companies to exclusions",
+    description: "Adds company websites to an exclusion list so they never appear in new lists (e.g. current customers or Do Not Contact). Free.",
+    inputSchema: {
+      list: z.enum(["customers", "existing", "opportunities", "dnc", "competitors"]).describe("Which exclusion list"),
+      domains: z.array(z.string().min(3).max(200)).min(1).max(1000).describe("Company websites, e.g. ['acme.com']"),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async ({ list, domains }) => {
+    const r = await post(DATA, { action: "addExclusions", kind: EXCLUSION_TABS[list], entries: domains }, dataPost);
+    return r.ok ? reply({ ok: true, added: r.data.added, message: r.data.message }) : failed(r, "Couldn't add those companies.");
+  });
+
+  server.registerTool("harvin_watchlists", {
+    title: "Watchlists",
+    description: "The user's Harvin watchlists (saved sets of accounts or people) with their size. Free.",
+    inputSchema: { type: z.enum(["accounts", "people"]).optional() },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, async ({ type }) => {
+    const r = await get("/api/sdr/watchlists", { type, limit: 100 }, watchlistsGet);
+    if (!r.ok) return failed(r, "Couldn't load watchlists.");
+    const rows = (Array.isArray(r.data.watchlists) ? r.data.watchlists : []) as Array<Record<string, unknown>>;
+    return reply({ total: r.data.total, watchlists: rows.map((w) => ({ id: w.id, name: w.name, type: w.listType, size: w.count, description: w.description, updated: w.updatedAt, owner: w.createdBy })) });
+  });
+
+  server.registerTool("harvin_company_signals", {
+    title: "Company signals already found",
+    description: "Buying signals (funding, hiring, launches, leadership changes, news) Harvin has already found for these companies. Free; to find new ones, use harvin_monitor_company.",
+    inputSchema: { domains: z.array(z.string().min(3).max(200)).min(1).max(100) },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, async ({ domains }) => {
+    const r = await get("/api/enterprise/signals", { domains: domains.join(",") }, signalsGet);
+    return r.ok ? reply({ companies: r.data.revealed }) : failed(r, "Couldn't load signals.");
+  });
+
+  server.registerTool("harvin_monitor_company", {
+    title: "Find and monitor a company's signals",
+    description: `Finds recent buying signals for a company now and keeps watching it. Uses ${CREDIT_RATES.signalMonitorMonth} credits per month while monitored. First call returns the cost; call again with confirm: true.`,
+    inputSchema: { domain: z.string().min(3).max(200), name: z.string().max(200).optional(), stop: z.boolean().optional().describe("Stop monitoring instead"), confirm: z.boolean().optional() },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+  }, async ({ domain, name, stop, confirm }) => {
+    if (stop) {
+      const r = await post("/api/enterprise/signals", { action: "stop", domain }, signalsPost);
+      return r.ok ? reply({ ok: true, message: r.data.message || "Stopped monitoring." }) : failed(r, "Couldn't stop monitoring.");
+    }
+    if (!confirm) return needsConfirm(ctx, CREDIT_RATES.signalMonitorMonth, `This finds signals for ${domain} now and monitors it monthly.`);
+    const r = await post("/api/enterprise/signals", { domain, name: name || "" }, signalsPost);
+    if (!r.ok) return failed(r, "Couldn't find signals for that company.");
+    return reply({ status: r.data.status, signals: r.data.signals, credits_used: r.data.credits, balance: r.data.balance, message: r.data.message });
   });
 }
