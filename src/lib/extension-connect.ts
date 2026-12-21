@@ -1,6 +1,20 @@
 import { BASE_PATH } from "@/lib/base-path";
 
 const KEY = "harvin_ext_connect";
+const OAUTH_KEY = "harvin_oauth_connect";
+
+export function setPendingOAuth(id: string) {
+  if (!/^oar_[A-Za-z0-9_-]{10,40}$/.test(id)) return;
+  try { localStorage.setItem(OAUTH_KEY, JSON.stringify({ id, at: Date.now() })); } catch {}
+}
+
+function pendingOAuth(): string {
+  try {
+    const v = JSON.parse(localStorage.getItem(OAUTH_KEY) || "null") as { id?: string; at?: number } | null;
+    if (v?.id && Date.now() - (v.at || 0) < TTL) return v.id;
+  } catch {}
+  return "";
+}
 const TTL = 30 * 60_000;
 
 export function setPendingExtension(ext: string) {
@@ -9,6 +23,8 @@ export function setPendingExtension(ext: string) {
 }
 
 export function pendingExtension(): string {
+  const oauth = pendingOAuth();
+  if (oauth) return `oauth:${oauth}`;
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || "null") as { ext?: string; at?: number } | null;
     if (v?.ext && /^[a-p]{32}$/.test(v.ext) && Date.now() - (v.at || 0) < TTL) return v.ext;
@@ -39,7 +55,13 @@ export function deliverToExtension(ext: string, token: string, user: { email?: s
   });
 }
 
-export async function finishExtensionConnect(data: { extensionToken?: string; user?: { email?: string; name?: string } }): Promise<boolean> {
+export async function finishExtensionConnect(data: { extensionToken?: string; oauthRedirect?: string; oauthError?: string; user?: { email?: string; name?: string } }): Promise<boolean> {
+  if (pendingOAuth() && (data.oauthRedirect || data.oauthError)) {
+    try { localStorage.removeItem(OAUTH_KEY); } catch {}
+    if (data.oauthRedirect) { location.replace(data.oauthRedirect); return true; }
+    if (location.pathname.includes("/oauth/connect")) { location.replace(`${BASE_PATH}/oauth/connect?error=${encodeURIComponent(data.oauthError || "")}`); return true; }
+    return false;
+  }
   const ext = pendingExtension();
   if (!ext || !data.extensionToken) return false;
   const ok = await deliverToExtension(ext, data.extensionToken, data.user || {});

@@ -6,7 +6,7 @@ import { cx } from "@/components/enterprise/head/kit";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { BASE_PATH } from "@/lib/base-path";
 
-type KeyRow = { id: string; name: string; prefix: string; createdAt: string; lastUsedAt: string | null };
+type KeyRow = { id: string; name: string; prefix: string; kind: "key" | "oauth"; createdAt: string; lastUsedAt: string | null };
 type Step = "idle" | "name" | "code" | "shown";
 
 const primary = "inline-flex items-center justify-center gap-2 h-9 px-4 rounded-lg bg-[#8B2E3A] text-white text-[13px] font-semibold hover:bg-[#7A2833] disabled:opacity-60";
@@ -75,7 +75,7 @@ export default function ApiAccess({ actor }: { actor: string }) {
     void load();
   };
   const revoke = async (k: KeyRow) => {
-    if (!window.confirm(`Revoke “${k.name}”? Any AI tool using it stops working at once.`)) return;
+    if (!window.confirm(k.kind === "oauth" ? `Disconnect ${k.name}? It loses access to Harvin at once.` : `Revoke “${k.name}”? Any AI tool using it stops working at once.`)) return;
     if (await send({ action: "revoke", id: k.id })) void load();
   };
 
@@ -94,12 +94,13 @@ export default function ApiAccess({ actor }: { actor: string }) {
           <code className="flex-1 min-w-0 truncate text-[13px] text-slate-800">{url}</code>
           <CopyButton text={url} label="Copy server address" />
         </div>
-        <p className="text-[13px] text-slate-500">Send your key as the header <code className="text-slate-700">Authorization: Bearer hvn_…</code>. Sign-in connections for ChatGPT and Claude.ai (paste the address, then log in) are coming next.</p>
+        <p className="text-[13px] text-slate-500"><span className="text-slate-700 font-medium">ChatGPT and Claude.ai:</span> add a custom connector, paste this address and sign in with Harvin when asked. No key needed.</p>
+        <p className="text-[13px] text-slate-500"><span className="text-slate-700 font-medium">Claude Code, Cursor and other tools:</span> create a key below and send it as the header <code className="text-slate-700">Authorization: Bearer hvn_…</code>.</p>
       </section>
 
       <section className="rounded-xl border border-slate-200 bg-white">
         <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-100">
-          <div className="flex items-center gap-2 text-[15px] font-semibold text-slate-900"><KeyRound size={16} />Your API keys</div>
+          <div className="flex items-center gap-2 text-[15px] font-semibold text-slate-900"><KeyRound size={16} />Your keys and connected apps</div>
           {step === "idle" && <button type="button" className={primary} onClick={() => { setStep("name"); setError(""); setFresh(""); }}>Create key</button>}
         </div>
 
@@ -143,12 +144,12 @@ export default function ApiAccess({ actor }: { actor: string }) {
         {keys === null ? (
           <div className="px-5 py-8 grid place-items-center text-slate-400"><Loader2 size={18} className="animate-spin" /></div>
         ) : keys.length === 0 ? (
-          <p className="px-5 py-8 text-[13px] text-slate-500">No keys yet. Create one to connect an AI assistant.</p>
+          <p className="px-5 py-8 text-[13px] text-slate-500">Nothing connected yet. Connect ChatGPT or Claude.ai with the address above, or create a key.</p>
         ) : (
           <table className="w-full text-[13px]">
             <thead>
               <tr className="text-left text-slate-500">
-                <th className="px-5 py-2.5 font-medium">Name</th><th className="px-3 py-2.5 font-medium">Key</th>
+                <th className="px-5 py-2.5 font-medium">Name</th><th className="px-3 py-2.5 font-medium">Access</th>
                 <th className="px-3 py-2.5 font-medium">Created</th><th className="px-3 py-2.5 font-medium">Last used</th><th className="px-5 py-2.5" />
               </tr>
             </thead>
@@ -156,11 +157,11 @@ export default function ApiAccess({ actor }: { actor: string }) {
               {keys.map((k) => (
                 <tr key={k.id} className="border-t border-slate-100">
                   <td className="px-5 py-3 text-slate-900">{k.name}</td>
-                  <td className="px-3 py-3"><code className="text-slate-600">{k.prefix}</code></td>
+                  <td className="px-3 py-3">{k.kind === "oauth" ? <span className="text-slate-600">Signed in with Harvin</span> : <code className="text-slate-600">{k.prefix}</code>}</td>
                   <td className="px-3 py-3 text-slate-600">{when(k.createdAt)}</td>
                   <td className="px-3 py-3 text-slate-600">{when(k.lastUsedAt)}</td>
                   <td className="px-5 py-3 text-right">
-                    <button type="button" onClick={() => revoke(k)} disabled={busy} className="inline-flex items-center gap-1.5 text-[13px] text-slate-500 hover:text-red-700"><Trash2 size={14} />Revoke</button>
+                    <button type="button" onClick={() => revoke(k)} disabled={busy} className="inline-flex items-center gap-1.5 text-[13px] text-slate-500 hover:text-red-700"><Trash2 size={14} />{k.kind === "oauth" ? "Disconnect" : "Revoke"}</button>
                   </td>
                 </tr>
               ))}

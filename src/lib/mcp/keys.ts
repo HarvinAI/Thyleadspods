@@ -40,7 +40,7 @@ async function codeOk(email: string, codeIn: string): Promise<string> {
   return "";
 }
 
-export type KeyRow = { id: string; name: string; prefix: string; createdAt: string; lastUsedAt: string | null };
+export type KeyRow = { id: string; name: string; prefix: string; kind: "key" | "oauth"; createdAt: string; lastUsedAt: string | null };
 
 export async function keyOwner(actor: string): Promise<EnterpriseActor | null> {
   const me = await enterpriseActor(actor);
@@ -51,21 +51,21 @@ export async function keyOwner(actor: string): Promise<EnterpriseActor | null> {
 export async function listKeys(me: EnterpriseActor): Promise<KeyRow[]> {
   await connectDB();
   const rows = await ApiKey.find({ email: me.email, companyId: me.companyId, revokedAt: null }).sort({ createdAt: -1 })
-    .select("id name prefix createdAt lastUsedAt").lean<Array<{ id: string; name: string; prefix: string; createdAt: Date; lastUsedAt?: Date | null }>>();
-  return rows.map((r) => ({ id: r.id, name: r.name, prefix: r.prefix, createdAt: new Date(r.createdAt).toISOString(), lastUsedAt: r.lastUsedAt ? new Date(r.lastUsedAt).toISOString() : null }));
+    .select("id name prefix kind createdAt lastUsedAt").lean<Array<{ id: string; name: string; prefix: string; kind?: string; createdAt: Date; lastUsedAt?: Date | null }>>();
+  return rows.map((r) => ({ id: r.id, name: r.name, prefix: r.prefix, kind: r.kind === "oauth" ? "oauth" as const : "key" as const, createdAt: new Date(r.createdAt).toISOString(), lastUsedAt: r.lastUsedAt ? new Date(r.lastUsedAt).toISOString() : null }));
 }
 
 export async function createKey(me: EnterpriseActor, name: string, code: string): Promise<{ ok: true; key: string; row: KeyRow } | { ok: false; error: string }> {
   await connectDB();
   const wrong = await codeOk(me.email, code);
   if (wrong) return { ok: false, error: wrong };
-  const live = await ApiKey.countDocuments({ email: me.email, companyId: me.companyId, revokedAt: null });
+  const live = await ApiKey.countDocuments({ email: me.email, companyId: me.companyId, revokedAt: null, kind: { $ne: "oauth" } });
   if (live >= MAX_KEYS) return { ok: false, error: `You can have up to ${MAX_KEYS} keys. Revoke one you no longer use first.` };
   const key = `${KEY_PREFIX}${crypto.randomBytes(30).toString("base64url")}`;
   const id = `key_${crypto.randomBytes(8).toString("hex")}`;
   const doc = { id, tokenHash: hash(key), prefix: `${key.slice(0, 10)}…${key.slice(-4)}`, name: name.trim().slice(0, 60) || "Untitled key", email: me.email, companyId: me.companyId, createdAt: new Date() };
   await ApiKey.create(doc);
-  return { ok: true, key, row: { id, name: doc.name, prefix: doc.prefix, createdAt: doc.createdAt.toISOString(), lastUsedAt: null } };
+  return { ok: true, key, row: { id, name: doc.name, prefix: doc.prefix, kind: "key", createdAt: doc.createdAt.toISOString(), lastUsedAt: null } };
 }
 
 export async function revokeKey(me: EnterpriseActor, id: string): Promise<boolean> {
@@ -78,7 +78,7 @@ export async function actorForKey(authorization: string | null): Promise<Enterpr
   const m = (authorization || "").match(/^Bearer\s+(hvn_[A-Za-z0-9_-]{30,80})$/);
   if (!m) return null;
   await connectDB();
-  const doc = await ApiKey.findOne({ tokenHash: hash(m[1]), revokedAt: null }).select("_id email companyId lastUsedAt")
+  const doc = await ApiKey.findOne({ tokenHash: hash(m[1]), revokedAt: null, $or: [{ expiresAt: null }, { expiresAt: { $gt: new Date() } }] }).select("_id email companyId lastUsedAt")
     .lean<{ _id: unknown; email: string; companyId: string; lastUsedAt?: Date | null } | null>();
   if (!doc) return null;
   const me = await enterpriseActor(doc.email);

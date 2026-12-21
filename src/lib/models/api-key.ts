@@ -9,10 +9,17 @@ const ApiKeySchema = new Schema({
   name: { type: String, default: "" },
   email: { type: String, required: true, index: true },
   companyId: { type: String, required: true, index: true },
+  kind: { type: String, default: "key" },
+  clientId: { type: String, default: "" },
+  refreshHash: { type: String },
+  expiresAt: { type: Date, default: null },
+  refreshExpiresAt: { type: Date, default: null },
   lastUsedAt: { type: Date, default: null },
   revokedAt: { type: Date, default: null },
   createdAt: { type: Date, default: Date.now },
 });
+
+ApiKeySchema.index({ refreshHash: 1 }, { unique: true, partialFilterExpression: { refreshHash: { $type: "string" } } });
 
 if (mongoose.models[modelName]) delete mongoose.models[modelName];
 const schemas = mongoose as unknown as { modelSchemas?: Record<string, unknown> };

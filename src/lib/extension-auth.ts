@@ -42,7 +42,11 @@ export async function revokeExtensionToken(req: NextRequest): Promise<void> {
   await ExtensionToken.deleteOne({ tokenHash: hash(t) });
 }
 
-export async function extensionGrant(ext: unknown, email: string): Promise<{ extensionToken?: string }> {
+export async function extensionGrant(ext: unknown, email: string): Promise<{ extensionToken?: string; oauthRedirect?: string; oauthError?: string }> {
+  if (typeof ext === "string" && /^oauth:oar_[A-Za-z0-9_-]{10,40}$/.test(ext) && email) {
+    const { approveRequest } = await import("@/lib/mcp/oauth");
+    return approveRequest(ext.slice(6), email);
+  }
   if (typeof ext !== "string" || !/^[a-p]{32}$/.test(ext) || !email) return {};
   return { extensionToken: await mintExtensionToken(email, `chrome-extension://${ext}`) };
 }

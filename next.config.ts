@@ -21,12 +21,15 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/", destination: BASE_PATH, basePath: false, permanent: false },
-      { source: "/:path((?!dashboard(?:/|$)|api/|_next/).*)", destination: `${BASE_PATH}/:path`, basePath: false, permanent: false },
+      { source: "/:path((?!dashboard(?:/|$)|api/|_next/|\\.well-known/).*)", destination: `${BASE_PATH}/:path`, basePath: false, permanent: false },
     ];
   },
   async rewrites() {
     return {
       beforeFiles: [
+        { source: "/.well-known/oauth-protected-resource/:rest*", destination: `http://127.0.0.1:${process.env.PORT || "3000"}${BASE_PATH}/api/oauth/metadata/protected-resource`, basePath: false },
+        { source: "/.well-known/:kind(oauth-authorization-server|openid-configuration)/:rest*", destination: `http://127.0.0.1:${process.env.PORT || "3000"}${BASE_PATH}/api/oauth/metadata/authorization-server`, basePath: false },
+        { source: "/.well-known/:kind(oauth-authorization-server|openid-configuration)", destination: "/api/oauth/metadata/authorization-server" },
         { source: "/api/:path*", destination: `http://127.0.0.1:${process.env.PORT || "3000"}${BASE_PATH}/api/:path*`, basePath: false },
       ],
       afterFiles: [],
