@@ -9,8 +9,7 @@ import { GET as watchlistsGet } from "@/app/(enterprise)/api/sdr/watchlists/rout
 import { GET as signalsGet, POST as signalsPost } from "@/app/(enterprise)/api/enterprise/signals/route";
 import { walletOf } from "@/lib/enterprise/reveal";
 import { costOf } from "@/lib/enterprise/reveal-rules";
-import { chargeLeadExport, leadExportQuote, type ExportLead } from "@/lib/enterprise/export-credits";
-import { CREDIT_RATES, CREDIT_RULES_TEXT, scoringCredits } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, CREDIT_RULES_TEXT, LOOKALIKE_RATE_TEXT, PEOPLE_RATE_TEXT, SCORING_RATE_TEXT, lookalikeCredits, peopleCredits, scoringCredits } from "@/lib/enterprise/pricing";
 import { DISCOVER_BATCH } from "@/lib/enterprise/build-runner";
 import { callGet, callPost, type Called } from "@/lib/mcp/call";
 
@@ -148,9 +147,9 @@ export function registerHarvinTools(server: McpServer, ctx: Ctx) {
     if (!(a.industries || []).length && !a.lookalike_domain) return fail("Give at least one industry or a lookalike_domain.");
     const lookalike = !!a.lookalike_domain;
     const scoring = a.score_fit === true;
-    const estimate = (lookalike ? CREDIT_RATES.lookalikeBlock : 0) + (scoring ? scoringCredits(DISCOVER_BATCH) : 0);
+    const estimate = (lookalike ? lookalikeCredits(DISCOVER_BATCH) : 0) + (scoring ? scoringCredits(DISCOVER_BATCH) : 0) + peopleCredits(DISCOVER_BATCH);
     if (!a.confirm) {
-      return needsConfirm(ctx, estimate, `This builds a list of up to ${DISCOVER_BATCH.toLocaleString("en-US")} companies${lookalike ? ` similar to ${a.lookalike_domain}` : ""} and finds people with those titles (finding people is free).${lookalike ? ` Look-alikes use ${CREDIT_RATES.lookalikeBlock} credits per ${CREDIT_RATES.companiesPerLookalikeBlock.toLocaleString("en-US")} companies found.` : ""}${scoring ? ` Fit scoring uses 1 credit per ${CREDIT_RATES.companiesPerScoringCredit} companies.` : ""} Credits are only used for what is actually found.`);
+      return needsConfirm(ctx, estimate, `This builds a list of up to ${DISCOVER_BATCH.toLocaleString("en-US")} companies${lookalike ? ` similar to ${a.lookalike_domain}` : ""} and finds people with those titles. Finding people uses ${PEOPLE_RATE_TEXT} where people are found.${lookalike ? ` Look-alikes use ${LOOKALIKE_RATE_TEXT}.` : ""}${scoring ? ` Fit scoring uses ${SCORING_RATE_TEXT}.` : ""} Credits are only used for what is actually found.`);
     }
     let lookalikeIcp: Record<string, unknown> | undefined;
     if (lookalike) {
@@ -207,10 +206,10 @@ export function registerHarvinTools(server: McpServer, ctx: Ctx) {
 
   server.registerTool("harvin_list_people", {
     title: "People in a list",
-    description: `Decision-makers found in a list (name, title, LinkedIn, company, and email/phone if already revealed). Pulling a person without a revealed email or phone uses ${CREDIT_RATES.leadExport} credit, once per person, like an export; the first call returns the cost, call again with confirm: true.`,
-    inputSchema: { list_id: z.string().min(3).max(80), page: z.number().int().min(1).optional(), per_page: z.number().int().min(10).max(100).optional(), confirm: z.boolean().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-  }, async ({ list_id, page, per_page, confirm }) => {
+    description: "People already found in a list (name, title, LinkedIn, company, and email/phone if revealed). Free.",
+    inputSchema: { list_id: z.string().min(3).max(80), page: z.number().int().min(1).optional(), per_page: z.number().int().min(10).max(100).optional() },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, async ({ list_id, page, per_page }) => {
     const r = await get(BUILDS, { view: "leads", id: list_id, page: page || 1, per: per_page || 25 });
     if (!r.ok) return failed(r, "Couldn't read the people in that list.");
     const items = (Array.isArray(r.data.items) ? r.data.items : []) as Array<Record<string, unknown>>;
@@ -221,16 +220,27 @@ export function registerHarvinTools(server: McpServer, ctx: Ctx) {
         location: cell(f.location), email: cell(f.email), phone: cell(f.phone) || cell(f.mobile_phone),
       };
     });
-    const asExport: ExportLead[] = people.map((p) => ({ name: p.name, linkedin: p.linkedin, domain: p.domain, company: p.company, email: p.email, phone: p.phone }));
-    const meta = { total: r.data.total, page: r.data.page, pages: r.data.pages };
-    const cost = await leadExportQuote(ctx.me.companyId, asExport);
-    if (cost > 0 && !confirm) return needsConfirm(ctx, cost, `This page has ${people.length} people; ${cost} of them have not been pulled before and have no revealed contact.`, meta);
-    if (cost > 0) {
-      const charge = await chargeLeadExport(ctx.me.companyId, ctx.me.email, asExport, { source: "MCP" });
-      if (charge.denied) { const body = (await charge.denied.json().catch(() => ({}))) as Record<string, unknown>; return fail(String(body.error || "Not enough credits.")); }
-      return reply({ ...meta, credits_used: cost, people: people.filter((_, i) => charge.keep[i]) });
-    }
-    return reply({ ...meta, credits_used: 0, people });
+    return reply({ total: r.data.total, page: r.data.page, pages: r.data.pages, people });
+  });
+
+  server.registerTool("harvin_find_people", {
+    title: "Find people at companies",
+    description: `Finds decision-makers with the given job titles at the companies you pass in, as a new list. Uses ${PEOPLE_RATE_TEXT} where people are found, however many; nothing for a company with no one found. First call returns the estimate; call again with confirm: true.`,
+    inputSchema: {
+      companies: z.array(z.object({ domain: z.string().min(3).max(200), name: z.string().max(200).optional() })).min(1).max(2000),
+      titles: z.array(z.string()).min(1).max(25).describe("Job titles in priority order, e.g. ['CEO', 'Head of Sales']"),
+      people_per_company: z.number().int().min(1).max(10).optional(),
+      locations: z.array(z.string()).max(30).optional().describe("Only people based here"),
+      list_name: z.string().max(100).optional(),
+      confirm: z.boolean().optional(),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  }, async (a) => {
+    const n = new Set(a.companies.map((c) => c.domain.toLowerCase())).size;
+    if (!a.confirm) return needsConfirm(ctx, peopleCredits(n), `This looks for ${a.titles.join(", ")} at ${n.toLocaleString("en-US")} compan${n === 1 ? "y" : "ies"}, ${PEOPLE_RATE_TEXT} where people are found.`);
+    const r = await post(BUILDS, { action: "findPeople", name: a.list_name || "", items: a.companies.map((c) => ({ domain: c.domain, name: c.name || "" })), lead: { titles: a.titles, leadsPerAccount: a.people_per_company, leadLocations: a.locations || [] } });
+    if (!r.ok) return failed(r, "Couldn't start the people search.");
+    return reply({ list_id: r.data.id, companies: r.data.accounts, message: r.data.message }, "Searching. Check with harvin_list_status, then read the people with harvin_list_people.");
   });
 
   server.registerTool("harvin_reveal_contact", {
@@ -277,7 +287,7 @@ export function registerHarvinTools(server: McpServer, ctx: Ctx) {
     const run = await get(BUILDS, { view: "run", id: list_id });
     if (!run.ok) return failed(run, "Couldn't find that list.");
     const rd = (run.data.run || {}) as Record<string, unknown>;
-    const estimate = ((rd.icp as Record<string, unknown> | undefined)?.lookalike ? CREDIT_RATES.lookalikeBlock : 0) + (rd.scoring ? scoringCredits(DISCOVER_BATCH) : 0);
+    const estimate = ((rd.icp as Record<string, unknown> | undefined)?.lookalike ? lookalikeCredits(DISCOVER_BATCH) : 0) + (rd.scoring ? scoringCredits(DISCOVER_BATCH) : 0);
     if (!confirm) return needsConfirm(ctx, estimate, `This searches for up to ${DISCOVER_BATCH.toLocaleString("en-US")} more companies for “${str(rd.name)}”.`);
     const r = await post(BUILDS, { action: "findMore", id: list_id });
     if (!r.ok) return failed(r, "Couldn't start the search.");

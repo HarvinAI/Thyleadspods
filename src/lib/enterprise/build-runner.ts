@@ -15,7 +15,7 @@ import { businessModels, buyerModelOf, fmtCompact, priorityFor, sellsToList, sel
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { contactKeyOf, refundCredits, reveal, revealedFor, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
 import { scopeFor } from "@/lib/enterprise/credit-allocation";
-import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, FREE_PLAN, MAX_LEADS_PER_COMPANY, lookalikeCredits, scoringCredits } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, peopleCredits, FREE_LEADS_PER_COMPANY, FREE_PLAN, MAX_LEADS_PER_COMPANY, lookalikeCredits, scoringCredits } from "@/lib/enterprise/pricing";
 import { isFreePlan } from "@/lib/enterprise/free-plan";
 import { hasUnlimitedLookalikes } from "@/lib/enterprise/unlimited-lookalike";
 import { isLlmLive, llm } from "@/lib/onboarding/llm";
@@ -208,8 +208,6 @@ export const RESEARCH_FIELDS: Array<{ key: string; label: string; hint: string }
   { key: "funding_stage", label: "Funding Stage", hint: "Latest funding stage and total funding raised to date, e.g. Series B · $45M raised in total; 'Bootstrapped' if they never raised" },
   { key: "category", label: "Category", hint: "The specific product category or segment the company is in, e.g. Skincare brand, Quick commerce, Payroll software" },
   { key: "business_type", label: "Business Model", hint: "Who they sell to: B2B, B2C or B2B2C" },
-  { key: "location_count", label: "Location Count", hint: "Number of offices, branches, plants, warehouses or other sites the company operates, e.g. 14. Use the most recent figure from the company or credible press" },
-  { key: "countries_served", label: "Countries Served", hint: "Countries where the company sells or operates, comma separated, or a count if they list many, e.g. India, UAE, Singapore or 40+ countries" },
 ];
 function leadResearchFields(run: Run) {
   return (run.leadCustomFields || []).filter((f) => run.fields?.leads?.includes(f.key));
@@ -229,7 +227,7 @@ type LeadDoc = { key: string; accountDomain: string; source: string; input: Reco
 
 const JUNK_DOMAINS = new Set(["google.com", "linkedin.com", "facebook.com", "instagram.com", "youtube.com", "twitter.com", "x.com", "linktr.ee", "bit.ly", "wikipedia.org", "amazon.com", "amazon.in", "flipkart.com", "myntra.com", "shopify.com", "myshopify.com", "wordpress.com", "blogspot.com", "wixsite.com", "medium.com", "crunchbase.com", "tracxn.com", "zaubacorp.com", "justdial.com", "indiamart.com"]);
 const isJunkDomain = (d: string) => !d || JUNK_DOMAINS.has(d) || /\.(myshopify|wixsite|wordpress|blogspot)\.com$/.test(d);
-const SONNET_RESEARCH = new Set(["store_count", "funding_stage", "location_count", "countries_served"]);
+const SONNET_RESEARCH = new Set(["store_count", "funding_stage"]);
 const GEMINI_RESEARCH: Record<string, string> = { business_type: "gemini-3.5-flash-lite", funding_stage: "gemini-3.8-flash" };
 const cleanValue = (v: unknown) => (v == null ? "" : String(v).replace(/<\/?cite\b[^>]*>/gi, "").replace(/\s+/g, " ").trim());
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -452,22 +450,24 @@ export async function chargePremium(run: Run, accts: AcctDoc[]) {
   let researchPaid = 0, researchShort = 0, scoringSpent = 0;
   if (newlyScored.length) {
     const billed = run.counts.scoredBilled || 0, creditsSoFar = run.counts.scoringCredits || 0;
-    const want = scoringCredits(billed + newlyScored.length) - creditsSoFar;
+    const want = scoringCredits(newlyScored.length);
     const got = want > 0 ? await spendUpTo(run.companyId, want, run.actor || "", { feature: "Lists", action: "Fit scoring", description: run.name }) : 0;
-    const covered = Math.max(0, Math.min(newlyScored.length, (creditsSoFar + got) * CREDIT_RATES.companiesPerScoringCredit - billed));
+    const covered = Math.max(0, Math.min(newlyScored.length, Math.floor(got / CREDIT_RATES.fitScorePerCompany + 1e-6)));
+    const spare = Math.round((got - scoringCredits(covered)) * 1000) / 1000;
+    if (spare > 0) await refundCredits(run.companyId, 0, spare, run.actor || "");
     newlyScored.forEach((a, i) => {
       touched.add(a);
       if (i < covered) { a.premiumCharged = [...(a.premiumCharged || []), RESEARCH_KEY]; researchPaid += 1; return; }
       a.score = null; a.passed = null; a.reason = ""; a.confidence = ""; researchShort += 1;
     });
     run.counts.scoredBilled = billed + covered;
-    run.counts.scoringCredits = creditsSoFar + got;
-    scoringSpent = got;
+    run.counts.scoringCredits = creditsSoFar + scoringCredits(covered);
+    scoringSpent = scoringCredits(covered);
   }
   if (due.length === 0 && touched.size === 0) return 0;
   const fits = (budget: number) => { let used = 0, k = 0; for (const d of due) { if (used + d.price > budget + 1e-9) break; used += d.price; k += 1; } return { used, k }; };
   const want = due.length ? fits((await walletOf(run.companyId, run.actor || "")).balance) : { used: 0, k: 0 };
-  const paidCredits = want.used > 0 ? await spendUpTo(run.companyId, want.used, run.actor || "", { feature: "Lists", action: "Research fields", description: run.name }) : 0;
+  const paidCredits = want.used > 0 ? await spendUpTo(run.companyId, want.used, run.actor || "", { feature: "Lists", action: "Premium filters", description: run.name }) : 0;
   const { used: fieldUsed, k: n } = fits(paidCredits);
   if (paidCredits > fieldUsed) await refundCredits(run.companyId, 0, paidCredits - fieldUsed, run.actor || "");
   due.forEach(({ a, key }, i) => {
@@ -798,7 +798,8 @@ async function addFoundLeads(run: Run, all: LeadDoc[]) {
   for (const l of leads) if (!existing.has(l.key) && !firstByKey.has(l.key)) firstByKey.set(l.key, l);
   const fresh = Array.from(firstByKey.values());
   if (fresh.length === 0) return moves.length;
-  const kept = fresh;
+  const kept = await chargePeople(run, fresh);
+  if (kept.length === 0) return moves.length;
   const res = await BuildLead.bulkWrite(kept.map((l) => ({
     updateOne: {
       filter: { runId: run.id, key: l.key },
@@ -807,6 +808,28 @@ async function addFoundLeads(run: Run, all: LeadDoc[]) {
     },
   })) as Parameters<typeof BuildLead.bulkWrite>[0], { ordered: false });
   return (res.upsertedCount || 0) + moves.length;
+}
+
+const PEOPLE_KEY = "people";
+
+async function chargePeople(run: Run, leads: LeadDoc[]): Promise<LeadDoc[]> {
+  const domains = Array.from(new Set(leads.map((l) => l.accountDomain).filter(Boolean)));
+  if (!domains.length) return leads;
+  const paidBefore = new Set((await BuildAccount.find({ runId: run.id, domain: { $in: domains }, premiumCharged: PEOPLE_KEY }).select("domain").lean<Array<{ domain: string }>>()).map((a) => a.domain));
+  const hadLeads = new Set((await BuildLead.distinct("accountDomain", { runId: run.id, source: "found", accountDomain: { $in: domains } })).map(String));
+  const due = domains.filter((d) => !paidBefore.has(d) && !hadLeads.has(d));
+  if (!due.length) return leads;
+  const got = await spendUpTo(run.companyId, peopleCredits(due.length), run.actor || "", { feature: "Lists", action: "Finding people", description: run.name });
+  const n = Math.min(due.length, Math.floor(got / CREDIT_RATES.peoplePerCompany + 1e-6));
+  const spare = Math.round((got - peopleCredits(n)) * 1000) / 1000;
+  if (spare > 0) await refundCredits(run.companyId, 0, spare, run.actor || "");
+  const paid = due.slice(0, n), unpaid = new Set(due.slice(n));
+  if (paid.length) await BuildAccount.updateMany({ runId: run.id, domain: { $in: paid } }, { $addToSet: { premiumCharged: PEOPLE_KEY } });
+  run.counts.peopleCompanies = (run.counts.peopleCompanies || 0) + paid.length;
+  run.counts.peopleCredits = (run.counts.peopleCredits || 0) + peopleCredits(paid.length);
+  run.counts.creditsUsed = (run.counts.creditsUsed || 0) + peopleCredits(paid.length);
+  if (unpaid.size) run.counts.peopleUnpaid = (run.counts.peopleUnpaid || 0) + unpaid.size;
+  return leads.filter((l) => !unpaid.has(l.accountDomain));
 }
 
 async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow: "fresh-search" | "score-and-leads" | "leads" | "discover" | "mau"; body: Record<string, unknown> } | null> {
@@ -905,13 +928,11 @@ async function chargeLookalike(run: Run, n: number): Promise<number> {
   if (n <= 0) return 0;
   if (await hasUnlimitedLookalikes(run.companyId)) return n;
   const billed = run.counts.lookalikeBilled || 0, creditsSoFar = run.counts.lookalikeCredits || 0;
-  const want = lookalikeCredits(billed + n) - creditsSoFar;
+  const want = lookalikeCredits(n);
   const got = want > 0 ? await spendUpTo(run.companyId, want, run.actor || "", { feature: "Lists", action: "Look-alike companies", description: run.name }) : 0;
-  const blocks = Math.floor((creditsSoFar + got) / CREDIT_RATES.lookalikeBlock);
-  const keep = blocks * CREDIT_RATES.lookalikeBlock - creditsSoFar;
-  if (got > keep) await refundCredits(run.companyId, 0, got - keep, run.actor || "");
-  const paid = Math.max(0, keep);
-  const covered = Math.max(0, Math.min(n, blocks * CREDIT_RATES.companiesPerLookalikeBlock - billed));
+  const covered = Math.max(0, Math.min(n, Math.floor(got / CREDIT_RATES.lookalikePerCompany + 1e-6)));
+  const paid = lookalikeCredits(covered);
+  if (got - paid > 0.0005) await refundCredits(run.companyId, 0, Math.round((got - paid) * 1000) / 1000, run.actor || "");
   run.counts.lookalikeBilled = billed + covered;
   run.counts.lookalikeCredits = creditsSoFar + paid;
   run.counts.creditsUsed = (run.counts.creditsUsed || 0) + paid;
@@ -1742,7 +1763,7 @@ export async function advance(runId: string): Promise<void> {
           if (run.leadMode === "none") setStage(run, "find_leads", "skipped", run.uploads?.leads ? "Your sheet already has the leads" : "Skipped: you chose not to find people. Tick companies on this list and click Find people any time");
           else if (run.leadMode === "selected" && !run.tasks.some((x) => x.kind === "leads")) setStage(run, "find_leads", "skipped", "Pick accounts on the results page and click Find leads");
           else if (run.leadsBlocked) setStage(run, "find_leads", "paused", PAUSED_DETAIL);
-          else setStage(run, "find_leads", "done", run.counts.leadsFound ? `${run.counts.leadsFound} leads found` : "Every account already had a lead search");
+          else setStage(run, "find_leads", "done", `${run.counts.leadsFound ? `${run.counts.leadsFound} leads found` : "Every account already had a lead search"}${run.counts.peopleUnpaid ? `. Not enough credits to add people for ${run.counts.peopleUnpaid.toLocaleString()} more compan${run.counts.peopleUnpaid === 1 ? "y" : "ies"}` : ""}`);
           await save(run); return;
         }
       }

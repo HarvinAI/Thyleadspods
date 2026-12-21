@@ -1,5 +1,6 @@
 "use client";
 
+import { GlideTabs } from "@/components/ui/motion";
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
@@ -123,7 +124,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
     for (const [k, v] of Object.entries(extra || {})) if (v) sp.set(k, v);
     push(sp, pathFor(t));
   }, [push]);
-  const start = useCallback((journey?: "enrich" | "generate") => push(new URLSearchParams({ mode: journey || "start" })), [push]);
+  const start = useCallback((journey?: "enrich" | "generate", extra?: Record<string, string>) => push(new URLSearchParams({ mode: journey || "start", ...(extra || {}) })), [push]);
 
   const ctx: Ctx = {
     actor, version, refresh, say, go,
@@ -146,7 +147,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
     <div className="px-8 pt-2 pb-10 max-w-[1680px] @container">
       {section === "building" && mode === "start" && <JourneyPicker onPick={start} onBack={() => go("overview")} full />}
       {section === "building" && mode === "company" && <CompanyProfile ctx={ctx} first={welcome} onDone={() => go("overview")} onBack={() => go("overview")} onSkip={welcome ? () => go("overview") : undefined} />}
-      {section === "building" && (mode === "enrich" || mode === "generate") && <BuildWizard ctx={ctx} journey={mode} fromRun={params.get("from") || ""} lookalike={params.get("lookalike") || ""} onExit={() => go("overview")} onStarted={(id) => push(new URLSearchParams({ build: id }), dbPath("overview"))} />}
+      {section === "building" && (mode === "enrich" || mode === "generate") && <BuildWizard ctx={ctx} journey={mode} fromRun={params.get("from") || ""} lookalike={params.get("lookalike") || ""} startLookalike={params.get("like") === "1"} uploadKind={params.get("kind") === "leads" ? "leads" : "accounts"} onExit={() => go("overview")} onStarted={(id) => push(new URLSearchParams({ build: id }), dbPath("overview"))} />}
       {section === "building" && buildId && !mode && <BuildView ctx={ctx} id={buildId} onBack={() => go("builds")} onSaved={() => go("builds", { view: "saved" })} />}
       {section === "building" && editId && !mode && !buildId && <ProfileEditor ctx={ctx} id={editId} onExit={() => go("builds")} />}
 
@@ -164,18 +165,8 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
           </header>
 
           {section === "tal" ? (
-            <div className="mb-4 inline-flex items-center p-0.5 rounded-md bg-slate-100" role="tablist" aria-label="Target List">
-              {tabs.map((t) => {
-                const on = tab === t.key;
-                return (
-                  <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => go(t.key)}
-                    className={cx("inline-flex items-center gap-1.5 h-7 px-4 rounded text-[13px] font-medium transition-colors", on ? "bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)]" : "text-slate-500 hover:text-slate-900")}>
-                    {t.label}
-                    {t.key === "tal" && s ? <span className="text-[12px] text-slate-400 tabular-nums">{s.tal.toLocaleString()}</span> : null}
-                  </button>
-                );
-              })}
-            </div>
+            <GlideTabs label="Target List" size="sm" className="mb-4" value={tab} onChange={(k) => go(k)}
+              options={tabs.map((t) => ({ key: t.key, label: <>{t.label}{t.key === "tal" && s ? <span className="text-[12px] text-slate-400 tabular-nums">{s.tal.toLocaleString()}</span> : null}</> }))} />
           ) : sec ? null : (
           <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-slate-200 mb-6">
             <nav className="flex items-end gap-0.5 overflow-x-auto overflow-y-hidden -mb-px" aria-label={`${TITLE[section].title} sections`}>

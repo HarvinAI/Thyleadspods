@@ -1,5 +1,6 @@
 "use client";
 
+import { GlideTabs } from "@/components/ui/motion";
 import { peekJson, rememberJson } from "@/lib/client-swr";
 import { withBase } from "@/lib/base-path";
 import { money } from "@/lib/billing/currency";
@@ -240,12 +241,8 @@ export default function AccountBilling({ actor, fallbackName, initialView = "ove
         <BillCard title={usageTab === "credits" ? "Credits" : usageTab === "phone" ? "Phone numbers" : "Mailboxes"}
           footer={usageTab === "credits" ? <button type="button" onClick={openPlans} className={primary}>Buy credits</button> : <a href={withBase(usageTab === "phone" ? "/dialer" : "/mailboxes")} className={btn}>Manage {noun}</a>}>
           {!DATA_BUILDING_ONLY && (
-            <div className="grid grid-cols-3 p-1 rounded-xl border border-slate-200">
-              {([["credits", "Credits"], ["phone", "Phone numbers"], ["mailboxes", "Mailboxes"]] as const).map(([k, l]) => (
-                <button key={k} type="button" onClick={() => setUsageTab(k)} aria-pressed={usageTab === k}
-                  className={cx("h-8 rounded-lg text-[13px] transition-colors", usageTab === k ? "bg-slate-900 text-white" : "text-slate-700 hover:text-slate-900")}>{l}</button>
-              ))}
-            </div>
+            <GlideTabs label="Usage" size="sm" fill value={usageTab} onChange={setUsageTab}
+              options={[{ key: "credits", label: "Credits" }, { key: "phone", label: "Phone numbers" }, { key: "mailboxes", label: "Mailboxes" }]} />
           )}
           {usageTab === "credits" ? (
             <>

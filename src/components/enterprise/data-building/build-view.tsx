@@ -1,7 +1,7 @@
 "use client";
 
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
-import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, creditsLabel, scoringCredits } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, creditsLabel, peopleCredits, scoringCredits } from "@/lib/enterprise/pricing";
 import { PeoplePerCompany, peopleCap } from "@/components/enterprise/data-building/people-per-company";
 import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import { countriesFromProfile, titlesFromProfile } from "@/components/enterprise/data-building/build-wizard";
@@ -618,7 +618,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
       {askScore && (
         <Modal title={`Score ${askScore.n.toLocaleString()} account${askScore.n === 1 ? "" : "s"}?`} subtitle="Each account gets a 0–100 fit score and the reason it fits." onClose={() => setAskScore(null)}
           footer={<><Btn onClick={() => setAskScore(null)}>Cancel</Btn><Btn variant="primary" icon={<Gauge size={15} />} onClick={() => void scoreAccounts(askScore.domains)}>Score for up to {creditsLabel(scoringCredits(askScore.n))}</Btn></>}>
-          <p className="text-[13.5px] text-slate-700">This uses up to <b>{creditsLabel(scoringCredits(askScore.n))}</b> (1 credit per {CREDIT_RATES.companiesPerScoringCredit} accounts). Accounts already scored are skipped and not charged. Companies that turn out to be outside your Target Profile move to Excluded.</p>
+          <p className="text-[13.5px] text-slate-700">This uses up to <b>{creditsLabel(scoringCredits(askScore.n))}</b> ({creditsLabel(CREDIT_RATES.fitScorePerCompany)} per account). Accounts already scored are skipped and not charged. Companies that turn out to be outside your Target Profile move to Excluded.</p>
         </Modal>
       )}
       {leadForm && <LeadDetailsModal run={run} count={picked.size} free={!!companyCtx.plan.free} profile={companyCtx.profiles.find((p) => p.id === (run.forCompanyId || "own"))?.context} onClose={() => setLeadForm(false)} onSubmit={(lead) => void findLeads(lead)} />}
@@ -639,7 +639,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
               {canScore && <Btn onClick={() => setAskScore({ domains: Array.from(picked.keys()), n: picked.size })} busy={scoring} icon={<Gauge size={15} />} className="h-10 px-4 text-[13px]"
                 title={`Score the selected accounts: ${creditsLabel(scoringCredits(picked.size))} at most. Accounts already scored are skipped.`}>Score ({picked.size.toLocaleString()})</Btn>}
               {live(run.status) && <span className="text-[12px] text-slate-500 whitespace-nowrap">Find people unlocks when the list finishes</span>}
-              <Btn variant="primary" title={live(run.status) ? "Finding leads unlocks when Harvin finishes building this list" : "Finding leads is free"} disabled={live(run.status)} onClick={() => void findLeads()} busy={busy} icon={<Users size={15} />} className="h-10 px-4 text-[13px]">Find people ({picked.size.toLocaleString()})</Btn>
+              <Btn variant="primary" title={live(run.status) ? "Finding leads unlocks when Harvin finishes building this list" : `Finding people uses ${creditsLabel(CREDIT_RATES.peoplePerCompany)} per company where people are found`} disabled={live(run.status)} onClick={() => void findLeads()} busy={busy} icon={<Users size={15} />} className="h-10 px-4 text-[13px]">Find people ({picked.size.toLocaleString()})</Btn>
             </div>
           </div>
         </div>
@@ -1033,7 +1033,7 @@ function LeadDetailsModal({ run, count, free, profile, onClose, onSubmit }: { ru
           </div>
         </div>
         <footer className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-slate-100">
-          <span className="text-[12.5px] text-slate-500">Up to {(count * per).toLocaleString()} leads · finding leads is free</span>
+          <span className="text-[12.5px] text-slate-500">Up to {(count * per).toLocaleString()} leads · up to {creditsLabel(peopleCredits(count))} ({creditsLabel(CREDIT_RATES.peoplePerCompany)} per company where people are found)</span>
           <div className="flex gap-2">
             <Btn onClick={onClose}>Cancel</Btn>
             <Btn variant="primary" onClick={submit} icon={<Users size={15} />}>Find people</Btn>

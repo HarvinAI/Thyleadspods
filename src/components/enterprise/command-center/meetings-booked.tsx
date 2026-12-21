@@ -1,5 +1,6 @@
 "use client";
 
+import { GlideTabs } from "@/components/ui/motion";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, BarChart3, CalendarDays, CheckCircle2, ChevronDown, ChevronUp, Download, Lightbulb, Loader2, Phone, Target } from "lucide-react";
@@ -306,18 +307,8 @@ export default function MeetingsBooked() {
             <Download size={15} /> Export CSV
           </button>
           <div className="flex items-center gap-2">
-            <div className="flex items-center bg-white border border-slate-200 rounded-xl p-1 shadow-sm">
-              {PRESET_TABS.map((t) => (
-                <button
-                  key={t.key}
-                  type="button"
-                  onClick={() => changeRange({ preset: t.key })}
-                  className={`px-3.5 py-1.5 text-[13px] font-medium rounded-lg transition-colors ${preset === t.key ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-50"}`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
+            <GlideTabs label="Date range" size="sm" value={preset} onChange={(k) => changeRange({ preset: k })}
+              options={PRESET_TABS.map((t) => ({ key: t.key, label: t.label }))} />
             <RangePicker preset={preset} range={range} onChange={changeRange} compact />
           </div>
         </div>

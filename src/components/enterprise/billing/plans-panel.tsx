@@ -1,5 +1,6 @@
 "use client";
 
+import { GlideTabs } from "@/components/ui/motion";
 import { useCallback, useEffect, useState } from "react";
 import { money } from "@/lib/billing/currency";
 import { AlertTriangle, ArrowLeft, Building2, Check, Coins, CreditCard, Loader2, Users, Crown } from "lucide-react";
@@ -232,14 +233,8 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
           {inr && data.fx && <p className="mt-1 text-[12.5px] text-slate-500">Prices are in US dollars. You pay in Indian rupees at today&apos;s rate (US$1 = {money(data.fx.rate, "INR", true)}), and your invoice is issued in INR.</p>}
         </div>
         {hasYearly && (
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
-            {(["monthly", "yearly"] as const).map((k) => (
-              <button key={k} type="button" onClick={() => setPeriod(k)}
-                className={cx("h-8 px-3.5 rounded-md text-[13px] font-semibold", interval === k ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}>
-                {k === "monthly" ? "Monthly" : <>Annual <span className="text-[11.5px] font-medium text-[var(--primary)]">Save about 20%</span></>}
-              </button>
-            ))}
-          </div>
+          <GlideTabs label="Billing period" value={interval as "monthly" | "yearly"} onChange={setPeriod}
+            options={[{ key: "monthly", label: "Monthly" }, { key: "yearly", label: <>Annual <span className="text-[11.5px] font-medium text-[var(--primary)]">Save about 20%</span></> }]} />
         )}
       </div>
       <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">

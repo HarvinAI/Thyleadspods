@@ -17,8 +17,6 @@ export const ACCOUNT_FIELDS: BuildField[] = [
   { key: "funding_stage", label: "Funding Stage", enrichable: true, optional: true, premium: true, aliases: ["funding", "funding stage", "stage", "series"] },
   { key: "mau", label: "MAU", enrichable: true, optional: true, premium: true, aliases: ["mau", "monthly active users", "active users", "monthly users", "monthly visits"] },
   { key: "store_count", label: "Store Count", enrichable: true, optional: true, premium: true, aliases: ["store count", "stores", "number of stores", "outlets", "offline stores"] },
-  { key: "location_count", label: "Location Count", enrichable: true, optional: true, premium: true, aliases: ["location count", "locations", "number of locations", "offices", "branches", "sites"] },
-  { key: "countries_served", label: "Countries Served", enrichable: true, optional: true, premium: true, aliases: ["countries served", "countries", "markets served", "markets", "countries of operation"] },
   { key: "description", label: "About", enrichable: true, optional: true, profile: true, aliases: ["about", "description", "company description", "overview"] },
   { key: "company_type", label: "Company Type", enrichable: true, optional: true, profile: true, aliases: ["company type", "ownership", "organization type"] },
   { key: "founded_year", label: "Founded", enrichable: true, optional: true, profile: true, aliases: ["founded", "founded year", "year founded"] },
@@ -30,8 +28,8 @@ export const ACCOUNT_FIELDS: BuildField[] = [
 export const legacyRevenue = (r: { revenuePaid?: boolean | null }) => r.revenuePaid === undefined || r.revenuePaid === null;
 export const defaultAccountKeys = (r: { revenuePaid?: boolean | null }) => ACCOUNT_FIELDS.filter((f) => !f.optional || (f.key === "annual_revenue" && legacyRevenue(r))).map((f) => f.key);
 
-export const STANDARD_KEYS = ["category", "business_type", "funding_stage", "technologies", "annual_revenue"] as const;
-export const DEEP_KEYS = ["store_count", "mau", "location_count", "countries_served"] as const;
+export const STANDARD_KEYS = ["category", "business_type", "technologies"] as const;
+export const DEEP_KEYS = ["annual_revenue", "mau", "store_count", "funding_stage"] as const;
 export const PREMIUM_KEYS = [...STANDARD_KEYS, ...DEEP_KEYS] as const;
 export const PREMIUM_CREDIT = CREDIT_RATES.standardField;
 export const PREMIUM_PRICE: Record<(typeof PREMIUM_KEYS)[number], number> = Object.fromEntries(PREMIUM_KEYS.map((k) => [k, (DEEP_KEYS as readonly string[]).includes(k) ? CREDIT_RATES.deepField : CREDIT_RATES.standardField])) as Record<(typeof PREMIUM_KEYS)[number], number>;
@@ -44,7 +42,6 @@ const ENRICH_COLUMN_INFO: Array<{ key: string; label: string; hint: string }> = 
   { key: "business_type", label: "Business model", hint: "Whether they sell B2B, B2C or B2B2C" },
   { key: "mau", label: "MAU (monthly visits)", hint: "Monthly visits to their website" },
   { key: "store_count", label: "Store count", hint: "Own or franchised offline stores" },
-  { key: "location_count", label: "Location count", hint: "Offices, branches, plants or sites they operate" },
   { key: "funding_stage", label: "Funding stage", hint: "Latest round and total raised to date" },
   { key: "technologies", label: "Technologies", hint: "Tools and platforms found on their website" },
   { key: "annual_revenue", label: "Annual revenue", hint: "Estimated yearly revenue" },

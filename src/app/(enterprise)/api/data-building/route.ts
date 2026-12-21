@@ -20,7 +20,7 @@ import { sdrIdentity, narrowToWorkspace, type SdrIdentity } from "@/lib/enterpri
 import { cachedBook, csvOf, countBy, invalidateSdrBook, leadSheetExtras, loadLeadBook, type SdrLeadRow } from "@/lib/enterprise/sdr-book";
 import { ACCOUNT_CORE, ACCOUNT_ENRICH, PERSON_CONTACT, PERSON_CORE, PERSON_PROFILE, cellOf, cellsOf, companyLabels, exportFile, extraColsOf, extraValues, headOf, prefixLabels, takenSlugs, type Cell, type Col, type Rec } from "@/lib/enterprise/export-columns";
 import { normalizeDomain } from "@/lib/accounts-domain";
-import { freeGate, upgradeRequired } from "@/lib/enterprise/free-plan";
+import { canUse, freeGate, upgradeRequired } from "@/lib/enterprise/free-plan";
 import { addDomainsToDnc } from "@/lib/account-dnc";
 import { requiredFormatColumns } from "@/lib/lead-format-columns";
 import {
@@ -1237,6 +1237,7 @@ async function handleGet(req: NextRequest) {
     const panel: TalFilters = {};
     for (const k of ["industry", "category", "location", "hq", "tech", "funding", "fitMin", "fitMax", "confidence", "signalsMin", "owner", "territory", "stakeMin", "contactableMin", "outreach", "activityDays", "profile", "priority"]) { const v = sp.get(k); if (v) panel[k] = v; }
     if (!panel.location && country) panel.location = country;
+    if (panel.signalsMin && !(await canUse(me.companyId, "signals"))) delete panel.signalsMin;
     if (sp.get("card") === "nostake") panel.card = "nostake";
     const panelOn = Object.keys(panel).length > 0;
     const af = parseFilters(sp.get("f"));

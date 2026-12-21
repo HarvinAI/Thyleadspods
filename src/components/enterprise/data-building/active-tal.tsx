@@ -19,6 +19,7 @@ import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { useCreditExport } from "@/components/enterprise/data-building/export-gate";
 import type { TalPriority } from "@/lib/enterprise/data-building-rules";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
+import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 
 type Row = {
   projectId: string; domain: string; name: string; workspace: string; profileId: string; profileName: string; linkedin?: string;
@@ -320,6 +321,8 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
 
 export default function ActiveTal({ ctx }: { ctx: Ctx }) {
   const params = useSearchParams();
+  const companyCtx = useCompanyContext(ctx.actor);
+  const signalsOn = !companyCtx.data || (companyCtx.plan.features || []).includes("signals");
   const [q, setQ] = useState("");
   const [debQ, setDebQ] = useState("");
   const [filters, setFilters] = useState<Filters>(() => ({ ...(params.get("card") ? { card: params.get("card") || "" } : {}), ...(params.get("mine") ? { owner: ctx.actor.toLowerCase() } : {}) }));
@@ -363,7 +366,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
     { id: "outreach", title: "Outreach", count: split(filters.outreach).length, onClear: () => setF("outreach", ""), body: <div className="-mx-1 px-1">{["Active", "Meeting Booked", "Paused", "Not Started"].map((v) => pick("outreach", v))}</div> },
     { id: "stake", title: "People at company", count: filters.stakeMin ? 1 : 0, onClear: () => setF("stakeMin", ""), body: <div className="-mx-1 px-1">{["1", "3", "5"].map((n) => <OptionRow key={n} label={`${n}+ people`} on={filters.stakeMin === n} onToggle={() => setF("stakeMin", filters.stakeMin === n ? "" : n)} />)}</div> },
     { id: "contactable", title: "Contactable people", count: filters.contactableMin ? 1 : 0, onClear: () => setF("contactableMin", ""), body: <div className="-mx-1 px-1">{["1", "3", "5"].map((n) => <OptionRow key={n} label={`${n}+ with email or phone`} on={filters.contactableMin === n} onToggle={() => setF("contactableMin", filters.contactableMin === n ? "" : n)} />)}</div> },
-    { id: "signals", title: "Signals", count: filters.signalsMin ? 1 : 0, onClear: () => setF("signalsMin", ""), body: <div className="-mx-1 px-1"><OptionRow label="Has intent signals" on={filters.signalsMin === "1"} onToggle={() => setF("signalsMin", filters.signalsMin === "1" ? "" : "1")} /></div> },
+    ...(signalsOn ? [{ id: "signals", title: "Signals", count: filters.signalsMin ? 1 : 0, onClear: () => setF("signalsMin", ""), body: <div className="-mx-1 px-1"><OptionRow label="Has intent signals" on={filters.signalsMin === "1"} onToggle={() => setF("signalsMin", filters.signalsMin === "1" ? "" : "1")} /></div> }] : []),
   ];
   const sideCount = countActive(af) + extraSections.reduce((n, e) => n + e.count, 0);
 

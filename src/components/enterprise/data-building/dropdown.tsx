@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 
-export type DropdownOption = { value: string; label: string; count?: number | null; disabled?: boolean; hint?: string; group?: string };
+export type DropdownOption = { value: string; label: string; count?: number | null; disabled?: boolean; hint?: string; group?: string; suffix?: string; tag?: string };
 
 type Variant = "field" | "tall" | "compact" | "custom" | "bare";
 
@@ -37,17 +37,18 @@ export function useFloating(open: boolean, anchor: React.RefObject<HTMLElement |
         const r = el.getBoundingClientRect();
         const vw = window.innerWidth, vh = window.innerHeight;
         const width = Math.min(Math.max(r.width, minWidth), vw - 16);
-        const below = vh - r.bottom - 8, above = r.top - 8;
-        const up = below < Math.min(maxHeight, 220) && above > below;
-        const room = Math.max(140, Math.min(maxHeight, (up ? above : below) - 4));
+        const below = vh - r.bottom - 8;
+        const room = Math.max(Math.min(maxHeight, 260), Math.min(maxHeight, below - 4));
         const left = Math.min(Math.max(8, r.left), vw - width - 8);
-        setStyle({ position: "fixed", left, width, maxHeight: room, ...(up ? { bottom: vh - r.top + 4 } : { top: r.bottom + 4 }), zIndex: 120 });
+        setStyle({ position: "fixed", left, width, maxHeight: room, top: r.bottom + 4, zIndex: 120 });
       });
     };
     place();
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
-    return () => { cancelAnimationFrame(frame); window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
+    const ro = typeof ResizeObserver !== "undefined" && anchor.current ? new ResizeObserver(place) : null;
+    if (ro && anchor.current) ro.observe(anchor.current);
+    return () => { cancelAnimationFrame(frame); ro?.disconnect(); window.removeEventListener("resize", place); window.removeEventListener("scroll", place, true); };
   }, [open, anchor, minWidth, maxHeight]);
   return style;
 }
@@ -165,10 +166,11 @@ export function Dropdown({ value, onChange, options, placeholder = "Select…", 
                     on && "font-semibold text-slate-900")}>
                   <span className="grid w-4 shrink-0 place-items-center">{on && <Check size={14} strokeWidth={2.5} className="text-[#8B2E3A]" />}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate">{highlight(o.label, needle)}</span>
+                    <span className="block truncate tabular-nums">{highlight(o.label, needle)}{o.suffix && <span className="ml-1.5 font-normal text-slate-400">{o.suffix}</span>}</span>
                     {o.hint && <span className="block truncate text-[11.5px] font-normal text-slate-400">{o.hint}</span>}
                   </span>
                   {o.count != null && <span className="shrink-0 text-[12px] tabular-nums text-slate-400">{o.count.toLocaleString()}</span>}
+                  {o.tag && <span className="shrink-0 rounded-md border border-slate-200 px-1.5 py-px text-[11px] font-medium text-slate-500">{o.tag}</span>}
                 </button>
                 </Fragment>
               );

@@ -1,25 +1,27 @@
 export const CREDIT_RATES = {
   findCompanies: 0,
-  findLeads: 0,
+  peoplePerCompany: 1,
   targetProfile: 0,
-  companiesPerScoringCredit: 22,
+  fitScorePerCompany: 0.05,
   standardField: 1,
   deepField: 3,
   verifiedEmail: 1,
-  phone: 14,
-  leadExport: 1,
+  phone: 8,
+  leadExport: 0,
   accountExport: 0,
   signalMonitorMonth: 5,
-  lookalikeBlock: 5,
-  companiesPerLookalikeBlock: 1000,
+  lookalikePerCompany: 0.005,
 } as const;
 
-export const creditsLabel = (n: number) => `${n.toLocaleString("en-US")} credit${n === 1 ? "" : "s"}`;
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+export const creditsLabel = (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigits: 3 })} credit${n === 1 ? "" : "s"}`;
 
-export const scoringCredits = (companies: number) => (companies > 0 ? Math.ceil(companies / CREDIT_RATES.companiesPerScoringCredit) : 0);
-export const SCORING_RATE_TEXT = `1 credit per ${CREDIT_RATES.companiesPerScoringCredit} companies scored, rounded up per list`;
-export const lookalikeCredits = (companies: number) => (companies > 0 ? Math.ceil(companies / CREDIT_RATES.companiesPerLookalikeBlock) * CREDIT_RATES.lookalikeBlock : 0);
-export const LOOKALIKE_RATE_TEXT = `${CREDIT_RATES.lookalikeBlock} credits per ${CREDIT_RATES.companiesPerLookalikeBlock.toLocaleString("en-US")} look-alike companies found, rounded up per list`;
+export const scoringCredits = (companies: number) => (companies > 0 ? round3(companies * CREDIT_RATES.fitScorePerCompany) : 0);
+export const SCORING_RATE_TEXT = `${creditsLabel(CREDIT_RATES.fitScorePerCompany)} per company scored`;
+export const lookalikeCredits = (companies: number) => (companies > 0 ? round3(companies * CREDIT_RATES.lookalikePerCompany) : 0);
+export const LOOKALIKE_RATE_TEXT = `${creditsLabel(CREDIT_RATES.lookalikePerCompany)} per look-alike company found`;
+export const peopleCredits = (companies: number) => (companies > 0 ? companies * CREDIT_RATES.peoplePerCompany : 0);
+export const PEOPLE_RATE_TEXT = `${creditsLabel(CREDIT_RATES.peoplePerCompany)} per company`;
 export const HIDDEN_RANK_COMPANIES = 100;
 
 export const PREVIEW_COMPANIES = 25;
@@ -92,7 +94,7 @@ export const hasFeature = (tier: TierKey, f: Feature) => tierOfKey(tier).feature
 export const minTierFor = (f: Feature): PlanTier => PLAN_TIERS.find((t) => t.features.includes(f)) || PLAN_TIERS[PLAN_TIERS.length - 1];
 
 export const FEATURE_LABEL: Record<Feature, string> = {
-  researchFields: "Research fields",
+  researchFields: "Premium filters",
   enrichColumn: "Enrich Column",
   dataEnrichment: "Data Enrichment (upload lists)",
   csvExport: "CSV export",
@@ -105,11 +107,12 @@ export const FEATURE_LABEL: Record<Feature, string> = {
 };
 
 export const CREDIT_RULES_TEXT = [
-  `Finding companies and decision-makers is free: up to ${FREE_LEADS_PER_COMPANY} per company on the Free plan and up to ${MAX_LEADS_PER_COMPANY} on paid plans.`,
-  `Company Fit scoring is optional and uses 1 credit for every ${CREDIT_RATES.companiesPerScoringCredit} companies scored.`,
-  `A look-alike list (companies like one you pick) uses ${CREDIT_RATES.lookalikeBlock} credits for every ${CREDIT_RATES.companiesPerLookalikeBlock.toLocaleString("en-US")} companies it finds, rounded up. Previewing look-alikes before you start the list is free.`,
-  `A standard research field (category, business model, funding, tech stack, annual revenue) uses ${creditsLabel(CREDIT_RATES.standardField)} per company and a deep-research field (store count, monthly active users, location count) ${creditsLabel(CREDIT_RATES.deepField)}. Industry, employee size, headquarters and country are free.`,
+  "Finding companies is free.",
+  `Finding people uses ${creditsLabel(CREDIT_RATES.peoplePerCompany)} per company where Harvin finds people, however many it finds there (up to ${FREE_LEADS_PER_COMPANY} per company on the Free plan and ${MAX_LEADS_PER_COMPANY} on paid plans). Nothing is charged for a company with no one found.`,
+  `Company Fit scoring is optional and uses ${creditsLabel(CREDIT_RATES.fitScorePerCompany)} per company scored.`,
+  `A look-alike list (companies like one you pick) uses ${creditsLabel(CREDIT_RATES.lookalikePerCompany)} per company found. Previewing look-alikes before you start the list is free.`,
+  `Premium filters: annual revenue, MAU, store count and funding stage use ${creditsLabel(CREDIT_RATES.deepField)} per company; category, business model and technologies columns use ${creditsLabel(CREDIT_RATES.standardField)}. Charged only when a value is found. Industry, employee size, headquarters and country are free.`,
   `A work email found uses ${creditsLabel(CREDIT_RATES.verifiedEmail)} and a phone number ${creditsLabel(CREDIT_RATES.phone)}, only when found. Invalid contacts are refunded automatically.`,
-  `Researched companies, and people with a revealed email or phone, export free. A person exported without a revealed contact uses ${CREDIT_RATES.leadExport} credit, once. Signal monitoring uses ${CREDIT_RATES.signalMonitorMonth} credits per account per month.`,
+  `Exporting companies and people is free. Signal monitoring uses ${CREDIT_RATES.signalMonitorMonth} credits per account per month.`,
   "Monthly plan credits roll over for one month, then expire. Annual plans receive all credits up front. Credit packs last 12 months.",
 ];

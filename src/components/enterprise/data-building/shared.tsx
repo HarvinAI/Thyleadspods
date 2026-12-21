@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Coins, Globe, Plus, Radar, Search, X, Zap } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Coins, Globe, Minus, Plus, Radar, Search, X, Zap } from "lucide-react";
 import { useFloating } from "@/components/enterprise/data-building/dropdown";
 import { cx } from "@/components/enterprise/head/kit";
 import type { Confidence, FitStatus, TalPriority } from "@/lib/enterprise/data-building-rules";
@@ -284,7 +284,7 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
   const wrap = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const style = useFloating(open, wrap, 260, 340);
+  const style = useFloating(open, wrap, onModes ? 360 : 260, 380);
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => { const t = e.target as Node; if (wrap.current?.contains(t) || menu.current?.contains(t)) return; setOpen(false); setQ(""); };
@@ -324,10 +324,12 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
   const list = matches.slice(0, 400);
   const selectable = matches.filter((o) => o.trim().toLowerCase() !== "any" && !has(o));
   const selectAll = () => { setAll([...value.filter((v) => v.trim().toLowerCase() !== "any"), ...selectable], exc.filter((v) => !selectable.some((o) => same(o, v)))); setQ(""); input.current?.focus(); };
-  const shown = value.length > 12 ? value.slice(0, 10) : value;
+  const shown = value.length > 4 ? value.slice(0, 3) : value;
+  const shownExc = exc.length > 3 ? exc.slice(0, 2) : exc;
   const canAdd = !!needle && !options.some((o) => o.toLowerCase() === needle || (alt && o.toLowerCase() === alt)) && !has(q);
   const rows = (canAdd ? 1 : 0) + list.length;
   useEffect(() => { if (open) menu.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" }); }, [active, open]);
+  const close = () => { setOpen(false); setQ(""); input.current?.blur(); };
   const pickActive = () => { if (canAdd && active === 0) toggle(q); else { const o = list[active - (canAdd ? 1 : 0)]; if (o) toggle(o); } };
   return (
     <div ref={wrap} className="relative">
@@ -341,14 +343,18 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
           </span>
         ))}
         {shown.length < value.length && (
-          <span className="inline-flex items-center h-6 px-2 rounded-md bg-[#8B2E3A]/10 text-[#70232E] text-[12.5px] font-semibold" title={value.slice(shown.length).join(", ")}>+{(value.length - shown.length).toLocaleString()} more</span>
+          <button type="button" onClick={(e) => { e.stopPropagation(); setOpen(true); input.current?.focus(); }} title={value.slice(shown.length, shown.length + 40).join(", ")}
+            className="inline-flex items-center h-6 px-2 rounded-md border border-slate-200 bg-slate-50 text-slate-700 text-[12.5px] font-medium hover:bg-slate-100">+{(value.length - shown.length).toLocaleString()} more</button>
         )}
-        {exc.map((v) => (
+        {shownExc.map((v) => (
           <span key={`x-${v}`} title={`Excluded: ${v}`} className="inline-flex items-center gap-1 h-6 pl-2 pr-1 rounded-md bg-slate-100 border border-dashed border-slate-300 text-slate-600 text-[12.5px] font-medium">
             {v}<span className="ml-0.5 text-[11px] font-semibold text-slate-500">Excluded</span>
             <button type="button" aria-label={`Remove ${v}`} onClick={(e) => { e.stopPropagation(); remove(v); }} className="p-0.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200"><X size={12} /></button>
           </span>
         ))}
+        {shownExc.length < exc.length && (
+          <span className="inline-flex items-center h-6 px-2 rounded-md border border-dashed border-slate-300 text-slate-600 text-[12.5px] font-medium" title={exc.slice(shownExc.length, shownExc.length + 40).join(", ")}>+{(exc.length - shownExc.length).toLocaleString()} excluded</span>
+        )}
         <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); setOpen(true); }} onFocus={() => setOpen(true)}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((i) => Math.min(rows - 1, i + 1)); }
@@ -360,16 +366,22 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
           }}
           placeholder={all.length ? "" : placeholder} aria-label={placeholder}
           className="flex-1 min-w-[110px] h-6 px-1 text-[13px] bg-transparent focus:outline-none placeholder:text-slate-400" />
-        <ChevronDown size={15} className={cx("absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none transition-transform duration-150", open && "rotate-180")} />
+        <button type="button" aria-label={open ? "Close list" : "Open list"} aria-expanded={open} tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => { e.stopPropagation(); if (open) close(); else { setOpen(true); input.current?.focus(); } }}
+          className={cx("absolute right-1.5 top-1/2 -translate-y-1/2 grid h-7 w-7 place-items-center rounded-md transition-colors", open ? "bg-slate-100 text-slate-700" : "text-slate-400 hover:bg-slate-100 hover:text-slate-700")}>
+          <ChevronDown size={15} className={cx("transition-transform duration-200", open && "rotate-180")} />
+        </button>
       </div>
       {open && typeof document !== "undefined" && createPortal(
         <div ref={menu} style={style} onMouseDown={(e) => e.preventDefault()}
-          className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_12px_32px_rgba(15,23,42,0.16)] animate-[ddIn_120ms_ease-out]">
-          <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-3 py-2 text-[12px] text-slate-500">
-            <Search size={13} className="text-slate-400" />
-            <span className="min-w-0 flex-1 truncate">{needle ? `${list.length.toLocaleString()} match${list.length === 1 ? "" : "es"} for “${q.trim()}”` : `${options.length.toLocaleString()} options · type to search`}</span>
-            {options.length > 1 && selectable.length > 0 && (needle || selectable.length <= 1000) && <button type="button" onClick={selectAll} className="shrink-0 font-medium text-[#8B2E3A] hover:underline">{needle ? `Select ${selectable.length.toLocaleString()} match${selectable.length === 1 ? "" : "es"}` : "Select all"}</button>}
-            {all.length > 0 && <button type="button" onClick={() => setAll([], [])} className="shrink-0 font-medium text-[#8B2E3A] hover:underline">Clear {all.length.toLocaleString()}</button>}
+          className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_16px_40px_rgba(15,23,42,0.18)] animate-[ddIn_120ms_ease-out]">
+          <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-3 h-10 text-[12px]">
+            <Search size={13} className="shrink-0 text-slate-400" />
+            <span className="min-w-0 flex-1 truncate text-slate-500">{needle ? <>{list.length.toLocaleString()} match{list.length === 1 ? "" : "es"} for <span className="font-medium text-slate-800">“{q.trim()}”</span></> : <>Type to search <span className="text-slate-400">· {options.length.toLocaleString()} options</span></>}</span>
+            {options.length > 1 && selectable.length > 0 && (needle || selectable.length <= 1000) && (
+              <button type="button" onClick={selectAll} className="shrink-0 h-6 px-2 rounded-md font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors">{needle ? `Select ${selectable.length.toLocaleString()}` : "Select all"}</button>
+            )}
           </div>
           <div role="listbox" aria-multiselectable className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
             {canAdd && (
@@ -389,32 +401,46 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
                 const pick = (mode: "include" | "exclude", checked: boolean) => (
                   <button type="button" tabIndex={-1} aria-pressed={checked} aria-label={`${mode === "include" ? "Include" : "Exclude"} ${o}`}
                     onClick={(e) => { e.stopPropagation(); e.preventDefault(); setMode(o, mode); }}
-                    className={cx("rounded px-1.5 py-0.5 text-[12px] font-semibold transition-colors",
-                      checked ? (mode === "include" ? "bg-[var(--select-soft)] text-[var(--select)]" : "bg-slate-200 text-slate-900") : "text-slate-500 hover:text-slate-900")}>
+                    className={cx("inline-flex items-center gap-1 h-6 px-2 rounded-[5px] text-[11.5px] font-medium transition-colors",
+                      checked ? (mode === "include" ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "bg-rose-600 text-[#fff]") : "text-slate-500 hover:bg-slate-100 hover:text-slate-900")}>
+                    {mode === "include" ? <Check size={11} strokeWidth={2.75} /> : <Minus size={11} strokeWidth={2.75} />}
                     {mode === "include" ? "Include" : "Exclude"}
                   </button>
                 );
+                const reveal = i === active;
                 return (
                   <div key={o} role="option" aria-selected={on} data-i={i} onMouseEnter={() => setActive(i)} onClick={() => toggle(o)}
-                    className={cx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] cursor-pointer transition-colors", i === active ? "bg-slate-100 text-slate-900" : "text-slate-700")}>
-                    <span className={cx("min-w-0 flex-1 truncate", inc && "font-medium text-slate-900", ex && "text-slate-500")} title={o}>{label}</span>
+                    className={cx("flex w-full items-center gap-2.5 rounded-lg px-2.5 h-9 text-left text-[13px] cursor-pointer transition-colors", i === active ? "bg-slate-50 text-slate-900" : "text-slate-700")}>
+                    <span aria-hidden className={cx("grid h-4 w-4 shrink-0 place-items-center rounded border transition-colors",
+                      inc ? "border-[var(--select-border)] bg-[var(--select-fill)] text-[var(--select-ink)]" : ex ? "border-rose-600 bg-rose-600 text-[#fff]" : "border-slate-300")}>
+                      {inc ? <Check size={11} strokeWidth={3} /> : ex ? <Minus size={11} strokeWidth={3} /> : null}
+                    </span>
+                    <span className={cx("min-w-0 flex-1 truncate", inc && "font-medium text-slate-900", ex && "text-slate-500 line-through decoration-slate-400")} title={o}>{label}</span>
                     {counts?.[o] != null && <span className="shrink-0 text-[12px] tabular-nums text-slate-400">{counts[o].toLocaleString()}</span>}
-                    <span role="group" aria-label={`Include or exclude ${o}`} className="flex shrink-0 items-center">
+                    <span role="group" aria-label={`Include or exclude ${o}`}
+                      className={cx("flex shrink-0 items-center gap-0.5 rounded-md border p-0.5 transition-colors", reveal ? "border-slate-300 bg-white" : "border-slate-200 bg-white")}>
                       {pick("include", inc)}
-                      {excludable && <><span aria-hidden className="mx-1 h-3.5 w-px bg-slate-300" />{pick("exclude", ex)}</>}
+                      {excludable && <><span aria-hidden className="mx-0.5 h-4 w-px bg-slate-300" />{pick("exclude", ex)}</>}
                     </span>
                   </div>
                 );
               }
               return (
                 <button key={o} type="button" role="option" aria-selected={on} data-i={i} onMouseEnter={() => setActive(i)} onClick={() => toggle(o)}
-                  className={cx("flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition-colors", i === active ? "bg-slate-100 text-slate-900" : "text-slate-700")}>
+                  className={cx("flex w-full items-center gap-2.5 rounded-lg px-2.5 h-9 text-left text-[13px] transition-colors", i === active ? "bg-slate-50 text-slate-900" : "text-slate-700")}>
                   <span className={cx("grid h-4 w-4 shrink-0 place-items-center rounded border transition-colors", on ? "border-[var(--select-border)] bg-[var(--select-fill)] text-[var(--select-ink)]" : "border-slate-300 bg-white")}>{on && <Check size={11} strokeWidth={3} />}</span>
                   <span className={cx("min-w-0 flex-1 truncate", on && "font-medium text-slate-900")} title={o}>{label}</span>
                   {counts?.[o] != null && <span className="shrink-0 text-[12px] tabular-nums text-slate-400">{counts[o].toLocaleString()}</span>}
                 </button>
               );
             })}
+          </div>
+          <div className="flex shrink-0 items-center gap-2 border-t border-slate-100 px-3 h-11">
+            <span className="min-w-0 flex-1 truncate text-[12px] text-slate-500">
+              {all.length === 0 ? "Nothing selected" : modal ? `${value.length.toLocaleString()} included${exc.length ? ` · ${exc.length.toLocaleString()} excluded` : ""}` : `${value.length.toLocaleString()} selected`}
+            </span>
+            {all.length > 0 && <button type="button" onClick={() => setAll([], [])} className="shrink-0 h-7 px-2.5 rounded-md text-[12px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors">Clear</button>}
+            <button type="button" onClick={close} className="shrink-0 h-7 px-3 rounded-md bg-slate-900 text-white text-[12px] font-semibold hover:bg-slate-800 transition-colors">Done</button>
           </div>
         </div>,
         document.body,

@@ -25,6 +25,7 @@ import { csvOf } from "@/lib/enterprise/sdr-book";
 import { ACCOUNT_CORE, ACCOUNT_ENRICH, PERSON_CONTACT, PERSON_CORE, PERSON_PROFILE, PERSON_PROFILE_KEYS, cellsOf, companyLabels, headOf, prefixLabels, type Col, type Rec } from "@/lib/enterprise/export-columns";
 import { walletOf } from "@/lib/enterprise/reveal";
 import { freeGate, isFreePlan, requireFeature, tierFor, upgradeRequired } from "@/lib/enterprise/free-plan";
+import { UPGRADE_CODE } from "@/lib/enterprise/upgrade-event";
 import { FREE_LEADS_PER_COMPANY, FREE_PLAN, MAX_LEADS_PER_COMPANY, PREVIEW_COMPANIES, tierOfKey } from "@/lib/enterprise/pricing";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import { seniorityOf } from "@/lib/enterprise/inbound/fields";
@@ -284,12 +285,7 @@ export async function GET(req: NextRequest) {
   if (view === "preview") {
     let icpIn: IcpLike = {};
     try { icpIn = JSON.parse(sp.get("icp") || "{}") as IcpLike; } catch { return bad("Couldn't read the filters."); }
-    const criteria = criteriaFrom({ ...icpIn, criteria: Array.from(new Set([...(icpIn.criteria || []), "size", "geography", "workforce"])) });
-    if (!criteria.industries.length && !(icpIn.industries || []).length) return NextResponse.json({ total: 0, companies: [] });
-    criteria.excludeJunk = true;
-    const out = await (solrConfigured() ? searchSolr(criteria, 0, 5).catch(() => searchMongo(criteria, 0, 5)) : searchMongo(criteria, 0, 5)).catch(() => null);
-    if (!out) return bad("Couldn't load a preview right now. Try again.", 502);
-    return NextResponse.json({ total: out.total ?? out.atLeast ?? out.hits.length, approx: out.total == null, companies: out.hits.slice(0, 5).map((h) => ({ name: h.name, domain: h.domain, industry: h.industry, country: h.country, city: h.city, employees: h.employees })) });
+    return previewResponse(icpIn);
   }
 
   if (view === "health") {
@@ -338,9 +334,9 @@ export async function GET(req: NextRequest) {
   if (view === "leads") {
     const q = (sp.get("q") || "").trim();
     const gate = await freeGate(m.companyId);
-    const per = gate ? gate.per : Math.min(100, Math.max(10, Number(sp.get("per")) || 25));
+    const per = Math.min(100, Math.max(10, Number(sp.get("per")) || 25));
     const page = Math.max(1, Number(sp.get("page")) || 1);
-    if (gate && (page > 1 || sp.get("format") === "csv")) return upgradeRequired();
+    if (gate && sp.get("format") === "csv") return upgradeRequired();
     const base: Record<string, unknown> = { runId: id };
     if (q) {
       const rx = { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
@@ -367,8 +363,7 @@ export async function GET(req: NextRequest) {
     const total = await BuildLead.countDocuments(base);
     const pages = Math.max(1, Math.ceil(total / per));
     const p = Math.min(page, pages);
-    if (gate) base.$and = [...((base.$and as Array<Record<string, unknown>> | undefined) || []), { accountDomain: { $in: Array.from(gate.domains) } }];
-    const rows = await fillRevealed(m.companyId, await BuildLead.find(base).sort({ accountDomain: 1, key: 1 }).skip(gate ? 0 : (p - 1) * per).limit(gate ? 500 : per)
+    const rows = await fillRevealed(m.companyId, await BuildLead.find(base).sort({ accountDomain: 1, key: 1 }).skip((p - 1) * per).limit(per)
       .lean<Array<{ key: string; accountDomain: string; source: string; input: Record<string, string>; enriched: Record<string, string>; matchedTier?: string }>>());
     const accts = await BuildAccount.find({ runId: id, domain: { $in: Array.from(new Set(rows.map((r) => r.accountDomain))) } }).select("domain name input enriched")
       .lean<Array<{ domain: string; name?: string; input?: Record<string, string>; enriched?: Record<string, string> }>>();
@@ -381,7 +376,7 @@ export async function GET(req: NextRequest) {
       return en ? { value: en, state: "enriched" } : { value: "", state: "missing" };
     };
     return NextResponse.json({
-      total, page: p, pages, per, locked: !!gate, options: lf.options, facets: lf.facets,
+      total, page: p, pages, per, locked: false, options: lf.options, facets: lf.facets,
       profileFields: LEAD_FIELDS.filter((f) => f.profile && run.profileFields?.leads?.includes(f.key)).map((f) => ({ key: f.key, label: f.label })),
       items: (await (async () => {
         const photos = await photosFor(rows.map((l) => String(l.input?.linkedin_url || l.enriched?.linkedin_url || "")));
@@ -593,10 +588,19 @@ function cleanRows(raw: unknown, fields: Array<{ key: string }>, max: number): A
   return out;
 }
 
+async function previewResponse(icpIn: IcpLike) {
+  const criteria = criteriaFrom({ ...icpIn, criteria: Array.from(new Set([...(icpIn.criteria || []), "size", "geography", "workforce"])) });
+  if (!criteria.industries.length && !(icpIn.industries || []).length) return NextResponse.json({ total: 0, companies: [] });
+  criteria.excludeJunk = true;
+  const out = await (solrConfigured() ? searchSolr(criteria, 0, 12).catch(() => searchMongo(criteria, 0, 12)) : searchMongo(criteria, 0, 12)).catch(() => null);
+  if (!out) return bad("Couldn't load a preview right now. Try again.", 502);
+  return NextResponse.json({ total: out.total ?? out.atLeast ?? out.hits.length, approx: out.total == null, companies: out.hits.slice(0, 12).map((h) => ({ name: h.name, domain: h.domain, industry: h.industry, country: h.country, city: h.city, linkedin: h.linkedinUrl || "", employees: h.employees })) });
+}
+
 export async function POST(req: NextRequest) {
   const peek = await req.clone().json().catch(() => ({})) as { actor?: unknown };
   const res = await handlePost(req);
-  if (res.status < 400) {
+  if (res.status < 400 && (peek as { action?: unknown }).action !== "preview") {
     const who = await me(str(peek.actor, 200)).catch(() => null);
     if (who) await bumpResponses(who.companyId);
   }
@@ -609,6 +613,8 @@ async function handlePost(req: NextRequest) {
   if (!m) return bad("Unauthorized", 403);
   await connectDB();
   const action = str(body.action, 40);
+
+  if (action === "preview") return previewResponse((body.icp && typeof body.icp === "object" ? body.icp : {}) as IcpLike);
 
   if (action === "exportLeads") {
     if (await freeGate(m.companyId)) return upgradeRequired();
@@ -725,6 +731,7 @@ async function handlePost(req: NextRequest) {
     }
     if (journey === "generate") {
       if (icp.industries.length === 0 && !icp.lookalike) return bad("Pick at least one target industry or a lookalike company.");
+      if (icp.lookalike && (await isFreePlan(m.companyId))) return NextResponse.json({ error: "Look-alike search isn't included on the free plan. Upgrade your plan to find companies like your best customers.", code: UPGRADE_CODE }, { status: 402 });
       const need = premiumCreditsNeeded(fields.accounts);
       if (need > 0) {
         const { balance } = await walletOf(m.companyId, m.email);

@@ -28,7 +28,7 @@ export function UpgradeHost({ canBuy }: { canBuy: boolean }) {
         </div>
         <ul className="space-y-1.5 rounded-xl bg-slate-50 px-4 py-3 text-[13px] text-slate-600">
           <li>Every company and lead your searches find</li>
-          <li>Research fields, data enrichment and CSV export</li>
+          <li>Premium filters, data enrichment and CSV export</li>
           <li>Unlimited seats and monthly credits that roll over</li>
         </ul>
         {!canBuy && <p className="text-[13px] text-slate-500">Ask a workspace admin to upgrade your plan.</p>}

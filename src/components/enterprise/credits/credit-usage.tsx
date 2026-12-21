@@ -1,5 +1,6 @@
 "use client";
 
+import { GlideTabs } from "@/components/ui/motion";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, CalendarDays, Coins, Download, LayoutGrid, Users } from "lucide-react";
@@ -7,7 +8,8 @@ import { cx } from "@/components/enterprise/head/kit";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { HARVIN_LOGO } from "@/lib/base-path";
-import { CREDIT_RATES, FREE_PLAN, LOOKALIKE_RATE_TEXT, PLAN_TIERS, SCORING_RATE_TEXT, creditsLabel } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, FREE_PLAN, LOOKALIKE_RATE_TEXT, PEOPLE_RATE_TEXT, PLAN_TIERS, SCORING_RATE_TEXT, creditsLabel } from "@/lib/enterprise/pricing";
+import { ACCOUNT_FIELDS, DEEP_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
 
 type Group = { key: string; credits: number; name?: string };
 type Row = { at: string; feature: string; action: string; description: string; credits: number; user: string };
@@ -172,12 +174,8 @@ function Overview({ d }: { d: Usage }) {
           <Donut slices={slices} used={d.used} total={total} hover={hover} onHover={setHover} />
           <div className="flex-1 min-w-0 w-full space-y-3">
             {by === "features" && (
-              <div className="grid grid-cols-2 p-1 rounded-xl border border-slate-200">
-                {([["features", "Features"], ["actions", "Action"]] as const).map(([k, l]) => (
-                  <button key={k} type="button" onClick={() => switchView(() => setSplit(k))} aria-pressed={split === k}
-                    className={cx("h-9 rounded-lg text-[13.5px] transition-colors", split === k ? "bg-slate-900 text-white" : "text-slate-700 hover:text-slate-900")}>{l}</button>
-                ))}
-              </div>
+              <GlideTabs label="Split usage by" fill value={split} onChange={(k) => switchView(() => setSplit(k))}
+                options={[{ key: "features", label: "Features" }, { key: "actions", label: "Action" }]} />
             )}
             <ul className="grid grid-cols-1 @min-[1100px]:grid-cols-2 gap-2.5" onMouseLeave={() => setHover(null)}>
               {legend.map((it) => (
@@ -351,27 +349,29 @@ function Details({ d, colors }: { d: Usage; colors: Map<string, string> }) {
 function About() {
   const rate = (label: string, cost: string, note?: string) => ({ label, cost, note });
   const paid = [
+    rate("Finding people", PEOPLE_RATE_TEXT, "Per company where Harvin finds people, however many it finds there. Nothing is charged when no one is found."),
     rate("Verified email", creditsLabel(CREDIT_RATES.verifiedEmail), "Per email found. Nothing is charged when no email is found."),
     rate("Phone number", creditsLabel(CREDIT_RATES.phone), "Per number found. Nothing is charged when no number is found."),
     rate("Fit scoring", SCORING_RATE_TEXT),
     rate("Look-alike companies", LOOKALIKE_RATE_TEXT),
-    rate("Research field", `${creditsLabel(CREDIT_RATES.standardField)} per company, ${creditsLabel(CREDIT_RATES.deepField)} for deep research`, "Charged only when a value is found."),
-    rate("Contact export", `${creditsLabel(CREDIT_RATES.leadExport)} per contact`, "Each contact is charged once. Exporting it again is free."),
+    rate("Premium filters", "See the table below", "Per company, charged only when a value is found."),
     rate("Signal monitoring", `${creditsLabel(CREDIT_RATES.signalMonitorMonth)} per company per month`),
   ];
-  const free = ["Finding companies by industry", "Finding people at your companies", "Creating Target Profiles", "Exporting companies", "Re-exporting contacts you already paid for", `${FREE_PLAN.freeReveals} contact reveals on the Free plan`];
+  const premium = ACCOUNT_FIELDS.filter((f) => f.premium).map((f) => ({ label: f.label, deep: (DEEP_KEYS as readonly string[]).includes(f.key), cost: premiumPrice(f.key) }))
+    .sort((a, b) => Number(a.deep) - Number(b.deep) || a.label.localeCompare(b.label));
+  const free = ["Finding companies by industry", "Creating Target Profiles", "Exporting companies and people", "Previewing look-alike companies", `${FREE_PLAN.freeReveals} contact reveals on the Free plan`];
   return (
     <div className="space-y-8">
       <div className="rounded-2xl bg-slate-100 px-8 py-14 text-center">
         <img src={HARVIN_LOGO} alt="Harvin" width={56} height={56} className="mx-auto w-14 h-14" />
         <h2 className="mt-6 text-[34px] leading-tight font-semibold tracking-tight text-slate-900">What are Harvin credits?</h2>
-        <p className="mt-3 max-w-[620px] mx-auto text-[15px] leading-relaxed text-slate-600">Credits pay for the work Harvin does for you: finding verified contacts, scoring and researching companies, and exporting your lists. Finding companies and people is free.</p>
+        <p className="mt-3 max-w-[620px] mx-auto text-[15px] leading-relaxed text-slate-600">Credits pay for the work Harvin does for you: finding people and verified contacts, and scoring and researching companies. Finding companies and exporting your lists is free.</p>
       </div>
       <div>
         <h3 className="text-center text-[24px] font-semibold tracking-tight text-slate-900">How it works</h3>
         <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-5">
-          {[["Find companies for free", "Search by industry or start from a company you know. Finding companies and people costs nothing."],
-            ["Pay for what you use", "Credits are spent only when Harvin returns something: a verified email, a phone number, a score or a research value."],
+          {[["Find companies for free", "Search by industry for free. Finding people uses 1 credit per company, however many people Harvin finds there."],
+            ["Pay for what you use", "Credits are spent only when Harvin returns something: people at a company, a verified email, a phone number, a score or a premium filter value."],
             ["Share credits with your team", "Your plan's credits are shared by your team. Admins can cap how many credits each person uses."]].map(([t, s]) => (
             <div key={t} className="rounded-xl border border-slate-200 bg-white px-6 py-6 text-center">
               <p className="text-[16px] font-semibold text-slate-900">{t}</p>
@@ -380,25 +380,25 @@ function About() {
           ))}
         </div>
       </div>
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)] gap-5">
-        <Card title="What uses credits">
-          <ul className="mt-3 divide-y divide-slate-100">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)] gap-5 items-stretch">
+        <Card title="What uses credits" className="flex flex-col">
+          <ul className="mt-3 flex-1 flex flex-col divide-y divide-slate-100">
             {paid.map((p) => (
-              <li key={p.label} className="flex items-start justify-between gap-6 px-6 py-3.5">
+              <li key={p.label} className="flex-1 flex items-center justify-between gap-6 px-6 py-3.5">
                 <span className="min-w-0"><span className="block text-[13.5px] font-medium text-slate-900">{p.label}</span>{p.note && <span className="block text-[12.5px] text-slate-500 mt-0.5">{p.note}</span>}</span>
-                <span className="shrink-0 text-right text-[13px] font-medium text-slate-800 max-w-[260px]">{p.cost}</span>
+                <span className="shrink-0 text-right text-[13px] font-medium text-slate-800 max-w-[280px]">{p.cost}</span>
               </li>
             ))}
           </ul>
         </Card>
-        <div className="space-y-5">
+        <div className="flex flex-col gap-5">
           <Card title="Free">
             <ul className="mt-3 px-6 pb-5 space-y-2">
               {free.map((f) => <li key={f} className="flex items-center gap-2.5 text-[13.5px] text-slate-700"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />{f}</li>)}
             </ul>
           </Card>
-          <Card title="Credits by plan">
-            <ul className="mt-3 divide-y divide-slate-100">
+          <Card title="Credits by plan" className="flex-1 flex flex-col">
+            <ul className="mt-3 flex-1 divide-y divide-slate-100">
               {PLAN_TIERS.map((t) => (
                 <li key={t.key} className="flex items-center justify-between px-6 py-3 text-[13.5px]">
                   <span className="font-medium text-slate-900">{t.name}</span>
@@ -406,9 +406,33 @@ function About() {
                 </li>
               ))}
             </ul>
-            <div className="px-6 pb-5 pt-1"><Link href="/billing?view=plans" className="text-[13px] font-medium text-[var(--select)] hover:underline">Compare plans</Link></div>
+            <div className="px-6 pb-5 pt-2"><Link href="/billing?view=plans" className="text-[13px] font-medium text-[var(--select)] hover:underline">Compare plans</Link></div>
           </Card>
         </div>
+        <Card title="Premium filters" className="xl:col-span-2" right={<span className="text-[12.5px] text-slate-500">Per company, charged only when a value is found</span>}>
+          <div className="mt-3 grid grid-cols-1 md:grid-cols-2 md:divide-x divide-slate-100 border-t border-slate-100">
+            {[["Standard", premium.filter((f) => !f.deep)], ["Advanced", premium.filter((f) => f.deep)]].map(([group, rows]) => {
+              const list = rows as typeof premium;
+              return (
+                <div key={group as string} className="flex flex-col">
+                  <div className="flex items-center justify-between px-6 py-2.5 bg-slate-50 text-[12px] font-semibold uppercase tracking-wide text-slate-500">
+                    <span>{group as string}</span>
+                    <span>{list[0] ? `${creditsLabel(list[0].cost)} each` : ""}</span>
+                  </div>
+                  <ul className="flex-1 flex flex-col divide-y divide-slate-100">
+                    {list.map((f) => (
+                      <li key={f.label} className="flex-1 flex items-center justify-between px-6 py-3 text-[13.5px]">
+                        <span className="font-medium text-slate-900">{f.label}</span>
+                        <span className="tabular-nums text-slate-700">{creditsLabel(f.cost)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+          <p className="px-6 py-3.5 border-t border-slate-100 text-[12.5px] text-slate-500">Industry, employee size, headquarters and country are free.</p>
+        </Card>
       </div>
     </div>
   );

@@ -9,7 +9,7 @@ import { PeoplePerCompany, peopleCap } from "@/components/enterprise/data-buildi
 import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import { COUNTRIES, countryCode } from "@/lib/enterprise/countries";
 import { DEFAULT_TITLES } from "@/lib/enterprise/build-fields";
-import { FREE_LEADS_PER_COMPANY } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, creditsLabel, peopleCredits } from "@/lib/enterprise/pricing";
 
 export type PeopleRequest = { titles: string[]; leadLocations: string[]; leadsPerAccount: number };
 
@@ -57,7 +57,7 @@ export default function EnrichPeopleModal({ actor, count, selectedOnly, busy, on
           </div>
         </div>
         <footer className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-slate-100">
-          <span className="text-[12.5px] text-slate-500">Up to {(count * perShown).toLocaleString()} people · finding people is free</span>
+          <span className="text-[12.5px] text-slate-500">Up to {(count * perShown).toLocaleString()} people · up to {creditsLabel(peopleCredits(count))} ({creditsLabel(CREDIT_RATES.peoplePerCompany)} per company where people are found)</span>
           <div className="flex gap-2">
             <Btn onClick={onClose} disabled={busy}>Cancel</Btn>
             <Btn variant="primary" onClick={submit} busy={busy} icon={<Users size={15} />}>Find people</Btn>

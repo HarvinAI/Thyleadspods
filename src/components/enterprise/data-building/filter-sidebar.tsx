@@ -552,7 +552,7 @@ export function LeadFilterSidebar({ value, onChange, account, onAccountChange, f
   return (
     <FilterSidebar value={account} onChange={onAccountChange} facets={facets} loading={loading} className={className} onClose={onClose} defaultOpen={["title"]}
       sections={["name", "industry", "location", "size", "revenue", "mau", "funding", "stores", "category", "businessModel", "tech", "fit"]}
-      titles={{ name: "Company name / domain", industry: "Company industry", location: "Company location", size: "Employee size" }}
+      titles={{ name: "Company name / domain", industry: "Company industry", location: "Company HQ", size: "Employee size" }}
       groups={["Person", "Company"]} extra={extra} onResetAll={() => onChange({})}
       extraFooter={<MoreLeadFilters value={value} set={set} clear={clear} options={options?.more} loading={facetsLoading} />} />
   );
@@ -617,7 +617,7 @@ const COMPANY_FILTER_COLS: Array<{ key: string; label: string; on: (f: AccountFi
   { key: "business_type", label: "Business model", on: (f) => !!f.businessModel?.length },
   { key: "category", label: "Category", on: (f) => !!f.category?.length },
   { key: "industry", label: "Company industry", on: (f) => !!f.industry?.length },
-  { key: "location", label: "Company location", on: (f) => !!(f.country?.length || f.city?.length || f.state?.length || f.location) },
+  { key: "location", label: "Company HQ", on: (f) => !!(f.country?.length || f.city?.length || f.state?.length || f.location) },
   { key: "technologies", label: "Technologies", on: (f) => !!f.tech?.length },
 ];
 

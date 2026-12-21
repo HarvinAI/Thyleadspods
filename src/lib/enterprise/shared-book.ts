@@ -39,20 +39,35 @@ function reviver(_k: string, v: unknown): unknown {
   return v;
 }
 
-export async function readShared<T>(key: string): Promise<{ at: number; value: T } | null> {
+export async function readShared<T>(key: string, newerThan = 0): Promise<{ at: number; value: T } | null> {
   const r = getRedis();
   if (!r) return null;
   try {
     const id = slot(key);
     const pids = projectsOf(key);
-    const [buf, ...invs] = await Promise.all([r.getBuffer(id), ...pids.map((p) => r.get(invKey(p)))]);
-    if (!buf || buf.length < 9) return null;
-    const at = Number(buf.readBigUInt64BE(0));
+    const [head, ...invs] = await Promise.all([r.getrangeBuffer(id, 0, 7), ...pids.map((p) => r.get(invKey(p)))]);
+    if (!head || head.length < 8) return null;
+    const at = Number(head.readBigUInt64BE(0));
+    if (at <= newerThan) return null;
     if (invs.some((x) => x && Number(x) > at)) return null;
+    const buf = await r.getBuffer(id);
+    if (!buf || buf.length < 9 || Number(buf.readBigUInt64BE(0)) !== at) return null;
     const text = (await unzip(buf.subarray(8))).toString("utf8");
     return { at, value: JSON.parse(text, reviver) as T };
   } catch {
     return null;
+  }
+}
+
+export async function invalidatedAfter(key: string, at: number): Promise<boolean> {
+  const r = getRedis();
+  const pids = projectsOf(key);
+  if (!r || pids.length === 0) return false;
+  try {
+    const invs = await r.mget(...pids.map(invKey));
+    return invs.some((x) => x && Number(x) > at);
+  } catch {
+    return false;
   }
 }
 

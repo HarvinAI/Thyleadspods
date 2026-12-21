@@ -75,6 +75,33 @@ export function GlideIndicator({ containerRef, activeKey, className, underline }
   return <span ref={pill} aria-hidden className={cx("absolute pointer-events-none", className)} style={{ opacity: 0 }} />;
 }
 
+export type GlideOption<T extends string> = { key: T; label: ReactNode; icon?: React.ComponentType<{ size?: number }>; title?: string };
+
+export function GlideTabs<T extends string>({ value, options, onChange, label, size = "md", fill = false, className }: {
+  value: T; options: Array<GlideOption<T>>; onChange: (v: T) => void; label: string; size?: "sm" | "md" | "lg"; fill?: boolean; className?: string;
+}) {
+  const group = useRef<HTMLDivElement>(null);
+  const h = size === "sm" ? "h-7 px-3 text-[12.5px]" : size === "lg" ? "h-11 px-5 text-[14px]" : "h-9 px-4 text-[13.5px]";
+  return (
+    <div ref={group} role="radiogroup" aria-label={label}
+      className={cx("glide-track relative gap-1 p-1 rounded-xl border border-slate-200 bg-slate-50", fill ? "grid" : "inline-flex", className)}
+      style={fill ? { gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` } : undefined}>
+      <GlideIndicator containerRef={group} activeKey={value} className="glide-pill rounded-lg bg-white shadow-[0_1px_2px_rgba(15,23,42,0.10)] ring-1 ring-slate-200/70" />
+      {options.map((o) => {
+        const on = value === o.key;
+        const Icon = o.icon;
+        return (
+          <button key={o.key} type="button" role="radio" aria-checked={on} data-glide-on={on} title={o.title} onClick={() => onChange(o.key)}
+            className={cx("glide-opt relative inline-flex items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B2E3A]/40",
+              h, on ? "text-slate-900" : "text-slate-500 hover:text-slate-800")}>
+            {Icon && <Icon size={size === "lg" ? 16 : 14} />}{o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function SkeletonHandoff({ ready, skeleton, children, className }: { ready: boolean; skeleton: ReactNode; children: ReactNode; className?: string }) {
   const [phase, setPhase] = useState<"load" | "reveal" | "done">(ready ? "done" : "load");
   const [prevReady, setPrevReady] = useState(ready);

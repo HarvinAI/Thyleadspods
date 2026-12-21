@@ -1,5 +1,6 @@
 "use client";
 
+import { GlideTabs } from "@/components/ui/motion";
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CheckCircle2, CircleAlert, FileSpreadsheet, Loader2, Plus, RefreshCw, Trash2, Users, Building2, X, Zap } from "lucide-react";
@@ -225,11 +226,8 @@ export default function SheetCard({ kind, value, onChange, onError }: { kind: "a
       <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/60">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <p className="text-[13px] font-medium text-slate-800">Map your columns <span className="font-normal text-slate-500">· {nDone + nPart} of {fields.length} fields come from your file</span></p>
-          <div className="ml-auto inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-            {([["all", "All fields", fields.length], ["file", "From your file", nDone + nPart], ["harvin", "Harvin fills", nHarvin]] as const).map(([k, l, n]) => (
-              <button key={k} type="button" onClick={() => setView(k)} className={cx("h-7 px-2.5 rounded-md text-[12px] font-medium transition-colors", view === k ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100")}>{l} <span className="opacity-70 tabular-nums">{n}</span></button>
-            ))}
-          </div>
+          <GlideTabs label="Which fields" size="sm" className="ml-auto" value={view} onChange={setView}
+            options={([["all", "All fields", fields.length], ["file", "From your file", nDone + nPart], ["harvin", "Harvin fills", nHarvin]] as const).map(([k, l, n]) => ({ key: k, label: <>{l} <span className="opacity-70 tabular-nums">{n}</span></> }))} />
         </div>
         <div className="mt-2.5 flex h-2 overflow-hidden rounded-full bg-slate-200">
           <div className="bg-emerald-500" style={{ width: `${(nDone / total) * 100}%` }} />

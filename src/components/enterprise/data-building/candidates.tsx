@@ -1,6 +1,6 @@
 "use client";
 
-import { GlideIndicator } from "@/components/ui/motion";
+import { GlideIndicator, GlideTabs } from "@/components/ui/motion";
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
 import { useEffect, useRef, useState } from "react";
@@ -209,12 +209,7 @@ export default function Database({ ctx }: { ctx: Ctx; initialProfile?: string })
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="inline-flex items-center p-0.5 rounded-md bg-slate-100" role="tablist" aria-label="Search">
-          {([["accounts", "Companies"], ["leads", "People"]] as const).map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)}
-              className={cx("h-7 px-4 rounded text-[13px] font-medium transition-colors", kind === k ? "bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.08)]" : "text-slate-500 hover:text-slate-900")}>{label}</button>
-          ))}
-        </div>
+        <GlideTabs label="Search" size="sm" value={kind} onChange={setKind} options={[{ key: "accounts", label: "Companies" }, { key: "leads", label: "People" }]} />
       </div>
       {kind === "accounts" ? <Accounts ctx={ctx} /> : <DbLeads ctx={ctx} />}
     </div>

@@ -34,7 +34,8 @@ export function authServerMetadata(origin: string) {
     response_types_supported: ["code"],
     response_modes_supported: ["query"],
     grant_types_supported: ["authorization_code", "refresh_token"],
-    token_endpoint_auth_methods_supported: ["none", "client_secret_post", "client_secret_basic"],
+    token_endpoint_auth_methods_supported: ["none", "client_secret_post", "client_secret_basic", "private_key_jwt"],
+    token_endpoint_auth_signing_alg_values_supported: ["RS256", "ES256"],
     revocation_endpoint_auth_methods_supported: ["none", "client_secret_post", "client_secret_basic"],
     code_challenge_methods_supported: ["S256"],
     client_id_metadata_document_supported: true,
@@ -69,7 +70,7 @@ function redirectOk(u: string): boolean {
 
 const privateHost = (h: string) => /^(localhost|.*\.local|.*\.internal|\d+\.\d+\.\d+\.\d+|\[.*\])$/i.test(h);
 
-type ClientDoc = { clientId: string; secretHash: string; name: string; redirectUris: string[]; metadataDocument?: boolean; refreshedAt?: Date };
+type ClientDoc = { clientId: string; secretHash: string; name: string; redirectUris: string[]; metadataDocument?: boolean; jwksUri?: string; authMethod?: string; refreshedAt?: Date };
 
 async function fromMetadataDocument(clientId: string): Promise<ClientDoc> {
   const url = new URL(clientId);
@@ -82,7 +83,8 @@ async function fromMetadataDocument(clientId: string): Promise<ClientDoc> {
   if (doc.client_id !== clientId) throw new OAuthError("invalid_client", "The client metadata document has a different client_id.");
   const redirectUris = (Array.isArray(doc.redirect_uris) ? doc.redirect_uris : []).map(String).filter(redirectOk).slice(0, 10);
   if (!redirectUris.length) throw new OAuthError("invalid_client", "The client metadata document lists no valid redirect_uris.");
-  const row: ClientDoc = { clientId, secretHash: "", name: String(doc.client_name || url.hostname).slice(0, 80), redirectUris, metadataDocument: true, refreshedAt: new Date() };
+  const jwksUri = typeof doc.jwks_uri === "string" && /^https:\/\//.test(doc.jwks_uri) ? doc.jwks_uri : "";
+  const row: ClientDoc = { clientId, secretHash: "", name: String(doc.client_name || url.hostname).slice(0, 80), redirectUris, metadataDocument: true, jwksUri, authMethod: String(doc.token_endpoint_auth_method || "none"), refreshedAt: new Date() };
   await OAuthClient.updateOne({ clientId }, { $set: row, $setOnInsert: { createdAt: new Date() } }, { upsert: true });
   return row;
 }
@@ -169,6 +171,44 @@ export async function approveRequest(id: string, email: string): Promise<{ oauth
   return { oauthRedirect: u.toString() };
 }
 
+const ASSERTION_TYPE = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
+const jwksCache = new Map<string, { at: number; keys: Array<Record<string, unknown>> }>();
+
+async function jwksOf(uri: string, fresh = false): Promise<Array<Record<string, unknown>>> {
+  const hit = jwksCache.get(uri);
+  if (hit && !fresh && Date.now() - hit.at < 3_600_000) return hit.keys;
+  const url = new URL(uri);
+  if (url.protocol !== "https:" || privateHost(url.hostname)) return [];
+  const res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(5000) }).catch(() => null);
+  const j = res?.ok ? ((await res.json().catch(() => ({}))) as { keys?: Array<Record<string, unknown>> }) : {};
+  const keys = Array.isArray(j.keys) ? j.keys.slice(0, 20) : [];
+  jwksCache.set(uri, { at: Date.now(), keys });
+  return keys;
+}
+
+const b64json = (part: string) => { try { return JSON.parse(Buffer.from(part, "base64url").toString("utf8")) as Record<string, unknown>; } catch { return null; } };
+
+async function verifyAssertion(jwt: string, client: ClientDoc, origin: string): Promise<boolean> {
+  const [h, p, sig] = jwt.split(".");
+  const header = b64json(h || ""), payload = b64json(p || "");
+  if (!header || !payload || !sig || !client.jwksUri) return false;
+  const alg = String(header.alg || "");
+  if (alg !== "RS256" && alg !== "ES256") return false;
+  if (payload.iss !== client.clientId || payload.sub !== client.clientId) return false;
+  const aud = Array.isArray(payload.aud) ? payload.aud.map(String) : [String(payload.aud || "")];
+  if (!aud.some((a) => a === origin || a === `${origin}${BASE_PATH}/api/oauth/token`)) return false;
+  const now = Math.floor(Date.now() / 1000);
+  if (typeof payload.exp !== "number" || payload.exp < now - 30 || payload.exp > now + 3600) return false;
+  const check = (keys: Array<Record<string, unknown>>) => keys.filter((k) => !header.kid || k.kid === header.kid).some((k) => {
+    try {
+      const key = crypto.createPublicKey({ key: k as crypto.JsonWebKey, format: "jwk" });
+      return crypto.verify(alg === "RS256" ? "sha256" : "sha256", Buffer.from(`${h}.${p}`), alg === "ES256" ? { key, dsaEncoding: "ieee-p1363" } : key, Buffer.from(sig, "base64url"));
+    } catch { return false; }
+  });
+  if (check(await jwksOf(client.jwksUri))) return true;
+  return check(await jwksOf(client.jwksUri, true));
+}
+
 function clientCredentials(req: NextRequest, form: URLSearchParams): { id: string; secret: string } {
   const basic = (req.headers.get("authorization") || "").match(/^Basic\s+(.+)$/i);
   if (basic) {
@@ -179,8 +219,16 @@ function clientCredentials(req: NextRequest, form: URLSearchParams): { id: strin
 }
 
 async function authClient(req: NextRequest, form: URLSearchParams): Promise<ClientDoc> {
+  const assertion = form.get("client_assertion_type") === ASSERTION_TYPE ? form.get("client_assertion") || "" : "";
+  if (assertion) {
+    const claimed = String(b64json(assertion.split(".")[1] || "")?.sub || "");
+    const client = await clientById(form.get("client_id") || claimed);
+    if (claimed !== client.clientId || !(await verifyAssertion(assertion, client, originOf(req)))) throw new OAuthError("invalid_client", "Client assertion could not be verified.", 401);
+    return client;
+  }
   const cred = clientCredentials(req, form);
   const client = await clientById(cred.id);
+  if (client.authMethod === "private_key_jwt" && !client.metadataDocument) throw new OAuthError("invalid_client", "This client must authenticate with a signed client assertion.", 401);
   if (client.secretHash && hash(cred.secret) !== client.secretHash) throw new OAuthError("invalid_client", "Client authentication failed.", 401);
   return client;
 }

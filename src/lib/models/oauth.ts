@@ -13,6 +13,8 @@ const ClientSchema = new Schema({
   name: { type: String, default: "" },
   redirectUris: { type: [String], default: [] },
   metadataDocument: { type: Boolean, default: false },
+  jwksUri: { type: String, default: "" },
+  authMethod: { type: String, default: "none" },
   createdAt: { type: Date, default: Date.now },
   refreshedAt: { type: Date, default: Date.now },
 });
