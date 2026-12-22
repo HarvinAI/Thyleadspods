@@ -365,7 +365,8 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
             else if (e.key === "Escape") { setOpen(false); setQ(""); }
           }}
           placeholder={all.length ? "" : placeholder} aria-label={placeholder}
-          className="flex-1 min-w-[110px] h-6 px-1 text-[13px] bg-transparent focus:outline-none placeholder:text-slate-400" />
+          style={{ minWidth: q ? `min(100%, ${Math.ceil(q.length * 1.15) + 2}ch)` : all.length ? 12 : 60 }}
+          className="flex-1 h-6 px-1 text-[13px] bg-transparent focus:outline-none placeholder:text-slate-400" />
         <button type="button" aria-label={open ? "Close list" : "Open list"} aria-expanded={open} tabIndex={-1}
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => { e.stopPropagation(); if (open) close(); else { setOpen(true); input.current?.focus(); } }}

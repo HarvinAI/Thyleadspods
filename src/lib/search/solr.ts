@@ -197,24 +197,14 @@ export function geoExclude(countries: string[] = [], places: Array<{ cc: string;
   return out;
 }
 
-export const staffFilter = (codes: string[], minPct = STAFF_PCT_FLOOR, orHq = false) => {
+export const staffFilter = (codes: string[], minPct = STAFF_PCT_FLOOR) => {
   const cc = codes.filter((x) => /^[A-Z]{2}$/.test(x));
   if (!cc.length) return "";
-  const c = cc.join(" OR ");
-  const noData = orHq ? `hq_country_s:(${c})` : `(hq_country_s:(${c}) AND -staff_ss:[* TO *])`;
-  if (minPct <= STAFF_PCT_FLOOR) return `staff_ss:(${c}) OR ${noData}`;
-  const share = cc.map((x) => `staff_pct_${x}_i:[${Math.round(minPct)} TO *] OR (staff_ss:${x} AND -staff_pct_${x}_i:[* TO *])`).join(" OR ");
-  return `${share} OR ${noData}`;
+  if (minPct <= STAFF_PCT_FLOOR) return `staff_ss:(${cc.join(" OR ")})`;
+  return cc.map((x) => `staff_pct_${x}_i:[${Math.round(minPct)} TO *]`).join(" OR ");
 };
-export function locationFilters(p: URLSearchParams, countries: string[], places: Array<{ cc: string; cities: string[] }>, staffIn: string[], minPct?: number, orHq = false): string[] {
-  const geo = geoFilter(p, countries, places);
-  const staff = staffFilter(staffIn, minPct, orHq);
-  if (geo && staff) {
-    p.set("loc_hq", geo);
-    p.set("loc_staff", staff);
-    return ["{!bool should=$loc_hq should=$loc_staff}"];
-  }
-  return [geo, staff].filter(Boolean);
+export function locationFilters(p: URLSearchParams, countries: string[], places: Array<{ cc: string; cities: string[] }>, staffIn: string[], minPct?: number): string[] {
+  return [geoFilter(p, countries, places), staffFilter(staffIn, minPct)].filter(Boolean);
 }
 export const staffAvoid = (codes: string[], minPct = STAFF_PCT_FLOOR) => {
   const cc = codes.filter((x) => /^[A-Z]{2}$/.test(x));
@@ -229,10 +219,8 @@ export const staffAvoided = (codes: string[], f: Pick<DomainFacts, "staff" | "st
   !!codes.length && !!f && (f.staff.length
     ? codes.some((x) => f.staff.includes(x) && (minPct <= STAFF_PCT_FLOOR || f.staffPct?.[x] === undefined || f.staffPct[x] >= minPct))
     : codes.includes(f.hq));
-export const staffMatches = (codes: string[], f: Pick<DomainFacts, "staff" | "staffPct" | "hq"> | undefined, minPct = STAFF_PCT_FLOOR, orHq = false) =>
-  !codes.length || (!!f && ((orHq && codes.includes(f.hq)) || (f.staff.length
-    ? codes.some((x) => f.staff.includes(x) && (minPct <= STAFF_PCT_FLOOR || f.staffPct?.[x] === undefined || f.staffPct[x] >= minPct))
-    : codes.includes(f.hq))));
+export const staffMatches = (codes: string[], f: Pick<DomainFacts, "staff" | "staffPct"> | undefined, minPct = STAFF_PCT_FLOOR) =>
+  !codes.length || (!!f && codes.some((x) => (minPct <= STAFF_PCT_FLOOR ? f.staff.includes(x) : (f.staffPct?.[x] ?? 0) >= minPct)));
 
 const terms = (field: string, values: string[]) => `{!terms f=${field} separator="|"}${values.map((v) => v.replace(/\|/g, " ")).join("|")}`;
 const range = (field: string, min: number | null, max: number | null) => `${field}:[${min ?? "*"} TO ${max ?? "*"}]`;
@@ -245,7 +233,7 @@ export function solrParams(c: HarvestCriteria, offset: number, limit: number, le
   const textFields = (fs: string[]) => fs.filter((f) => !(legacy && f.startsWith("ind_"))).map((f) => { const [n, b] = f.split("^"); return b ? `${tx(n)}^${b}` : tx(n); }).join(" ");
   const fq: string[] = [];
   if (c.industries.length) fq.push(terms("industry_s", c.industries));
-  fq.push(...locationFilters(p, c.countries, c.places || [], c.staffIn || [], c.staffMinPct, c.staffOrHq));
+  fq.push(...locationFilters(p, c.countries, c.places || [], c.staffIn || [], c.staffMinPct));
   if (c.empMin !== null || c.empMax !== null) fq.push(range("emp_i", c.empMin, c.empMax));
   if (c.revMin !== null) fq.push(`rev_max_l:{${c.revMin} TO *]`);
   if (c.revMax !== null) fq.push(`rev_min_l:[* TO ${c.revMax}}`);
@@ -254,6 +242,15 @@ export function solrParams(c: HarvestCriteria, offset: number, limit: number, le
   fq.push(...geoExclude(c.excludeCountries, c.excludePlaces));
   if (staffAvoid(c.avoidStaffIn || [], c.avoidStaffMinPct)) fq.push(staffAvoid(c.avoidStaffIn || [], c.avoidStaffMinPct));
   if (c.excludeJunk) fq.push("-junk_b:true");
+  if (c.nameQuery) {
+    const words = c.nameQuery.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 6);
+    const host = c.nameQuery.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0].replace(/[^a-z0-9.-]/g, "");
+    const byName = words.map((w, i) => (i === words.length - 1 ? `(${w} OR ${w}*)` : w)).join(" AND ");
+    const parts = [byName ? `${tx("name_txtm")}:(${byName})` : "", host ? `domain_s:${host.replace(/-/g, "\\-")}*` : ""].filter(Boolean);
+    fq.push(parts.length ? parts.join(" OR ") : "-*:*");
+  }
+  if (c.onlyDomains) fq.push(c.onlyDomains.length ? terms("domain_s", c.onlyDomains) : "-*:*");
+  if (c.skipDomains?.length) { p.set("skipAll", "*:*"); p.set("skipDomains", terms("domain_s", c.skipDomains)); fq.push("{!bool filter=$skipAll must_not=$skipDomains}"); }
   const ex = (c.excludeTerms || []).map(phrase).filter((x) => x !== '""');
   if (ex.length) fq.push(`-(${textFields(["ind_txtm", "name_txtm", "kw_txtm", "spec_txtm"]).split(" ").map((f) => `${f}:(${ex.join(" OR ")})`).join(" OR ")})`);
   fq.push(`{!collapse field=domain_s nullPolicy=expand sort='${EMP} desc'}`);

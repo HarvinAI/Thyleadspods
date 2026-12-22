@@ -3,7 +3,8 @@
 import { SquashSwitch } from "@/components/ui/motion";
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { Check, Coins, Loader2, Mail, Phone, ScanSearch, X } from "lucide-react";
+import { Check, Coins, Loader2, Lock, Mail, Phone, ScanSearch, X } from "lucide-react";
+import { requestUpgrade } from "@/lib/enterprise/upgrade-event";
 import { useAuth } from "@/lib/auth-context";
 import { cx } from "@/components/enterprise/head/kit";
 import { announceBalance, knownReveal, publishReveal, refreshCredits, useCredits } from "@/components/enterprise/reveal-contact";
@@ -76,6 +77,7 @@ async function runJob(actor: string, tasks: Task[], startBalance: number | null,
       if (j?.status === "pending") { publishReveal(t.key, t.kind, "pending", ""); return "pending"; }
       if (j?.status === "not_found") { publishReveal(t.key, t.kind, "not_found", ""); return "not_found"; }
       if (j?.status === "no_credits") { publishReveal(t.key, t.kind, "no_credits", ""); return "no_credits"; }
+      if (j?.status === "locked") { publishReveal(t.key, t.kind, "idle", ""); if (job) job.stop = true; return "no_credits"; }
     } catch { }
     return "error";
   };
@@ -269,11 +271,13 @@ export function EnrichLeadsModal({ leads, onClose, onDone }: { leads: EnrichLead
 
 export function EnrichButton({ leads, onDone, className }: { leads: EnrichLead[]; onDone?: () => void; className?: string }) {
   const [open, setOpen] = useState(false);
+  const free = useCredits()?.tier === "free";
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} disabled={leads.length === 0}
+      <button type="button" onClick={() => (free ? requestUpgrade("Emails and phone numbers aren't included on the free plan. Upgrade to Starter or above to reveal them.") : setOpen(true))} disabled={leads.length === 0}
+        title={free ? "Upgrade to reveal emails and phone numbers" : undefined}
         className={cx("inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#8B2E3A] text-white text-[12.5px] font-semibold hover:bg-[#70232E] disabled:opacity-50", className)}>
-        <ScanSearch size={14} />Enrich{leads.length ? ` (${leads.length.toLocaleString()})` : ""}
+        {free ? <Lock size={14} /> : <ScanSearch size={14} />}Enrich{leads.length ? ` (${leads.length.toLocaleString()})` : ""}
       </button>
       {open && <EnrichLeadsModal leads={leads} onClose={() => setOpen(false)} onDone={onDone} />}
       <EnrichProgressBar />

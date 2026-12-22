@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { ArrowDown, ArrowUp, Building2, Check, ChevronDown, Factory, Gem, Globe2, GripVertical, Layers, MapPin, Pencil, Plus, RotateCcw, SlidersHorizontal, ThumbsDown, Users, X } from "lucide-react";
 import CompanyAvatar from "@/components/company-avatar";
 import { cx } from "@/components/enterprise/head/kit";
-import { TagInput } from "@/components/enterprise/data-building/shared";
+import { CompanyLinks, TagInput } from "@/components/enterprise/data-building/shared";
 import { MAU_STEPS, REVENUE_STEPS, SIZE_STEPS, STAFF_PCT_FLOOR, STAFF_PCT_MAX, fmtCompact, isAny, splitLocations, staffMinPct, type IcpProfileDto } from "@/lib/enterprise/data-building-rules";
 import { INDUSTRY_OPTIONS } from "@/lib/enterprise/industries";
 import { COUNTRIES } from "@/lib/enterprise/countries";
@@ -35,7 +35,7 @@ export type IcpDraft = {
   lookalike?: LookalikePick | null;
 };
 
-export type LookalikeCompany = { name: string; domain: string; industry: string; country: string; employees: number | null; match?: number; reason?: string; verdict?: string };
+export type LookalikeCompany = { name: string; domain: string; industry: string; country: string; employees: number | null; linkedin?: string; match?: number; reason?: string; verdict?: string };
 export type LookalikeEdits = { offerings?: string[]; terms?: string[]; avoid?: string[]; buyers?: string[] };
 export type LookalikePick = {
   name: string; domain: string; industry: string; country: string; employees: number | null; profile?: string; summary?: string;
@@ -176,7 +176,7 @@ function NumSelect({ value, onChange, steps, money, placeholder, unit, band, flo
 }
 
 // Minimum share of the company's staff that must be in the chosen workforce countries.
-function StaffShare({ value, onChange, places, orHq, hqIn, excluded }: { value: number; onChange: (v: number) => void; places: string[]; orHq: boolean; hqIn: string[]; excluded: string[] }) {
+function StaffShare({ value, onChange, places, hqIn, excluded }: { value: number; onChange: (v: number) => void; places: string[]; hqIn: string[]; excluded: string[] }) {
   const v = staffMinPct(value);
   const list = (xs: string[]) => (xs.length === 1 ? xs[0] : xs.length === 2 ? `${xs[0]} or ${xs[1]}` : "one of these countries");
   return (
@@ -188,7 +188,7 @@ function StaffShare({ value, onChange, places, orHq, hqIn, excluded }: { value: 
       <input id="staff-min-pct" type="range" min={STAFF_PCT_FLOOR} max={STAFF_PCT_MAX} step={5} value={v}
         onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-[var(--select)] cursor-pointer" />
       <div className="flex justify-between text-[11px] text-slate-400 mt-0.5"><span>{STAFF_PCT_FLOOR}%</span><span>50%</span><span>{STAFF_PCT_MAX}%</span></div>
-      {places.length > 0 && <p className="text-[11.5px] text-slate-500 mt-1.5">Companies with at least {v}% of their team in {list(places)}{orHq ? ", or headquartered there" : hqIn.length ? `, or headquartered in ${hqIn.join(", ")}` : ""}.</p>}
+      {places.length > 0 && <p className="text-[11.5px] text-slate-500 mt-1.5">Companies{hqIn.length ? ` headquartered in ${list(hqIn)} and` : ""} with at least {v}% of their team in {list(places)}.</p>}
       {excluded.length > 0 && <p className="text-[11.5px] text-slate-500 mt-1.5">Companies with {v}% or more of their team in {list(excluded)} are left out.</p>}
     </div>
   );
@@ -433,17 +433,6 @@ function fitsFilters(c: { country: string; employees: number | null }, f: IcpDra
 
 type PreviewCompany = { name: string; domain: string; industry: string; country: string; city: string; employees: number | null; linkedin?: string };
 
-const linkedinHref = (u?: string) => { const t = (u || "").trim(); if (!t) return ""; return /^https?:\/\//i.test(t) ? t : `https://${t.replace(/^\/+/, "")}`; };
-
-function LinkedInMark() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
-      <rect x="1" y="1" width="22" height="22" rx="2.5" fill="#0A66C2" />
-      <path fill="#FFFFFF" d="M5.9 9.4h2.7v8.7H5.9zM7.25 5.1a1.56 1.56 0 1 1 0 3.12 1.56 1.56 0 0 1 0-3.12zM10.3 9.4h2.6v1.2h.04c.36-.68 1.24-1.4 2.56-1.4 2.74 0 3.24 1.8 3.24 4.14v4.76h-2.7v-4.22c0-1-.02-2.3-1.4-2.3-1.4 0-1.62 1.1-1.62 2.22v4.3H10.3z" />
-    </svg>
-  );
-}
-
 const ROWS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
 function Magnifier() {
@@ -520,16 +509,9 @@ function FilterPreview({ actor, value, onReset }: { actor: string; value: IcpDra
             {shown.map((c) => (
               <li key={c.domain || c.name} className="flex-1 min-h-[52px] grid content-center grid-cols-[minmax(0,1fr)_auto] @min-[700px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_90px_90px] gap-x-4 items-center px-6 py-1.5">
                 <div className="min-w-0 flex items-center gap-2.5">
-                  <span className="theme-static shrink-0 grid place-items-center w-[26px] h-[26px] rounded-md bg-white border border-slate-200"><CompanyAvatar domain={c.domain} company={c.name || c.domain} size={20} /></span>
-                  <p className="min-w-0 truncate text-[13.5px] text-slate-900" title={c.domain ? `${c.name || c.domain} · ${c.domain}` : c.name}>
-                    {c.name || c.domain}{c.name && c.domain ? <span className="ml-2 text-[12px] text-slate-500">{c.domain}</span> : null}
-                  </p>
-                  {linkedinHref(c.linkedin) && (
-                    <a href={linkedinHref(c.linkedin)} target="_blank" rel="noopener noreferrer" aria-label={`${c.name || c.domain} on LinkedIn`} title="Company LinkedIn"
-                      className="theme-static shrink-0 grid place-items-center w-6 h-6 rounded-md hover:bg-slate-100 transition-colors">
-                      <LinkedInMark />
-                    </a>
-                  )}
+                  <span className="theme-static shrink-0 grid place-items-center w-[30px] h-[30px] rounded-md bg-white border border-slate-200"><CompanyAvatar domain={c.domain} company={c.name || c.domain} size={24} /></span>
+                  <p className="min-w-0 truncate text-[13.5px] font-medium text-slate-900" title={c.domain ? `${c.name || c.domain} · ${c.domain}` : c.name}>{c.name || c.domain}</p>
+                  <CompanyLinks linkedin={c.linkedin} domain={c.domain} name={c.name || c.domain} />
                 </div>
                 <span className="hidden @min-[700px]:block text-[12.5px] text-slate-600 truncate">{c.industry || "–"}</span>
                 <span className="hidden @min-[700px]:block text-[12.5px] text-slate-600 truncate">{[c.city, c.country].filter(Boolean).join(", ") || "–"}</span>
@@ -662,8 +644,11 @@ function LookalikeCard({ actor, value, onPick, filter }: { actor: string; value:
                 <div className="min-w-0 flex items-center gap-2.5">
                   <span className="theme-static shrink-0 grid place-items-center w-[30px] h-[30px] rounded-md bg-white border border-slate-200"><CompanyAvatar domain={c.domain} company={c.name || c.domain} size={24} /></span>
                   <div className="min-w-0">
-                    <p className="text-[13px] font-medium text-slate-900 truncate" title={c.name || c.domain}>{c.name || c.domain}</p>
-                    <p className="text-[11.5px] text-slate-500 truncate">{c.domain}<span className="@min-[760px]:hidden">{[c.country, c.employees != null ? `${c.employees.toLocaleString("en-US")} emp.` : ""].filter(Boolean).map((x) => ` · ${x}`).join("")}</span></p>
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="text-[13px] font-medium text-slate-900 truncate" title={c.domain ? `${c.name || c.domain} · ${c.domain}` : c.name}>{c.name || c.domain}</span>
+                      <CompanyLinks linkedin={c.linkedin} domain={c.domain} name={c.name || c.domain} />
+                    </span>
+                    {(c.country || c.employees != null) && <p className="@min-[760px]:hidden text-[11.5px] text-slate-500 truncate">{[c.country, c.employees != null ? `${c.employees.toLocaleString("en-US")} emp.` : ""].filter(Boolean).join(" · ")}</p>}
                   </div>
                 </div>
                 <span className="hidden @min-[760px]:block text-[12.5px] text-slate-600">{c.country || "–"}</span>
@@ -721,8 +706,7 @@ function LookalikeInput({ actor, value, onPick, invalid, seedDomain }: { actor: 
   const seeded = useRef("");
   useEffect(() => {
     if (!seedDomain || value || seeded.current === seedDomain) return;
-    seeded.current = seedDomain;
-    const t = setTimeout(() => { void pick({ name: "", domain: seedDomain, industry: "", country: "", employees: null }); }, 0);
+    const t = setTimeout(() => { seeded.current = seedDomain; void pick({ name: "", domain: seedDomain, industry: "", country: "", employees: null }); }, 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seedDomain, value]);
@@ -769,7 +753,7 @@ export function targetingErrors(d: IcpDraft): Record<string, string> {
   return e;
 }
 
-export default function IcpForm({ value, onChange, errors, profiles, onPickProfile, options, variant = "full", noCredits = false, actor = "", lookalikeSeed = "", startLookalike = false, hideModeSwitch = false }: {
+export default function IcpForm({ value, onChange, errors, profiles, onPickProfile, options, variant = "full", noCredits = false, actor = "", lookalikeSeed = "", startLookalike = false, hideModeSwitch = false, sideTop, sideHead, stickySide = false, main, results, hideSide = false, hideIndustries = false }: {
   value: IcpDraft; onChange: (v: IcpDraft) => void; errors: Record<string, string>;
   profiles?: Array<{ id: string; name: string }>; onPickProfile?: (id: string) => void;
   options?: { industries?: string[]; locations?: string[]; tech?: string[] }; variant?: "full" | "targeting";
@@ -779,6 +763,13 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
   lookalikeSeed?: string;
   startLookalike?: boolean;
   hideModeSwitch?: boolean;
+  sideTop?: ReactNode;
+  sideHead?: ReactNode;
+  stickySide?: boolean;
+  main?: ReactNode;
+  results?: (onReset: () => void) => ReactNode;
+  hideSide?: boolean;
+  hideIndustries?: boolean;
 }) {
   const set = <K extends keyof IcpDraft>(k: K, v: IcpDraft[K]) => onChange({ ...value, [k]: v });
   const [lookalikeMode, setLookalikeMode] = useState(!!lookalikeSeed || startLookalike);
@@ -812,7 +803,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
           </div>}
         {key === "workforce" && (value.staffLocations.filter((x) => !isAny(x)).length > 0 || (value.excludeStaffLocations || []).length > 0) && (
           <StaffShare value={value.staffMinPct} onChange={(v) => set("staffMinPct", v)} places={value.staffLocations.filter((x) => !isAny(x))}
-            orHq={!on("geography") || value.locations.filter((x) => !isAny(x)).length === 0} hqIn={on("geography") ? value.locations.filter((x) => !isAny(x)) : []} excluded={value.excludeStaffLocations || []} />
+            hqIn={targeting || on("geography") ? value.locations.filter((x) => !isAny(x)) : []} excluded={value.excludeStaffLocations || []} />
         )}
         {key === "technologies" && <TagInput value={value.technologies} onChange={(v) => set("technologies", v)} options={merge(options?.tech, [...TECH, ...KNOWN_TECHNOLOGIES])} placeholder="Add technologies" addLabel="Add technology" />}
         {key === "stores" && <RangeRow min={value.storesMin} max={value.storesMax} onMin={(v) => set("storesMin", v)} onMax={(v) => set("storesMax", v)} steps={STORE_STEPS} unit="stores" />}
@@ -882,8 +873,16 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         const resetAll = () => onChange({ ...value, industries: [], locations: [], excludeLocations: [], staffLocations: [], excludeStaffLocations: [], sizeMin: null, sizeMax: null, lookalike: mode === "lookalike" ? null : value.lookalike, criteria: value.criteria.filter((k) => !ordered.some((c) => c.key === k)) });
         const available = criteria.filter((c) => !on(c.key));
         return (
-          <div className="grid grid-cols-1 @min-[1000px]:grid-cols-[340px_minmax(0,1fr)] gap-5 items-stretch">
-            <aside className="@container flex flex-col bg-white rounded-xl border border-slate-200 overflow-hidden" aria-label="Filters">
+          <div className={cx("grid grid-cols-1 gap-5", stickySide ? "items-start" : "items-stretch", !hideSide && "@min-[1000px]:grid-cols-[340px_minmax(0,1fr)]")}>
+            <aside className={cx("@container flex flex-col bg-white rounded-xl border border-slate-200", stickySide ? "@min-[1000px]:sticky @min-[1000px]:top-4 @min-[1000px]:h-[calc(100dvh-104px)] overflow-y-auto overscroll-contain" : "overflow-hidden", hideSide && "hidden")} aria-label="Filters">
+              {sideHead ? (
+                <div className={cx("px-4 pt-3 pb-3 border-b border-slate-200 bg-white", stickySide && "sticky top-0 z-10")}>
+                  {sideHead}
+                  <button type="button" onClick={resetAll} disabled={nActive === 0} className="mt-2 inline-flex items-center gap-1.5 h-7 px-2 -ml-2 rounded-md text-[12px] font-medium text-slate-500 enabled:hover:bg-slate-100 enabled:hover:text-slate-900 disabled:opacity-40 transition-colors">
+                    <RotateCcw size={12} />{nActive === 0 ? "Reset" : `Reset ${nActive} filter${nActive === 1 ? "" : "s"}`}
+                  </button>
+                </div>
+              ) : (
               <div className="flex items-center gap-2 px-5 h-[52px] border-b border-slate-200">
                 <SlidersHorizontal size={15} className="text-slate-500" />
                 <span className="text-[14px] font-semibold text-slate-900">Filters</span>
@@ -894,7 +893,14 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
                   </button>
                 )}
               </div>
-              <div className={side}>
+              )}
+              {sideTop && <div className={side}>{sideTop}</div>}
+              {sideTop && !hideIndustries && (
+                <div className="flex items-center gap-3 px-5" role="separator" aria-label="or">
+                  <span className="h-px flex-1 bg-slate-200" /><span className="text-[11.5px] font-semibold text-slate-500">OR</span><span className="h-px flex-1 bg-slate-200" />
+                </div>
+              )}
+              <div className={cx(side, !!sideTop && "border-t-0", hideIndustries && "hidden")}>
                 <span className={sideLabel}><span className={sideIcon}>{mode === "lookalike" ? <Building2 size={13} /> : <Factory size={13} />}</span>{hideModeSwitch ? (mode === "lookalike" ? "Company to match" : "Industries") : "Find companies"}</span>
                 {!hideModeSwitch && (
                   <GlideTabs label="How Harvin finds companies" size="sm" fill className="mb-3" value={mode} onChange={choose}
@@ -955,8 +961,8 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
                 )}
               </div>
             </aside>
-            <div className="relative min-w-0 flex flex-col">
-              {mode === "lookalike" && value.lookalike
+            <div className={cx("relative min-w-0 flex flex-col", stickySide && !main && mode === "lookalike" && "min-h-[560px] @min-[1000px]:h-[calc(100dvh-104px)]")}>
+              {main ? main : mode === "lookalike" && value.lookalike
                 ? <LookalikeCard key={`${value.lookalike.domain}:${(value.lookalike.similar || []).map((c) => c.domain).join(",")}`} actor={actor} value={value.lookalike} onPick={pickLookalike} filter={value} />
                 : mode === "lookalike" ? <section className="flex-1 flex flex-col rounded-xl border border-slate-200 bg-white overflow-hidden">
                   <div className="px-6 pt-5 pb-4"><h2 className="text-[16px] text-slate-900">Preview</h2><p className="mt-0.5 text-[13px] text-slate-500">Companies like the one you pick · top matches from the Harvin database</p></div>
@@ -966,6 +972,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
                   <PreviewNote text="Pick a company on the left to see companies like it." />
                   <p className="px-6 py-4 border-t border-slate-100 text-[12.5px] text-slate-500">Previewing look-alikes is free. Credits are used only for companies in the list you start.</p>
                 </section>
+                : results ? results(() => onChange({ ...value, industries: [], locations: [], excludeLocations: [], staffLocations: [], excludeStaffLocations: [], sizeMin: null, sizeMax: null }))
                 : <FilterPreview actor={actor} value={value}
                   onReset={() => onChange({ ...value, industries: [], locations: [], excludeLocations: [], staffLocations: [], excludeStaffLocations: [], sizeMin: null, sizeMax: null })} />}
             </div>

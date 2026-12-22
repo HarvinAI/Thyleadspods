@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Download, Loader2, Pause, Play, RefreshCw, Search, SearchCode } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import IcpForm, { EMPTY_ICP, targetingErrors, withFreeCriteria, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
+import HarvestCompanyPanel from "@/components/thyleads/harvest-company-panel";
 
 
 type Hit = {
@@ -42,6 +43,8 @@ export default function HarvestSearch() {
   const [err, setErr] = useState("");
   const [sync, setSync] = useState<Sync | null>(null);
   const [counting, setCounting] = useState<{ id: number; state: "running" | "done" | "failed"; total?: number | null; error?: string } | null>(null);
+  const [openId, setOpenId] = useState("");
+  const closePanel = useCallback(() => setOpenId(""), []);
 
   const loadSync = useCallback(async () => {
     if (!actor) return;
@@ -192,7 +195,7 @@ export default function HarvestSearch() {
                 </thead>
                 <tbody>
                   {result.hits.map((h) => (
-                    <tr key={h.id} className="border-b border-slate-100 last:border-b-0 align-top">
+                    <tr key={h.id} onClick={(e) => { if (!(e.target as HTMLElement).closest("a")) setOpenId(h.id); }} className={`border-b border-slate-100 last:border-b-0 align-top cursor-pointer ${openId === h.id ? "bg-[#FAEFF1]" : "hover:bg-slate-50"}`}>
                       <td className="px-4 py-2 max-w-[240px]">
                         <p className="font-semibold text-slate-900 truncate" title={h.name}>{h.name || "—"}</p>
                         <p className="text-slate-400 truncate">
@@ -220,6 +223,7 @@ export default function HarvestSearch() {
           )}
         </section>
       )}
+      {openId && <HarvestCompanyPanel id={openId} actor={actor} onClose={closePanel} />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
-import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, creditsLabel, peopleCredits, scoringCredits } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, creditsLabel, peopleCredits } from "@/lib/enterprise/pricing";
 import { PeoplePerCompany, peopleCap } from "@/components/enterprise/data-building/people-per-company";
 import { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import { countriesFromProfile, titlesFromProfile } from "@/components/enterprise/data-building/build-wizard";
@@ -40,7 +40,7 @@ export type Run = {
   saved?: boolean; favorite?: boolean;
   id: string; name: string; journey: "enrich" | "generate"; status: string; stages: Stage[]; counts: Record<string, number>; estimateMinutes: number;
   message: string; errors: string[]; createdAt: string | null; startedAt: string | null; finishedAt: string | null; workspace: string; actorName: string; projectId?: string;
-  addedToTal: number; batches: { total: number; done: number }; scoring: boolean; profileId?: string; icp?: Record<string, unknown>; leadMode?: string; followUp?: string[]; columnsOnly?: boolean;
+  addedToTal: number; batches: { total: number; done: number }; scoring: boolean; profileId?: string; icp?: Record<string, unknown>; leadMode?: string; followUp?: string[]; columnsOnly?: boolean; columnJob?: { labels: string[]; total: number; pct: number; finishing: boolean } | null;
   discover?: { batch: number; exhausted: boolean; totalMatches: number; size: number } | null;
   stoppedByUser?: boolean;
   fields?: { accounts?: string[]; leads?: string[] };
@@ -100,6 +100,24 @@ function ProgressStrip({ run, onCancel, cancelling, showSteps, onToggleSteps }: 
         </div>
         <span className="text-[12px] text-slate-500">{current?.key === "find_leads" || current?.key === "enrich_leads" ? "People appear below as they're found" : "Accounts appear below when ready"}</span>
         <button type="button" onClick={onToggleSteps} className="h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 hover:bg-slate-50">{showSteps ? "Hide steps" : "Show steps"}</button>
+        <button type="button" onClick={onCancel} disabled={cancelling} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-300 bg-white text-[12.5px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Square size={12} />Stop</button>
+      </div>
+      <div className="mt-2.5 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-slate-900 transition-all duration-700" style={{ width: `${Math.max(3, pct)}%` }} /></div>
+    </section>
+  );
+}
+
+function ColumnJobBar({ job, onCancel, cancelling }: { job: NonNullable<Run["columnJob"]>; onCancel: () => void; cancelling: boolean }) {
+  const what = job.labels.length > 2 ? `${job.labels.slice(0, -1).join(", ")} and ${job.labels[job.labels.length - 1]}` : job.labels.join(" and ");
+  const pct = job.finishing ? 100 : job.pct;
+  return (
+    <section className="mb-4 bg-white rounded-xl border border-slate-200 px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <Loader2 size={15} className="animate-spin text-[#8B2E3A] shrink-0" />
+        <div className="min-w-0 flex-1">
+          <p className="text-[13.5px] font-semibold text-slate-900 truncate">{job.finishing ? `Adding ${what} to the list` : `Enriching ${what}`}<span className="ml-2 font-medium text-slate-500 tabular-nums">{pct}%</span></p>
+          <p className="text-[12px] text-slate-500 truncate">{job.total.toLocaleString()} {job.total === 1 ? "company" : "companies"}{" · values appear in the column as they're found"}</p>
+        </div>
         <button type="button" onClick={onCancel} disabled={cancelling} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-300 bg-white text-[12.5px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Square size={12} />Stop</button>
       </div>
       <div className="mt-2.5 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div className="h-full rounded-full bg-slate-900 transition-all duration-700" style={{ width: `${Math.max(3, pct)}%` }} /></div>
@@ -340,9 +358,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
   const missingTitles = (leads: Lead[]) => (leads.some((l) => l.source === "uploaded") ? [] : wantTitles.filter((_, i) => !leads.some((l) => titleSlot(l.fields.job_title?.value || "", wantTitles)?.index === i)));
   const unscored = c?.review || 0;
   const [scoring, setScoring] = useState(false);
-  const [askScore, setAskScore] = useState<{ domains: string[] | null; n: number } | null>(null);
   async function scoreAccounts(domains: string[] | null) {
-    setAskScore(null);
     setScoring(true);
     const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "score", id, ...(domains ? { domains } : {}) }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
@@ -471,7 +487,7 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
           )}
           <div className="ml-auto flex items-center gap-2 text-[12px] text-slate-500">
             {filter !== "leads" && canScore && unscored > 0 && unscored >= (c?.all || 0) && !(run.counts.scored > 0) && (
-              <Btn onClick={() => setAskScore({ domains: null, n: unscored })} busy={scoring} icon={<Gauge size={15} />} className="h-10 px-4 text-[13px]"
+              <Btn onClick={() => void scoreAccounts(null)} busy={scoring} icon={<Gauge size={15} />} className="h-10 px-4 text-[13px]"
                 title="Give every unscored account in this list a 0–100 fit score and the reason it fits.">
                 Score
               </Btn>
@@ -625,12 +641,6 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
 
       {creditExport.modal}
       {assign && <AssignModal ctx={ctx} rows={assign} onClose={() => setAssign(null)} onDone={() => { setAssign(null); setPicked(new Map()); onReopened(); }} />}
-      {askScore && (
-        <Modal title={`Score ${askScore.n.toLocaleString()} account${askScore.n === 1 ? "" : "s"}?`} subtitle="Each account gets a 0–100 fit score and the reason it fits." onClose={() => setAskScore(null)}
-          footer={<><Btn onClick={() => setAskScore(null)}>Cancel</Btn><Btn variant="primary" icon={<Gauge size={15} />} onClick={() => void scoreAccounts(askScore.domains)}>Score for up to {creditsLabel(scoringCredits(askScore.n))}</Btn></>}>
-          <p className="text-[13.5px] text-slate-700">This uses up to <b>{creditsLabel(scoringCredits(askScore.n))}</b> ({creditsLabel(CREDIT_RATES.fitScorePerCompany)} per account). Accounts already scored are skipped and not charged. Companies that turn out to be outside your Target Profile move to Excluded.</p>
-        </Modal>
-      )}
       {leadForm && <LeadDetailsModal run={run} count={picked.size} free={!!companyCtx.plan.free} profile={companyCtx.profiles.find((p) => p.id === (run.forCompanyId || "own"))?.context} onClose={() => setLeadForm(false)} onSubmit={(lead) => void findLeads(lead)} />}
       {filter !== "leads" && picked.size > 0 && (
         <div className="sticky bottom-4 z-30 mt-5 flex justify-center" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
@@ -646,8 +656,8 @@ function ResultsView({ ctx, id, run, onReopened, finding, refresh }: { ctx: Ctx;
               <EnrichCompanies actor={ctx.actor} label="Monitor signals" companies={Array.from(picked.keys()).map((d) => ({ domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d }))} className="h-10 px-4 text-[13px]" />
               <WatchlistButton actor={ctx.actor} size="md" className="h-10 px-4 text-[13px] rounded-md" rows={Array.from(picked.keys()).map((d) => ({ projectId: run.projectId || "", domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d }))} onDone={(text) => { setPicked(new Map()); ctx.say(true, text); }} />
               {DATA_BUILDING_ONLY && <Btn onClick={() => setAssign(Array.from(picked.keys()).map((d) => ({ projectId: run.projectId || "", domain: d, name: (data?.items || []).find((x) => x.domain === d)?.name || d })))} icon={<UserCog size={15} />} className="h-10 px-4 text-[13px]">Assign</Btn>}
-              {canScore && <Btn onClick={() => setAskScore({ domains: Array.from(picked.keys()), n: picked.size })} busy={scoring} icon={<Gauge size={15} />} className="h-10 px-4 text-[13px]"
-                title={`Score the selected accounts: ${creditsLabel(scoringCredits(picked.size))} at most. Accounts already scored are skipped.`}>Score ({picked.size.toLocaleString()})</Btn>}
+              {canScore && <Btn onClick={() => void scoreAccounts(Array.from(picked.keys()))} busy={scoring} icon={<Gauge size={15} />} className="h-10 px-4 text-[13px]"
+                title="Score the selected accounts for free. Accounts already scored are skipped.">Score ({picked.size.toLocaleString()})</Btn>}
               {live(run.status) && <span className="text-[12px] text-slate-500 whitespace-nowrap">Find people unlocks when the list finishes</span>}
               <Btn variant="primary" title={live(run.status) ? "Finding leads unlocks when Harvin finishes building this list" : `Finding people uses ${creditsLabel(CREDIT_RATES.peoplePerCompany)} per company where people are found`} disabled={live(run.status)} onClick={() => void findLeads()} busy={busy} icon={<Users size={15} />} className="h-10 px-4 text-[13px]">Find people ({picked.size.toLocaleString()})</Btn>
             </div>
@@ -978,8 +988,9 @@ export default function BuildView({ ctx, id, onBack, onSaved }: { ctx: Ctx; id: 
                 className="mt-1.5 w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-[14px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[var(--focus)] focus:ring-2 focus:ring-[var(--focus-ring)]" />
             </Modal>
           )}
-          {running && <ProgressStrip run={run} onCancel={cancel} cancelling={cancelling} showSteps={showProgress} onToggleSteps={() => setShowProgress((s) => !s)} />}
-          {running && showProgress && <div className="mb-6"><Progress run={run} onCancel={cancel} cancelling={cancelling} /></div>}
+          {running && run.columnJob && <ColumnJobBar job={run.columnJob} onCancel={cancel} cancelling={cancelling} />}
+          {running && !run.columnJob && <ProgressStrip run={run} onCancel={cancel} cancelling={cancelling} showSteps={showProgress} onToggleSteps={() => setShowProgress((s) => !s)} />}
+          {running && !run.columnJob && showProgress && <div className="mb-6"><Progress run={run} onCancel={cancel} cancelling={cancelling} /></div>}
           {finding?.has("__profiles__") && <p className="mb-4 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-[13px] text-indigo-800 flex items-center gap-2"><Loader2 size={14} className="animate-spin" />Reading LinkedIn profiles. Person and company details appear below as they arrive.</p>}
           {!running && showProgress && <div className="mb-6"><StepsList run={run} /></div>}
           <ResultsView ctx={ctx} id={id} run={run} finding={finding} refresh={running ? tick : 0} onReopened={() => setTick((x) => x + 1)} />

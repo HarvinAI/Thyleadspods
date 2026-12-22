@@ -43,9 +43,16 @@ async function revenueValues(): Promise<string[]> {
 export async function mongoFilter(c: HarvestCriteria): Promise<Record<string, unknown>> {
   const and: Array<Record<string, unknown>> = [];
   if (c.industries.length) and.push({ industry: { $in: c.industries } });
+  if (c.onlyDomains) and.push({ domain: { $in: c.onlyDomains } });
+  if (c.skipDomains?.length) and.push({ domain: { $nin: c.skipDomains } });
+  if (c.nameQuery) {
+    const q = c.nameQuery.trim();
+    const title = q.replace(/\b([a-z])/g, (m) => m.toUpperCase());
+    and.push({ $or: [{ domain: new RegExp(`^${escapeRegex(q.toLowerCase())}`) }, { name: { $in: Array.from(new Set([q, title])).map((t) => new RegExp(`^${escapeRegex(t)}`)) } }] });
+  }
   const hqIn: Array<Record<string, unknown>> = [...(c.countries.length ? [{ "hq.countryCode": { $in: c.countries } }] : []), ...(c.places || []).map((p) => ({ "hq.countryCode": p.cc, "hq.city": { $in: p.cities } }))];
-  const staffIn: Array<Record<string, unknown>> = c.staffIn?.length ? [{ "workforce.distribution": { $elemMatch: { country: { $in: c.staffIn }, pct: { $gte: c.staffMinPct ?? 10 } } } }, c.staffOrHq ? { "hq.countryCode": { $in: c.staffIn } } : { "workforce.distribution.0": { $exists: false }, "hq.countryCode": { $in: c.staffIn } }] : [];
-  if (hqIn.length || staffIn.length) and.push({ $or: [...hqIn, ...staffIn] });
+  if (hqIn.length) and.push({ $or: hqIn });
+  if (c.staffIn?.length) and.push({ "workforce.distribution": { $elemMatch: { country: { $in: c.staffIn }, pct: { $gte: c.staffMinPct ?? 10 } } } });
   if (c.excludeCountries?.length) and.push({ "hq.countryCode": { $nin: c.excludeCountries } });
   if (c.excludePlaces?.length) and.push({ $nor: c.excludePlaces.map((p) => ({ "hq.countryCode": p.cc, "hq.city": { $in: p.cities } })) });
   if (c.avoidStaffIn?.length) and.push({ $nor: [{ "workforce.distribution": { $elemMatch: { country: { $in: c.avoidStaffIn }, pct: { $gte: c.avoidStaffMinPct ?? 10 } } } }, { "workforce.distribution.0": { $exists: false }, "hq.countryCode": { $in: c.avoidStaffIn } }] });

@@ -9,7 +9,7 @@ import { GET as watchlistsGet } from "@/app/(enterprise)/api/sdr/watchlists/rout
 import { GET as signalsGet, POST as signalsPost } from "@/app/(enterprise)/api/enterprise/signals/route";
 import { walletOf } from "@/lib/enterprise/reveal";
 import { costOf } from "@/lib/enterprise/reveal-rules";
-import { CREDIT_RATES, CREDIT_RULES_TEXT, LOOKALIKE_RATE_TEXT, PEOPLE_RATE_TEXT, SCORING_RATE_TEXT, lookalikeCredits, peopleCredits, scoringCredits } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, CREDIT_RULES_TEXT, LOOKALIKE_RATE_TEXT, PEOPLE_RATE_TEXT, lookalikeCredits, peopleCredits } from "@/lib/enterprise/pricing";
 import { DISCOVER_BATCH } from "@/lib/enterprise/build-runner";
 import { callGet, callPost, type Called } from "@/lib/mcp/call";
 
@@ -139,17 +139,17 @@ export function registerHarvinTools(server: McpServer, ctx: Ctx) {
       titles: z.array(z.string()).min(1).max(25).describe("Job titles of the people to find, e.g. ['CEO', 'Head of Marketing']"),
       people_per_company: z.number().int().min(1).max(10).optional(),
       target_sells_to: z.enum(["B2B", "B2C", "B2B2C", "both"]).optional().describe("Only needed if Harvin asks who your target companies sell to"),
-      score_fit: z.boolean().optional().describe("Score each company against your Company Profile (extra credits). Default false."),
+      score_fit: z.boolean().optional().describe("Score each company against your Company Profile (free). Default true."),
       confirm: z.boolean().optional(),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   }, async (a) => {
     if (!(a.industries || []).length && !a.lookalike_domain) return fail("Give at least one industry or a lookalike_domain.");
     const lookalike = !!a.lookalike_domain;
-    const scoring = a.score_fit === true;
-    const estimate = (lookalike ? lookalikeCredits(DISCOVER_BATCH) : 0) + (scoring ? scoringCredits(DISCOVER_BATCH) : 0) + peopleCredits(DISCOVER_BATCH);
+    const scoring = a.score_fit !== false;
+    const estimate = (lookalike ? lookalikeCredits(DISCOVER_BATCH) : 0) + peopleCredits(DISCOVER_BATCH);
     if (!a.confirm) {
-      return needsConfirm(ctx, estimate, `This builds a list of up to ${DISCOVER_BATCH.toLocaleString("en-US")} companies${lookalike ? ` similar to ${a.lookalike_domain}` : ""} and finds people with those titles. Finding people uses ${PEOPLE_RATE_TEXT} where people are found.${lookalike ? ` Look-alikes use ${LOOKALIKE_RATE_TEXT}.` : ""}${scoring ? ` Fit scoring uses ${SCORING_RATE_TEXT}.` : ""} Credits are only used for what is actually found.`);
+      return needsConfirm(ctx, estimate, `This builds a list of up to ${DISCOVER_BATCH.toLocaleString("en-US")} companies${lookalike ? ` similar to ${a.lookalike_domain}` : ""} and finds people with those titles. Finding people uses ${PEOPLE_RATE_TEXT} where people are found.${lookalike ? ` Look-alikes use ${LOOKALIKE_RATE_TEXT}.` : ""}${scoring ? " Fit scoring is free." : ""} Credits are only used for what is actually found.`);
     }
     let lookalikeIcp: Record<string, unknown> | undefined;
     if (lookalike) {
@@ -287,7 +287,7 @@ export function registerHarvinTools(server: McpServer, ctx: Ctx) {
     const run = await get(BUILDS, { view: "run", id: list_id });
     if (!run.ok) return failed(run, "Couldn't find that list.");
     const rd = (run.data.run || {}) as Record<string, unknown>;
-    const estimate = ((rd.icp as Record<string, unknown> | undefined)?.lookalike ? lookalikeCredits(DISCOVER_BATCH) : 0) + (rd.scoring ? scoringCredits(DISCOVER_BATCH) : 0);
+    const estimate = ((rd.icp as Record<string, unknown> | undefined)?.lookalike ? lookalikeCredits(DISCOVER_BATCH) : 0);
     if (!confirm) return needsConfirm(ctx, estimate, `This searches for up to ${DISCOVER_BATCH.toLocaleString("en-US")} more companies for “${str(rd.name)}”.`);
     const r = await post(BUILDS, { action: "findMore", id: list_id });
     if (!r.ok) return failed(r, "Couldn't start the search.");

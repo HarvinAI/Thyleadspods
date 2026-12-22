@@ -13,7 +13,7 @@ import { useCredits } from "@/components/enterprise/reveal-contact";
 import { useAuth } from "@/lib/auth-context";
 import { useModuleGate, useModules } from "@/lib/enterprise/use-modules";
 import { DATA_BUILDING_ONLY, navAllowed } from "@/lib/enterprise/modules";
-import { DB_SECTIONS, dbHref, dbSectionOf, navOrigin } from "@/lib/enterprise/db-nav";
+import { BUILD_SUBS, DB_SECTIONS, buildSubOf, dbHref, dbSectionOf, navOrigin } from "@/lib/enterprise/db-nav";
 import { warmTeam } from "@/lib/enterprise/team-cache";
 import { useSidebar } from "@/lib/sidebar-context";
 import { DEFAULT_PRESET, resolveRange, type DateRange, type RangePreset } from "@/lib/enterprise/command-center";
@@ -75,7 +75,7 @@ function active(pathname: string, item: HeadNavItem): boolean {
   return matchesPath(pathname, item.match);
 }
 
-const DB_ITEMS: HeadNavItem[] = DB_SECTIONS.map((s) => ({ key: `db-${s.tab}`, href: dbHref(s.tab), label: s.label, icon: s.icon, match: [] }));
+const DB_ITEMS: HeadNavItem[] = DB_SECTIONS.filter((s) => !s.navHidden).map((s) => ({ key: `db-${s.tab}`, href: dbHref(s.tab), label: s.label, icon: s.icon, match: [] }));
 
 const NAV_GROUPS: Array<{ label: string; keys: string[] }> = DATA_BUILDING_ONLY ? [
   { label: "Data Building", keys: DB_ITEMS.map((i) => i.key).filter((k) => k !== "db-activity") },
@@ -88,6 +88,42 @@ const NAV_GROUPS: Array<{ label: string; keys: string[] }> = DATA_BUILDING_ONLY 
 ];
 const NAV_BY_KEY = new Map([...HEAD_NAV, ...DB_ITEMS].map((i) => [i.key, i]));
 const gateOf = (key: string) => (key.startsWith("db-") || key === "watchlists" ? "database" : key);
+
+function BuildNav({ item, on, collapsed, sub }: { item: HeadNavItem; on: boolean; collapsed: boolean; sub: string }) {
+  const [pref, setPref] = useState<boolean | null>(null);
+  const open = pref ?? on;
+  const setOpen = (f: (o: boolean) => boolean) => setPref(f(open));
+  if (collapsed) return <NavLink item={item} on={on} collapsed />;
+  const Icon = item.icon;
+  return (
+    <div>
+      <div className={cx("flex items-center h-9 rounded-md text-[13.5px] transition-colors", on ? "bg-white/[0.09] text-white font-medium" : "text-slate-400 hover:bg-white/[0.05] hover:text-slate-100")}>
+        <Link href={item.href} onClick={softClick(item.href, true)} aria-current={on && sub === "scratch" ? "page" : undefined} data-tour={`nav-${item.key}`} className="flex-1 min-w-0 flex items-center gap-3 h-full pl-2.5">
+          <Icon size={17} strokeWidth={1.75} className={cx("shrink-0", on && "text-[#E7B2B9]")} />
+          <span className="truncate">{item.label}</span>
+        </Link>
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? "Hide build options" : "Show build options"}
+          className="grid place-items-center w-8 h-full rounded-md text-slate-500 hover:text-white">
+          <ChevronRight size={14} className={cx("transition-transform", open && "rotate-90")} />
+        </button>
+      </div>
+      {open && (
+        <div className="mt-0.5 ml-[21px] pl-3 border-l border-white/[0.08] space-y-0.5">
+          {BUILD_SUBS.map((s) => {
+            const here = on && sub === s.key;
+            return (
+              <Link key={s.key} href={s.href} onClick={softClick(s.href, true)} aria-current={here ? "page" : undefined}
+                className={cx("flex items-center gap-2 h-8 px-2 rounded-md text-[13px] transition-colors", here ? "bg-white/[0.07] text-white" : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-100")}>
+                <s.icon size={14} strokeWidth={1.75} className="shrink-0" />
+                <span className="truncate">{s.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function NavLink({ item, on, collapsed, onWarm }: { item: HeadNavItem; on: boolean; collapsed: boolean; onWarm?: () => void }) {
   const Icon = item.icon;
@@ -167,7 +203,9 @@ function Sidebar() {
           <div key={g.label || gi} className={cx(gi > 0 && (collapsed ? "mt-2 pt-2 border-t border-white/[0.06]" : "mt-5"))}>
             {g.label && !collapsed && <div className="px-2.5 mb-1 text-[11.5px] font-medium text-slate-500">{g.label}</div>}
             <div className="space-y-0.5">
-              {g.items.map((item) => <NavLink key={item.key} item={item} on={isOn(item)} collapsed={collapsed} onWarm={() => warmTeam(actorEmail, 5000)} />)}
+              {g.items.map((item) => item.key === "db-overview"
+                ? <BuildNav key={item.key} item={item} on={isOn(item)} collapsed={collapsed} sub={buildSubOf(params)} />
+                : <NavLink key={item.key} item={item} on={isOn(item)} collapsed={collapsed} onWarm={() => warmTeam(actorEmail, 5000)} />)}
             </div>
           </div>
         ))}

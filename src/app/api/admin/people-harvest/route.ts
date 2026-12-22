@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { actorRole } from "@/lib/execution/access";
 import { harvestDbConfigured } from "@/lib/harvest-db";
 import { financePersona, financeTitles, harvestCompanies, peopleHarvestJobs } from "@/lib/models/people-harvest";
-import { COMPANIES_PER_QUERY, PEOPLE_JOB_KEY, comparePriority, phasesFor, priorityKey, priorityOf, titleGroups, type Phase } from "@/lib/enterprise/people-harvest";
+import { savedTitles as titlesNow } from "@/lib/enterprise/company-people";
+import { COMPANIES_PER_QUERY, PEOPLE_JOB_KEY, phasesFor, priorityKey, titleGroups, type Phase } from "@/lib/enterprise/people-harvest";
 
 export const dynamic = "force-dynamic";
 
@@ -22,13 +23,6 @@ const cleanMeta = (v: unknown): Record<string, string> => {
   }
   return out;
 };
-
-async function titlesNow(): Promise<Array<{ title: string; priority: string }>> {
-  const T = await financeTitles();
-  const rows = (await T.find({}).sort({ createdAt: 1, _id: 1 }).select("title meta").lean<Array<{ title: string; meta?: Record<string, unknown> }>>())
-    .map((t) => ({ title: t.title, priority: priorityOf(t.meta) }));
-  return rows.map((r, i) => ({ r, i })).sort((a, b) => comparePriority(a.r.priority, b.r.priority) || a.i - b.i).map((x) => x.r);
-}
 
 const COMPANY_PAGE = 50;
 const csvCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;

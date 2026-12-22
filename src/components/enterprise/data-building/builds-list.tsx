@@ -115,8 +115,8 @@ export function summary(run: Run) {
   return {
     st, titles, criteria: criteria || "Any company",
     live: run.status === "queued" || run.status === "running",
-    pct: Math.round((done / Math.max(1, stages.length)) * 100),
-    step: run.stages.find((x) => x.status === "running")?.label || "Queued",
+    pct: run.columnJob ? (run.columnJob.finishing ? 100 : run.columnJob.pct) : Math.round((done / Math.max(1, stages.length)) * 100),
+    step: run.columnJob ? `Enriching ${run.columnJob.labels.join(", ")}` : run.stages.find((x) => x.status === "running")?.label || "Queued",
     meta: [run.journey === "enrich" ? "Enriched data" : "From scratch", run.workspace, `${fmtAgo(run.createdAt)}${run.actorName ? ` by ${run.actorName}` : ""}`].filter(Boolean).join(" · "),
     stats: [
       { label: "Companies", value: run.counts.resultAccounts || 0, accent: false },

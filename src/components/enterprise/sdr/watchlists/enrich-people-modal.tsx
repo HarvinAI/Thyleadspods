@@ -13,8 +13,8 @@ import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, creditsLabel, peopleCredits } fro
 
 export type PeopleRequest = { titles: string[]; leadLocations: string[]; leadsPerAccount: number };
 
-export default function EnrichPeopleModal({ actor, count, selectedOnly, busy, onClose, onSubmit }: {
-  actor: string; count: number; selectedOnly: boolean; busy: boolean; onClose: () => void; onSubmit: (req: PeopleRequest) => void;
+export default function EnrichPeopleModal({ actor, count, selectedOnly, companyName, error, busy, onClose, onSubmit }: {
+  actor: string; count: number; selectedOnly: boolean; companyName?: string; error?: string; busy: boolean; onClose: () => void; onSubmit: (req: PeopleRequest) => void;
 }) {
   const company = useCompanyContext(actor);
   const free = !!company.plan.free;
@@ -34,7 +34,7 @@ export default function EnrichPeopleModal({ actor, count, selectedOnly, busy, on
         <header className="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-100">
           <div>
             <h2 className="text-[17px] font-semibold text-slate-900">Enrich people</h2>
-            <p className="text-[12.5px] text-slate-500 mt-0.5">Who Harvin should find at the {count.toLocaleString()} {selectedOnly ? "selected " : ""}compan{count === 1 ? "y" : "ies"} in this watchlist.</p>
+            <p className="text-[12.5px] text-slate-500 mt-0.5">{companyName ? <>Who Harvin should find at {companyName}.</> : <>Who Harvin should find at the {count.toLocaleString()} {selectedOnly ? "selected " : ""}compan{count === 1 ? "y" : "ies"} in this watchlist.</>}</p>
           </div>
           <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="w-8 h-8 grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100"><X size={16} /></button>
         </header>
@@ -56,6 +56,7 @@ export default function EnrichPeopleModal({ actor, count, selectedOnly, busy, on
             </div>
           </div>
         </div>
+        {error && <p role="alert" className="mx-6 mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[13px] text-rose-700">{error}</p>}
         <footer className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-slate-100">
           <span className="text-[12.5px] text-slate-500">Up to {(count * perShown).toLocaleString()} people · up to {creditsLabel(peopleCredits(count))} ({creditsLabel(CREDIT_RATES.peoplePerCompany)} per company where people are found)</span>
           <div className="flex gap-2">

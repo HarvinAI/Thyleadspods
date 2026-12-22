@@ -25,11 +25,13 @@ export type HarvestCriteria = {
   avoidStaffMinPct?: number;
   staffIn?: string[];
   staffMinPct?: number;
-  staffOrHq?: boolean;
   places?: Place[];
   boostTerms?: string[];
   excludeTerms?: string[];
   excludeJunk?: boolean;
+  onlyDomains?: string[];
+  skipDomains?: string[];
+  nameQuery?: string;
 };
 
 export const REGION_COUNTRIES: Record<string, string[]> = {
@@ -96,8 +98,7 @@ export function criteriaFrom(icp: IcpLike): HarvestCriteria {
     terms: on("category") ? clean(icp.categories) : [],
     ignored,
     unknownLocations,
-    // No Company Location chosen: the workforce countries also count as HQ countries (HQ there OR staff there).
-    ...(staffIn.length ? { staffIn, staffMinPct: staffMinPct(icp.staffMinPct), ...(!countries.size && !geo.places.length ? { staffOrHq: true } : {}) } : {}),
+    ...(staffIn.length ? { staffIn, staffMinPct: staffMinPct(icp.staffMinPct) } : {}),
     ...(staffOut.length ? { avoidStaffIn: staffOut, avoidStaffMinPct: staffMinPct(icp.staffMinPct) } : {}),
     ...(geo.places.length ? { places: geo.places } : {}),
     ...(picked.countries.length ? { excludeCountries: picked.countries } : {}),

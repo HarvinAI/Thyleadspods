@@ -14,7 +14,7 @@ import { RevealContact } from "@/components/enterprise/reveal-contact";
 import { nameParts } from "@/lib/enterprise/person-name";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
-type Lead = { company?: Record<string, string>; id: string; projectId: string; name: string; title: string; email: string; phone: string; linkedin: string; photo?: string; accountName: string; accountDomain: string; location: string; owner: string; inTal: boolean; employees?: string; extra?: Record<string, string> };
+export type Lead = { company?: Record<string, string>; id: string; projectId: string; name: string; title: string; email: string; phone: string; linkedin: string; photo?: string; accountName: string; accountDomain: string; location: string; owner: string; inTal: boolean; employees?: string; extra?: Record<string, string>; industry?: string; source?: string; addedAt?: string | null; status?: string; statusAt?: string | null };
 type Opt = { value: string; label?: string; count: number };
 type Resp = Base & { latest?: { id: string; name: string; at: string | null } | null; builds?: Array<{ value: string; label: string; count: number }>; stats: { all: number; netNew: number }; extraColumns?: Array<{ key: string; label: string }>; facets?: FacetCounts; options?: { seniority: Opt[]; countries: Opt[]; industries: Opt[]; statuses: Opt[]; more?: Record<string, Opt[]> }; total: number; page: number; pages: number; per: number; locked?: boolean; items: Lead[] };
 const dash = <span className="text-[12.5px] text-slate-400">Not available</span>;
@@ -29,7 +29,7 @@ export function useSideOpen() {
   return [open, setOpen] as const;
 }
 
-export default function DbLeads({ ctx }: { ctx: Ctx }) {
+export default function DbLeads({ ctx, onOpenPerson, onOpenCompany, selected }: { ctx: Ctx; onOpenPerson?: (l: Lead) => void; onOpenCompany?: (c: { domain: string; name: string }) => void; selected?: string }) {
   const cw = useColumnWidths("discover-people");
   const [segment, setSegment] = useState<"all" | "new">("all");
   const [q, setQ] = useState("");
@@ -87,7 +87,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
   const toEnrich: EnrichLead[] = Array.from(picked.values()).map((l) => ({ id: rk(l), name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, employeeCount: l.employees, projectId: l.projectId, email: l.email, phone: l.phone }));
   const sortBy = (next: string) => { setSort(next); setPage(1); };
   const head = (label: string, key: string) => <SortLabel label={label} sortKey={key} sort={sort} onSort={sortBy} />;
-  const colCount = 10 + extraShown.length + fcols.length;
+  const colCount = 10 + extraShown.length + fcols.length + (onOpenPerson ? 1 : 0);
 
   return (
     <div>
@@ -157,6 +157,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                   <th className={thCls} style={cw.colStyle("location")}>{head("Location", "location")}<ColResizer {...cw.handle("location")} /></th>
                   {extraShown.map((c) => <th key={c.key} className={thCls} style={cw.colStyle(`x:${c.key}`)}>{c.label}<ColResizer {...cw.handle(`x:${c.key}`)} /></th>)}
                   <th className={thCls}>{head("Owner", "owner")}</th>
+                  {onOpenPerson && <th className={thCls}>Added</th>}
                 </tr>
               </thead>
               <tbody>
@@ -166,13 +167,13 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                   const on = picked.has(rk(l));
                   const np = nameParts(l.name);
                   return (
-                    <tr key={rk(l)} className={cx("group", on ? "bg-[#FCF6F7]" : "hover:bg-slate-50")}>
+                    <tr key={rk(l)} className={cx("group", on || selected === rk(l) ? "bg-[#FCF6F7]" : "hover:bg-slate-50")}>
                       <td className={stickyTd(0, on)}><Checkbox label={`Select ${l.name}`} checked={on} onChange={() => setPicked((m) => { const n = new Map(m); if (n.has(rk(l))) n.delete(rk(l)); else n.set(rk(l), l); return n; })} /></td>
-                      <td className={stickyTd(1, on)} style={cw.colStyle("person")}><span className="flex items-center gap-2.5 min-w-0"><PersonAvatar photo={l.photo} name={l.name} size={28} /><span className="font-semibold text-slate-900 truncate max-w-[200px]">{l.name || "Not available"}</span><LinkedInLink url={l.linkedin} label={`${l.name} on LinkedIn`} /></span></td>
+                      <td className={stickyTd(1, on)} style={cw.colStyle("person")}><span className="flex items-center gap-2.5 min-w-0"><PersonAvatar photo={l.photo} name={l.name} size={28} />{onOpenPerson ? <button type="button" onClick={() => onOpenPerson(l)} className="font-semibold text-slate-900 truncate max-w-[200px] text-left hover:underline">{l.name || "Not available"}</button> : <span className="font-semibold text-slate-900 truncate max-w-[200px]">{l.name || "Not available"}</span>}<LinkedInLink url={l.linkedin} label={`${l.name} on LinkedIn`} /></span></td>
                       <td className={cx(tdCls, "max-w-[160px]")} style={cw.colStyle("first")}><span className="block truncate">{np.first || dash}</span></td>
                       <td className={cx(tdCls, "max-w-[160px]")} style={cw.colStyle("last")}><span className="block truncate">{np.last || dash}</span></td>
                       <td className={tdCls} style={cw.colStyle("company")}>
-                        <button type="button" onClick={() => ctx.openAccount({ projectId: l.projectId, domain: l.accountDomain })} className="flex items-center gap-2.5 min-w-0 text-left group/acct">
+                        <button type="button" onClick={() => (onOpenCompany ? onOpenCompany({ domain: l.accountDomain, name: l.accountName }) : ctx.openAccount({ projectId: l.projectId, domain: l.accountDomain }))} className="flex items-center gap-2.5 min-w-0 text-left group/acct">
                           <Logo domain={l.accountDomain} name={l.accountName} size={26} rounded="rounded-md" />
                           <span className="min-w-0"><span className="flex items-center gap-1.5"><span className="block font-medium text-slate-800 truncate max-w-[190px] group-hover/acct:underline">{l.accountName || l.accountDomain}</span>{l.inTal && <span className="shrink-0 h-5 px-1.5 rounded bg-emerald-50 text-emerald-700 text-[10.5px] font-bold uppercase tracking-wide inline-flex items-center">Target</span>}</span><span className="block text-[11.5px] text-slate-400 truncate max-w-[190px]">{l.accountDomain}</span></span>
                         </button>
@@ -184,6 +185,7 @@ export default function DbLeads({ ctx }: { ctx: Ctx }) {
                       <td className={cx(tdCls, "max-w-[180px]")} style={cw.colStyle("location")}><span className="block truncate">{l.location || dash}</span></td>
                       {extraShown.map((c) => { const v = l.extra?.[c.key] || ""; return <td key={c.key} className={cx(tdCls, "max-w-[260px]")} style={cw.colStyle(`x:${c.key}`)}>{v ? <span className="block truncate" title={v}>{v}</span> : dash}</td>; })}
                       <td className={cx(tdCls, "text-slate-600 whitespace-nowrap")}>{l.owner || dash}</td>
+                      {onOpenPerson && <td className={cx(tdCls, "whitespace-nowrap")}><span className="block text-slate-700">{l.addedAt ? new Date(l.addedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : dash}</span>{l.source && <span className="block text-[11.5px] text-slate-400 truncate max-w-[160px]">{l.source}</span>}</td>}
                     </tr>
                   );
                 })}

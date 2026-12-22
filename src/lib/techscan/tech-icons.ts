@@ -421,6 +421,20 @@ const TECH_LOGO_MAP: Record<string, string> = {
   'Juspay Express Checkout': 'juspay.in', 'OptinMonster': 'optinmonster.com',
 };
 
+const MORE_LOGOS: Record<string, string> = {
+  'jsdelivr': 'jsdelivr.com', 'web components': 'webcomponents.org', 'bootstrap cdn': 'getbootstrap.com', 'turbopack': 'nextjs.org',
+  'the seo framework': 'theseoframework.com', 'builder.io cms': 'builder.io', 'pwa builder': 'pwabuilder.com', 'wp cookie consent': 'wpeka.com',
+  'tailwind css jit': 'tailwindcss.com', 'addtoany': 'addtoany.com', 'jquery cdn': 'jquery.com', 'commerce.js': 'commercejs.com',
+};
+const LOGO_BY_LOWER = new Map(Object.entries(TECH_LOGO_MAP).map(([k, v]) => [k.toLowerCase(), v]));
+
+export function knownTechLogo(name: string): string {
+  const key = name.trim().toLowerCase();
+  const mapped = LOGO_BY_LOWER.get(key) || MORE_LOGOS[key] || '';
+  if (!mapped) return '';
+  return mapped.startsWith('http') ? mapped : `https://icon.horse/icon/${mapped}`;
+}
+
 function guessTechDomain(name: string): string {
   const n = name.toLowerCase()
     .replace(/\s*\(.*\)$/, '')

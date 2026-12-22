@@ -1,18 +1,30 @@
-import { Activity, Ban, Building2, Compass, LayoutDashboard, ListChecks } from "lucide-react";
+import { Activity, Ban, Building2, Compass, FileUp, LayoutDashboard, ListChecks, Search, UserRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-export type DbSection = { tab: string; label: string; icon: LucideIcon; sub: string };
+export type DbSub = { key: string; label: string; icon: LucideIcon; href: string };
+export type DbSection = { tab: string; label: string; icon: LucideIcon; sub: string; subs?: DbSub[]; navHidden?: boolean };
+
+export const BUILD_SUBS: DbSub[] = [
+  { key: "scratch", label: "Find companies", icon: Search, href: "/data-building/build" },
+  { key: "upload", label: "Enrich a list", icon: FileUp, href: "/data-building/build?how=upload" },
+];
+
+export function buildSubOf(q: URLSearchParams | null): string {
+  const how = q?.get("how") || "";
+  return how === "upload" ? how : "scratch";
+}
 
 export const DB_SECTIONS: DbSection[] = [
-  { tab: "overview", label: "Build", icon: LayoutDashboard, sub: "Create a list from scratch, find look-alikes of a company, or upload your own companies or people." },
-  { tab: "candidates", label: "Discover", icon: Compass, sub: "Browse every company in your database, scored against your Target Profiles." },
-  { tab: "builds", label: "Lists", icon: ListChecks, sub: "Build new lists from your Target Profile or enrich the data you already have." },
+  { tab: "overview", label: "Build", icon: LayoutDashboard, sub: "Search companies and people, or enrich a list you already have.", subs: BUILD_SUBS },
+  { tab: "candidates", label: "Discover", icon: Compass, sub: "Browse every company in your database, scored against your Target Profiles.", navHidden: true },
+  { tab: "people", label: "People", icon: UserRound, sub: "Everyone you've added. Open a person for their role, company, contact details and where they came from." },
+  { tab: "builds", label: "Lists", icon: ListChecks, sub: "Build new lists from your Target Profile or enrich the data you already have.", navHidden: true },
   { tab: "exclusions", label: "Exclusions", icon: Ban, sub: "Control which companies are kept out of every list you build." },
   { tab: "activity", label: "Activity", icon: Activity, sub: "A complete audit trail of changes to your data and who made them." },
   { tab: "company", label: "Company Profile", icon: Building2, sub: "Define your business and buyers so every list targets your ideal customer." },
 ];
 
-export const DB_SLUG: Record<string, string> = { overview: "build", candidates: "discover", builds: "lists", exclusions: "exclusions", activity: "activity", company: "company-profile" };
+export const DB_SLUG: Record<string, string> = { overview: "build", candidates: "discover", people: "people", builds: "lists", exclusions: "exclusions", activity: "activity", company: "company-profile" };
 
 const SLUG_TAB: Record<string, string> = Object.fromEntries(Object.entries(DB_SLUG).map(([t, s]) => [s, t]));
 

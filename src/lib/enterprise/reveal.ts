@@ -8,6 +8,8 @@ import { normDomain } from "@/lib/enterprise/build-fields";
 import { pipecornReady, pipecornResult, pipecornStart } from "@/lib/enterprise/pipecorn";
 import { signalhireFind, signalhireReady } from "@/lib/enterprise/signalhire";
 import { blitzMapPerson } from "@/lib/enterprise/blitz";
+import { canUse } from "@/lib/enterprise/free-plan";
+import { TRIAL_COMPANY } from "@/lib/extension-trial";
 
 import { contactKeyOf, costOf, linkedinKey, nameKey, splitName, type RevealInput, type RevealKind } from "@/lib/enterprise/reveal-rules";
 
@@ -16,7 +18,7 @@ export { DEFAULT_ALLOWANCE, refundCredits, spendExactly, spendUpTo, walletOf };
 export type { RevealInput, RevealKind };
 
 export type RevealResult = {
-  ok: boolean; kind: RevealKind; status: "revealed" | "not_found" | "pending" | "no_credits" | "error";
+  ok: boolean; kind: RevealKind; status: "revealed" | "not_found" | "pending" | "no_credits" | "locked" | "error";
   value: string; credits: number; balance: number; message: string; source?: string;
 };
 
@@ -218,6 +220,7 @@ export async function reveal(opts: { companyId: string; actor: string; projectId
   const prior = stored;
   if (prior?.status === "revealed") return out("revealed", prior.value, 0, "Already revealed.", wallet.balance, "history");
   if (prior?.status === "pending" && Date.now() - new Date(prior.createdAt).getTime() < PHONE_PENDING_TTL) return out("pending", "", 0, "Still looking for this phone number.", wallet.balance);
+  if (companyId !== TRIAL_COMPANY && !(await canUse(companyId, "contactReveal"))) return out("locked", "", 0, "Emails and phone numbers aren't included on the free plan. Upgrade to Starter or above to reveal them.", wallet.balance);
 
   const dir = await findInDirectory(input);
   const hit = dir.find((d) => (kind === "email" ? usableEmail(d.email, d.emailStatus) : !!d.phone));

@@ -7,6 +7,7 @@ import { CellLoading } from "@/components/enterprise/cell-loading";
 import { cx } from "@/components/enterprise/head/kit";
 import { CREDIT_RATES, creditsLabel } from "@/lib/enterprise/pricing";
 import { contactKeyOf, costLabel, type RevealInput, type RevealKind } from "@/lib/enterprise/reveal-rules";
+import { requestUpgrade } from "@/lib/enterprise/upgrade-event";
 
 type Wallet = { monthlyAllowance: number; allowanceLeft: number; topupLeft: number; balance: number; teamBalance?: number; scoped?: "member" | "head" | ""; periodKey: string; tier?: string };
 
@@ -195,6 +196,8 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
   const actor = user?.email || "";
   const key = contactKeyOf(contact);
   const cost = costLabel(kind);
+  const wallet = useCredits();
+  const freePlan = wallet?.tier === "free";
 
   useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
 
@@ -239,6 +242,7 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
     }).catch(() => null);
     const j = r ? await r.json().catch(() => null) : null;
     if (!j) { setSt({ status: "error", value: "", message: "Network error. Try again." }); return; }
+    if (j.status === "locked") { setSt({ status: "idle", value: "", message: "" }); requestUpgrade(j.message); return; }
     if (typeof j.balance === "number") announceBalance(j.balance);
     if (j.status === "pending") poll();
     if (key && (j.status === "revealed" || j.status === "pending" || j.status === "not_found")) remember(key, { kind, status: j.status, value: j.value || "" });
@@ -306,6 +310,18 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
           title={st.status === "not_found" ? `Search again · ${cost} credit${cost === "1" ? "" : "s"}, only if found` : "Try again"}
           className={cx("underline underline-offset-2", st.status === "not_found" ? "text-slate-500 hover:text-[#8B2E3A]" : "hover:text-amber-900")}>Retry</button>
       </span>
+    );
+  }
+
+  if (freePlan) {
+    return (
+      <button type="button" onClick={(e) => { e.stopPropagation(); requestUpgrade(`${kind === "email" ? "Emails" : "Phone numbers"} aren't included on the free plan. Upgrade to Starter or above to reveal them.`); }}
+        title={`Upgrade to reveal ${kind === "email" ? "emails" : "phone numbers"}`}
+        className={cx("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border border-slate-200 bg-slate-50 text-[12px] font-semibold text-slate-500 whitespace-nowrap hover:text-slate-700 hover:border-slate-300 transition-colors", className)}>
+        <Lock size={12} />
+        {kind === "email" ? "Email" : "Phone"}
+        <span className="inline-flex items-center h-4 px-1.5 rounded bg-[#FAEFF1] text-[10px] font-semibold text-[#8B2E3A]">Upgrade</span>
+      </button>
     );
   }
 

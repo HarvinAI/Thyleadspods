@@ -1,8 +1,8 @@
 export const CREDIT_RATES = {
-  findCompanies: 0,
+  findCompanies: 0.2,
   peoplePerCompany: 1,
   targetProfile: 0,
-  fitScorePerCompany: 0.05,
+  fitScorePerCompany: 0,
   standardField: 1,
   deepField: 3,
   verifiedEmail: 1,
@@ -17,9 +17,12 @@ const round3 = (n: number) => Math.round(n * 1000) / 1000;
 export const creditsLabel = (n: number) => `${n.toLocaleString("en-US", { maximumFractionDigits: 3 })} credit${n === 1 ? "" : "s"}`;
 
 export const scoringCredits = (companies: number) => (companies > 0 ? round3(companies * CREDIT_RATES.fitScorePerCompany) : 0);
-export const SCORING_RATE_TEXT = `${creditsLabel(CREDIT_RATES.fitScorePerCompany)} per company scored`;
+export const SCORING_RATE_TEXT = "Free";
 export const lookalikeCredits = (companies: number) => (companies > 0 ? round3(companies * CREDIT_RATES.lookalikePerCompany) : 0);
 export const LOOKALIKE_RATE_TEXT = `${creditsLabel(CREDIT_RATES.lookalikePerCompany)} per look-alike company found`;
+export const companyCredits = (companies: number) => (companies > 0 ? round3(companies * CREDIT_RATES.findCompanies) : 0);
+export const COMPANY_RATE_TEXT = `${creditsLabel(CREDIT_RATES.findCompanies)} per company`;
+export const MAX_FIND_COMPANIES = 10_000;
 export const peopleCredits = (companies: number) => (companies > 0 ? companies * CREDIT_RATES.peoplePerCompany : 0);
 export const PEOPLE_RATE_TEXT = `${creditsLabel(CREDIT_RATES.peoplePerCompany)} per company`;
 export const HIDDEN_RANK_COMPANIES = 100;
@@ -28,7 +31,7 @@ export const PREVIEW_COMPANIES = 25;
 export const FREE_LEADS_PER_COMPANY = 3;
 export const MAX_LEADS_PER_COMPANY = 10;
 
-export const FREE_PLAN = { credits: 250, previewAccounts: PREVIEW_COMPANIES, freeReveals: 10, seats: 1, discoverAccounts: 150 } as const;
+export const FREE_PLAN = { credits: 250, previewAccounts: PREVIEW_COMPANIES, freeReveals: 0, seats: 1, discoverAccounts: 150 } as const;
 
 export const CREDIT_PACK = { id: "pack_2500", name: "2,500 credits", credits: 2_500, priceUsd: 59, months: 12 } as const;
 
@@ -51,14 +54,15 @@ export type Feature =
   | "clientWorkspaces"
   | "perPersonLimits"
   | "sso"
-  | "creditPacks";
+  | "creditPacks"
+  | "contactReveal";
 
 export type PlanTier = {
   key: TierKey; name: string; monthlyUsd: number | null; annualUsd: number | null; credits: number | null;
   profiles: number | null; seats: number | null; features: Feature[]; highlight?: boolean; blurb: string; bestFor: string; inclusions: string[];
 };
 
-const STARTER: Feature[] = ["researchFields", "dataEnrichment", "csvExport", "perPersonLimits", "creditPacks"];
+const STARTER: Feature[] = ["contactReveal", "researchFields", "dataEnrichment", "csvExport", "perPersonLimits", "creditPacks"];
 const GROWTH: Feature[] = [...STARTER, "enrichColumn", "signals", "crmSync"];
 const ENTERPRISE: Feature[] = [...GROWTH, "clientWorkspaces", "sso"];
 
@@ -66,7 +70,7 @@ export const PLAN_TIERS: PlanTier[] = [
   {
     key: "free", name: "Free", monthlyUsd: 0, annualUsd: 0, credits: FREE_PLAN.credits, profiles: 1, seats: FREE_PLAN.seats, features: [],
     blurb: `See ${PREVIEW_COMPANIES} companies your database misses, with the reasons each one fits.`, bestFor: "Seeing what Harvin AI finds",
-    inclusions: ["Company Profile", `Discovery previews (${PREVIEW_COMPANIES} companies per search)`, `${FREE_PLAN.freeReveals} free contact reveals`, "No CSV export"],
+    inclusions: ["Company Profile", `Discovery previews (${PREVIEW_COMPANIES} companies per search)`, "No email or phone reveals", "No CSV export"],
   },
   {
     key: "starter", name: "Starter", monthlyUsd: 99, annualUsd: 79, credits: 5_000, profiles: 1, seats: null, features: STARTER,
@@ -104,15 +108,16 @@ export const FEATURE_LABEL: Record<Feature, string> = {
   perPersonLimits: "Per-person credit limits",
   sso: "SSO",
   creditPacks: "Credit packs",
+  contactReveal: "Email and phone reveals",
 };
 
 export const CREDIT_RULES_TEXT = [
-  "Finding companies is free.",
+  `Searching and previewing the top matching companies is free. Adding companies to a list uses ${creditsLabel(CREDIT_RATES.findCompanies)} per company added.`,
   `Finding people uses ${creditsLabel(CREDIT_RATES.peoplePerCompany)} per company where Harvin finds people, however many it finds there (up to ${FREE_LEADS_PER_COMPANY} per company on the Free plan and ${MAX_LEADS_PER_COMPANY} on paid plans). Nothing is charged for a company with no one found.`,
-  `Company Fit scoring is optional and uses ${creditsLabel(CREDIT_RATES.fitScorePerCompany)} per company scored.`,
+  "Company Fit scoring is free and runs on every list.",
   `A look-alike list (companies like one you pick) uses ${creditsLabel(CREDIT_RATES.lookalikePerCompany)} per company found. Previewing look-alikes before you start the list is free.`,
   `Premium filters: annual revenue, MAU, store count and funding stage use ${creditsLabel(CREDIT_RATES.deepField)} per company; category, business model and technologies columns use ${creditsLabel(CREDIT_RATES.standardField)}. Charged only when a value is found. Industry, employee size, headquarters and country are free.`,
-  `A work email found uses ${creditsLabel(CREDIT_RATES.verifiedEmail)} and a phone number ${creditsLabel(CREDIT_RATES.phone)}, only when found. Invalid contacts are refunded automatically.`,
+  `A work email found uses ${creditsLabel(CREDIT_RATES.verifiedEmail)} and a phone number ${creditsLabel(CREDIT_RATES.phone)}, only when found. Invalid contacts are refunded automatically. Emails and phone numbers are locked on the Free plan; upgrade to Starter or above to reveal them.`,
   `Exporting companies and people is free. Signal monitoring uses ${CREDIT_RATES.signalMonitorMonth} credits per account per month.`,
   "Monthly plan credits roll over for one month, then expire. Annual plans receive all credits up front. Credit packs last 12 months.",
 ];

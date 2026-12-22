@@ -9,6 +9,7 @@ import { useToast } from "@/components/enterprise/sdr/accounts/ui";
 import { prefetchDb, useDb } from "@/components/enterprise/data-building/shared";
 import Overview, { type OverviewResp } from "@/components/enterprise/data-building/overview";
 import Candidates from "@/components/enterprise/data-building/candidates";
+import PeopleTab from "@/components/enterprise/data-building/explore/people-tab";
 import ActiveTal from "@/components/enterprise/data-building/active-tal";
 import TalLeads from "@/components/enterprise/data-building/tal-leads";
 import Exclusions from "@/components/enterprise/data-building/exclusions";
@@ -26,12 +27,13 @@ import { DB_SECTIONS, dbPath, dbTabOfPath, legacyDbHref } from "@/lib/enterprise
 import { softPush } from "@/lib/enterprise/soft-nav";
 import { withBase } from "@/lib/base-path";
 
-export type Tab = "overview" | "builds" | "exclusions" | "activity" | "company" | "candidates" | "tal" | "leads";
+export type Tab = "overview" | "people" | "builds" | "exclusions" | "activity" | "company" | "candidates" | "tal" | "leads";
 
 type TabDef = { key: Tab; label: string };
 
 const BUILDING_TABS: TabDef[] = [
   { key: "overview", label: "Build" },
+  { key: "people", label: "People" },
   { key: "candidates", label: "Discover" },
   { key: "builds", label: "Lists" },
   { key: "exclusions", label: "Exclusions" },
@@ -70,6 +72,7 @@ export type Ctx = {
   createProfile: () => void;
   editProfile: (id: string) => void;
   headerSlot: HTMLElement | null;
+  headerLeft: HTMLElement | null;
 };
 
 export default function DataBuilding({ section = "building" }: { section?: "building" | "tal" }) {
@@ -90,6 +93,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
   const [version, setVersion] = useState(0);
   const [toast, say] = useToast();
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
+  const [headerLeft, setHeaderLeft] = useState<HTMLElement | null>(null);
   const ov = useDb<OverviewResp>(actor, { view: "overview" }, version);
 
   useEffect(() => { if (legacy) window.history.replaceState(null, "", withBase(legacyDbHref(new URLSearchParams(params.toString())))); }, [legacy, params]);
@@ -135,7 +139,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
     openUpload: () => start("enrich"),
     createProfile: () => start(),
     editProfile: (id) => push(new URLSearchParams({ edit: id }), dbPath("builds")),
-    headerSlot,
+    headerSlot, headerLeft,
   };
 
   const s = ov.data?.summary;
@@ -144,7 +148,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
   const focused = section === "building" && (mode === "start" || mode === "enrich" || mode === "generate" || mode === "company" || !!buildId || !!editId);
 
   return (
-    <div className="px-8 pt-2 pb-10 max-w-[1680px] @container">
+    <div className={cx("px-8 pt-2 max-w-[1680px] @container", sec && tab === "overview" && !focused ? "pb-4" : "pb-10")}>
       {section === "building" && mode === "start" && <JourneyPicker onPick={start} onBack={() => go("overview")} full />}
       {section === "building" && mode === "company" && <CompanyProfile ctx={ctx} first={welcome} onDone={() => go("overview")} onBack={() => go("overview")} onSkip={welcome ? () => go("overview") : undefined} />}
       {section === "building" && (mode === "enrich" || mode === "generate") && <BuildWizard ctx={ctx} journey={mode} fromRun={params.get("from") || ""} lookalike={params.get("lookalike") || ""} startLookalike={params.get("like") === "1"} uploadKind={params.get("kind") === "leads" ? "leads" : "accounts"} onExit={() => go("overview")} onStarted={(id) => push(new URLSearchParams({ build: id }), dbPath("overview"))} />}
@@ -153,10 +157,14 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
 
       {!focused && (
         <>
-          <header className="flex flex-wrap @min-[900px]:flex-nowrap items-start justify-between gap-x-6 gap-y-3 pt-2 mb-5">
+          <header className={cx("flex flex-wrap @min-[900px]:flex-nowrap justify-between gap-x-6 gap-y-3 pt-2", sec && tab === "overview" ? "items-center mb-4" : "items-start mb-5")}>
             <div className="min-w-0 flex-1">
-              <h1 className="text-[26px] leading-tight font-semibold tracking-tight text-slate-900">{heading.title}</h1>
-              <p className="text-[14px] text-slate-500 mt-1">{heading.sub}</p>
+              {sec && tab === "overview" ? <div ref={setHeaderLeft} className="flex min-h-[44px] items-center" /> : (
+                <>
+                  <h1 className="text-[26px] leading-tight font-semibold tracking-tight text-slate-900">{heading.title}</h1>
+                  <p className="text-[14px] text-slate-500 mt-1">{heading.sub}</p>
+                </>
+              )}
             </div>
             <div className="flex flex-wrap @min-[900px]:flex-nowrap items-center justify-end gap-3 shrink-0">
               <div ref={setHeaderSlot} className="flex flex-wrap items-center gap-2.5 empty:hidden" />
@@ -190,6 +198,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
           {tab === "exclusions" && <Exclusions ctx={ctx} />}
           {tab === "activity" && <ActivityTab ctx={ctx} />}
           {tab === "company" && <CompanyProfile ctx={ctx} embedded onDone={() => ctx.refresh()} onBack={() => go("overview")} />}
+          {tab === "people" && <PeopleTab ctx={ctx} />}
           {tab === "candidates" && <Candidates ctx={ctx} initialProfile={params.get("profile") || ""} />}
           {tab === "tal" && <ActiveTal ctx={ctx} />}
           {tab === "leads" && <TalLeads ctx={ctx} />}

@@ -8,7 +8,7 @@ import { cx } from "@/components/enterprise/head/kit";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { HARVIN_LOGO } from "@/lib/base-path";
-import { CREDIT_RATES, FREE_PLAN, LOOKALIKE_RATE_TEXT, PEOPLE_RATE_TEXT, PLAN_TIERS, SCORING_RATE_TEXT, creditsLabel } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, LOOKALIKE_RATE_TEXT, PEOPLE_RATE_TEXT, PLAN_TIERS, creditsLabel } from "@/lib/enterprise/pricing";
 import { ACCOUNT_FIELDS, DEEP_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
 
 type Group = { key: string; credits: number; name?: string };
@@ -350,16 +350,15 @@ function About() {
   const rate = (label: string, cost: string, note?: string) => ({ label, cost, note });
   const paid = [
     rate("Finding people", PEOPLE_RATE_TEXT, "Per company where Harvin finds people, however many it finds there. Nothing is charged when no one is found."),
-    rate("Verified email", creditsLabel(CREDIT_RATES.verifiedEmail), "Per email found. Nothing is charged when no email is found."),
-    rate("Phone number", creditsLabel(CREDIT_RATES.phone), "Per number found. Nothing is charged when no number is found."),
-    rate("Fit scoring", SCORING_RATE_TEXT),
+    rate("Verified email", creditsLabel(CREDIT_RATES.verifiedEmail), "Per email found. Nothing is charged when no email is found. Locked on the Free plan."),
+    rate("Phone number", creditsLabel(CREDIT_RATES.phone), "Per number found. Nothing is charged when no number is found. Locked on the Free plan."),
     rate("Look-alike companies", LOOKALIKE_RATE_TEXT),
     rate("Premium filters", "See the table below", "Per company, charged only when a value is found."),
     rate("Signal monitoring", `${creditsLabel(CREDIT_RATES.signalMonitorMonth)} per company per month`),
   ];
   const premium = ACCOUNT_FIELDS.filter((f) => f.premium).map((f) => ({ label: f.label, deep: (DEEP_KEYS as readonly string[]).includes(f.key), cost: premiumPrice(f.key) }))
     .sort((a, b) => Number(a.deep) - Number(b.deep) || a.label.localeCompare(b.label));
-  const free = ["Finding companies by industry", "Creating Target Profiles", "Exporting companies and people", "Previewing look-alike companies", `${FREE_PLAN.freeReveals} contact reveals on the Free plan`];
+  const free = ["Finding companies by industry", "Creating Target Profiles", "Exporting companies and people", "Previewing look-alike companies", "Company Fit scoring on every list"];
   return (
     <div className="space-y-8">
       <div className="rounded-2xl bg-slate-100 px-8 py-14 text-center">

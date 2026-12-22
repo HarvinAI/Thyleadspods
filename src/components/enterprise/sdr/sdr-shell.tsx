@@ -12,7 +12,7 @@ import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useModuleGate, useModules } from "@/lib/enterprise/use-modules";
 import { DATA_BUILDING_ONLY, navAllowed } from "@/lib/enterprise/modules";
-import { DB_SECTIONS, dbHref, dbSectionOf, navOrigin } from "@/lib/enterprise/db-nav";
+import { DB_SECTIONS, buildSubOf, dbHref, dbSectionOf, navOrigin } from "@/lib/enterprise/db-nav";
 import { useSidebar } from "@/lib/sidebar-context";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
@@ -30,7 +30,10 @@ type Item = { key: string; label: string; href: string; icon: LucideIcon; match:
 const ROLE_LABEL = DATA_BUILDING_ONLY ? "Member" : "SDR";
 const starts = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
 
-const DB_ITEMS: Item[] = DB_SECTIONS.map((s) => ({ key: `db-${s.tab}`, label: s.label, href: dbHref(s.tab), icon: s.icon, gate: "database", match: (p, q) => dbSectionOf(p, q) === s.tab }));
+const DB_ITEMS: Item[] = DB_SECTIONS.filter((s) => !s.navHidden).map((s) => ({
+  key: `db-${s.tab}`, label: s.label, href: dbHref(s.tab), icon: s.icon, gate: "database", match: (p, q) => dbSectionOf(p, q) === s.tab,
+  ...(s.subs ? { subs: s.subs.map((x) => ({ label: x.label, href: x.href, match: (_p: string, q: URLSearchParams) => buildSubOf(q) === x.key })) } : {}),
+}));
 
 const ALL_NAV: Item[] = [
   { key: "home", label: "Home", href: "/", icon: Home, match: (p) => p === "/" },

@@ -62,6 +62,22 @@ function profileOf(icp: FitIcp, ctx: FitContext): Profile {
   return p;
 }
 
+export function rankTerms(icp: FitIcp, ctx: FitContext, max = 16): string[] {
+  const best = new Map<string, { word: string; weight: number }>();
+  const add = (texts: Array<string | undefined>, factor: number) => {
+    const words = norm(texts.filter(Boolean).join(" ")).split(" ").filter((w) => w.length > 2 && !STOP.has(w));
+    const v = vec(words.map(stem));
+    for (const word of words) {
+      const k = stem(word);
+      const weight = (v.get(k) || 0) * factor + (WORDS.get(k) || 0) * 0.02;
+      if (weight > 0 && weight > (best.get(k)?.weight || 0)) best.set(k, { word, weight });
+    }
+  };
+  add([icp.customerProfile, icp.description, ...(icp.categories || []), ...(icp.industries || []), ctx.leadTargets], 1);
+  add([ctx.overview, ctx.products, ctx.pitch], 0.5);
+  return [...best.values()].sort((a, b) => b.weight - a.weight).slice(0, max).map((x) => x.word);
+}
+
 const B2B = /\b(b2b|enterprises?|businesses|saas|software|api|platform|corporates?|clients|workflow|automation|analytics|infrastructure|compliance|procurement|logistics)\b/;
 const B2C = /\b(consumers?|shoppers?|students?|patients?|families|parents|personal loans?|home loans?|retail investors|shop|stores?|outlets?|restaurants?)\b/;
 const AGENCY = /\b(agency|consult\w*|outsourc\w*|staffing|recruit\w*|freelanc\w*)\b/;

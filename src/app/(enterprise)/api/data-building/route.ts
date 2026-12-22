@@ -1365,6 +1365,7 @@ async function handleGet(req: NextRequest) {
       id: l.id, projectId: l.projectId, name: l.name, title: l.title, email: l.email, phone: l.phone, linkedin: l.linkedin,
       accountName: l.accountName, accountDomain: l.accountDomain, location: l.location || l.country, owner: l.owner, inTal: inTal(l),
       employees: universe.get(keyOf(l.projectId, l.accountDomain))?.row.employees || "",
+      industry: l.industry || "", source: l.source || "", addedAt: l.addedAt || null, status: l.status || "", statusAt: l.statusAt || null,
     });
     if (sp.get("all") === "1") return NextResponse.json({ items: unlocked(filtered, (l) => l.accountDomain, 0, 10000, true).map(leadOut), total: filtered.length });
     if (sp.get("format") === "csv") {

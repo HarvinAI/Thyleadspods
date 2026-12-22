@@ -28,6 +28,7 @@ export function UpgradeHost({ canBuy }: { canBuy: boolean }) {
         </div>
         <ul className="space-y-1.5 rounded-xl bg-slate-50 px-4 py-3 text-[13px] text-slate-600">
           <li>Every company and lead your searches find</li>
+          <li>Work emails and phone numbers for every lead</li>
           <li>Premium filters, data enrichment and CSV export</li>
           <li>Unlimited seats and monthly credits that roll over</li>
         </ul>

@@ -204,7 +204,7 @@ export default function PlansPanel({ onBack }: { onBack: () => void }) {
               )}
             </>
           ) : (
-            <p className="mt-1 text-[13px] text-slate-500">{free ? `Discovery previews of ${PREVIEW_COMPANIES} companies per search${w.freeReveals ? ` and ${w.freeReveals} free contact reveals left` : ""}. Choose a plan below to unlock full access.` : "Managed by the Harvin team."}</p>
+            <p className="mt-1 text-[13px] text-slate-500">{free ? `Discovery previews of ${PREVIEW_COMPANIES} companies per search. Emails and phone numbers are locked. Choose a plan below to unlock full access.` : "Managed by the Harvin team."}</p>
           )}
         </section>
 

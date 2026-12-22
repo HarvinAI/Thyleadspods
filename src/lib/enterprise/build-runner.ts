@@ -11,11 +11,11 @@ import { startFlow, jobStatus, jobResults, type LeadgenCompany, type LeadgenCont
 import { blitzFindLeads, blitzLeadsReady } from "@/lib/enterprise/blitz-leads";
 import { mergeAccounts, mergeLeads, leadKeyOf } from "@/lib/enterprise/build-import";
 import { ACCOUNT_FIELDS, defaultAccountKeys, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
-import { businessModels, buyerModelOf, fmtCompact, priorityFor, sellsToList, sellsToMismatch, sellsToSentence, STAFF_PCT_FLOOR, splitLocations, staffMinPct, withoutAny, type BuyerModel } from "@/lib/enterprise/data-building-rules";
+import { businessModels, buyerModelOf, fmtCompact, priorityFor, sellsToList, sellsToMismatch, sellsToSentence, splitLocations, staffMinPct, withoutAny, type BuyerModel } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
 import { contactKeyOf, refundCredits, reveal, revealedFor, spendUpTo, walletOf } from "@/lib/enterprise/reveal";
 import { scopeFor } from "@/lib/enterprise/credit-allocation";
-import { CREDIT_RATES, peopleCredits, FREE_LEADS_PER_COMPANY, FREE_PLAN, MAX_LEADS_PER_COMPANY, lookalikeCredits, scoringCredits } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, companyCredits, peopleCredits, FREE_LEADS_PER_COMPANY, FREE_PLAN, MAX_LEADS_PER_COMPANY, lookalikeCredits, scoringCredits } from "@/lib/enterprise/pricing";
 import { isFreePlan } from "@/lib/enterprise/free-plan";
 import { hasUnlimitedLookalikes } from "@/lib/enterprise/unlimited-lookalike";
 import { isLlmLive, llm } from "@/lib/onboarding/llm";
@@ -91,6 +91,7 @@ type Icp = {
   technologies?: string[]; businessModel?: string; fundingStages?: string[]; titles?: string[]; mauMin?: number | null; mauMax?: number | null;
   storesMin?: number | null; storesMax?: number | null; categories?: string[]; leadLocations?: string[]; leadsPerAccount?: number; fallbacks?: Record<string, string[]>;
   lookalike?: { domain: string; name?: string; terms?: string[]; edits?: FingerprintEdits; removed?: string[] };
+  maxCompanies?: number;
 };
 
 export function roleGroups(titles: string[] | undefined): string {
@@ -416,13 +417,31 @@ async function markTried(runId: string, domains: string[], keys: string[]) {
 
 const RESEARCH_KEY = "research";
 
+const capOf = (run: Run) => (typeof run.icp?.maxCompanies === "number" && run.icp.maxCompanies > 0 ? run.icp.maxCompanies : null);
+const capLeft = (run: Run) => { const cap = capOf(run); return cap === null ? Infinity : Math.max(0, cap - (run.counts.discovered || 0)); };
+const capLimit = (run: Run, limit: number) => Math.max(1, Math.min(limit, capLeft(run)));
+
+async function chargeRows(run: Run, n: number): Promise<number> {
+  if (n <= 0 || !CREDIT_RATES.findCompanies) return n;
+  const want = companyCredits(n);
+  const got = await spendUpTo(run.companyId, want, run.actor || "", { feature: "Lists", action: "Companies added", description: run.name });
+  const covered = Math.max(0, Math.min(n, Math.floor(got / CREDIT_RATES.findCompanies + 1e-6)));
+  const paid = companyCredits(covered);
+  if (got - paid > 0.0005) await refundCredits(run.companyId, 0, Math.round((got - paid) * 1000) / 1000, run.actor || "");
+  run.counts.companiesBilled = (run.counts.companiesBilled || 0) + covered;
+  run.counts.companyCredits = (run.counts.companyCredits || 0) + paid;
+  run.counts.creditsUsed = (run.counts.creditsUsed || 0) + paid;
+  return covered;
+}
+
 export async function keepDiscovering(run: Run): Promise<boolean> {
   if (!(await stillLive(run.id))) return false;
+  if (capLeft(run) <= 0) return false;
   const found = run.counts.discovered || 0;
   if (await unlimitedLookalike(run)) return true;
   if (await isFreePlan(run.companyId)) return found < FREE_PLAN.discoverAccounts;
   if (found >= BACKGROUND_TARGET + DISCOVER_BATCH * Math.max(0, (run.batchesRequested || 1) - 1)) return false;
-  return !run.scoring || (await walletOf(run.companyId, run.actor || "")).balance >= 1;
+  return !run.scoring || !CREDIT_RATES.fitScorePerCompany || (await walletOf(run.companyId, run.actor || "")).balance >= 1;
 }
 
 export async function shortMessageFor(run: Run, n: number): Promise<string> {
@@ -442,7 +461,7 @@ export async function chargePremium(run: Run, accts: AcctDoc[]) {
     if (a.excluded) continue;
     const paid = new Set(a.premiumCharged || []);
     if (typeof a.score === "number" && !paid.has(RESEARCH_KEY)) {
-      if (free) { a.premiumCharged = [...(a.premiumCharged || []), RESEARCH_KEY]; touched.add(a); }
+      if (free || !CREDIT_RATES.fitScorePerCompany) { a.premiumCharged = [...(a.premiumCharged || []), RESEARCH_KEY]; touched.add(a); }
       else newlyScored.push(a);
     }
     for (const key of PREMIUM_KEYS) {
@@ -729,6 +748,7 @@ async function enrichEmails(run: Run, t: Task, kind: "email" | "phone" = "email"
     const name = l.input.full_name || `${l.input.first_name || ""} ${l.input.last_name || ""}`.trim();
     const input = { linkedin: l.input.linkedin_url || l.enriched.linkedin_url || "", name, company: l.input.company_name || "", domain: l.accountDomain || l.input.company_domain || "", title: l.input.job_title || "" };
     const r = await reveal({ companyId: run.companyId, actor: run.actor, projectId: run.projectId, kind, input, wait: 0, origin: "list" });
+    if (r.status === "locked") { stop = true; return; }
     if (r.status === "no_credits") { stop = true; run.counts.creditsShort = (run.counts.creditsShort || 0) + 1; return; }
     if (r.status === "pending") {
       const key = contactKeyOf(input);
@@ -844,7 +864,7 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
     const known = (await BuildAccount.distinct("domain", { runId: run.id })).map(String).filter(Boolean).slice(0, 50000);
     const first = (run.batches || 1) === 1 && !run.discoverState && (run.counts.discovered || 0) === 0;
     const room = await isFreePlan(run.companyId) ? Math.max(1, FREE_PLAN.discoverAccounts - (run.counts.discovered || 0)) : DISCOVER_BATCH;
-    const limit = Math.max(1, Math.min(room, testLimits().discover_limit ?? (first ? FIRST_CHUNK : DISCOVER_BATCH)));
+    const limit = capLimit(run, Math.max(1, Math.min(room, testLimits().discover_limit ?? (first ? FIRST_CHUNK : DISCOVER_BATCH))));
     return {
       flow: "discover",
       body: {
@@ -898,7 +918,7 @@ async function placeBatch(run: Run, t: Task) {
   const offset = Number(state.solrOffset) || 0;
   const first = offset === 0 && (run.counts.discovered || 0) === 0;
   const room = await isFreePlan(run.companyId) ? Math.max(1, FREE_PLAN.discoverAccounts - (run.counts.discovered || 0)) : DISCOVER_BATCH;
-  const limit = Math.max(1, Math.min(room, testLimits().discover_limit ?? (first ? FIRST_CHUNK : DISCOVER_BATCH)));
+  const limit = capLimit(run, Math.max(1, Math.min(room, testLimits().discover_limit ?? (first ? FIRST_CHUNK : DISCOVER_BATCH))));
   t.attempts += 1;
   const criteria = criteriaFrom(run.icp as unknown as IcpLike);
   criteria.excludeJunk = true;
@@ -951,11 +971,11 @@ async function lookalikeBatch(run: Run, t: Task) {
   const first = offset === 0 && (run.counts.discovered || 0) === 0;
   const room = !(await unlimitedLookalike(run)) && await isFreePlan(run.companyId) ? Math.max(1, FREE_PLAN.discoverAccounts - (run.counts.discovered || 0)) : DISCOVER_BATCH;
   const quota = Math.max(1, Math.min(room, testLimits().discover_limit ?? (first ? FIRST_CHUNK : run.scoring ? CHUNK : DISCOVER_BATCH)));
-  const limit = run.scoring ? quota : Math.max(1, Math.min(LOOKALIKE_STEP, quota - taken));
+  const limit = capLimit(run, run.scoring ? quota : Math.max(1, Math.min(LOOKALIKE_STEP, quota - taken)));
   t.attempts += 1;
   let found: Awaited<ReturnType<typeof findLookalikes>>;
   try {
-    found = await findLookalikes(seed, { offset, limit, companyId: run.companyId, ...lookalikeGeo(run.icp), staffIn: countryCodesOf(withoutAny(run.icp.staffLocations)), staffMinPct: staffMinPct(run.icp.staffMinPct), staffOrHq: includedLocations(run.icp).length === 0, avoidStaffIn: countryCodesOf(withoutAny(run.icp.excludeStaffLocations)), avoidStaffMinPct: staffMinPct(run.icp.staffMinPct), sizeMin: run.icp.sizeMin ?? null, sizeMax: run.icp.sizeMax ?? null });
+    found = await findLookalikes(seed, { offset, limit, companyId: run.companyId, ...lookalikeGeo(run.icp), staffIn: countryCodesOf(withoutAny(run.icp.staffLocations)), staffMinPct: staffMinPct(run.icp.staffMinPct), avoidStaffIn: countryCodesOf(withoutAny(run.icp.excludeStaffLocations)), avoidStaffMinPct: staffMinPct(run.icp.staffMinPct), sizeMin: run.icp.sizeMin ?? null, sizeMax: run.icp.sizeMax ?? null });
   } catch (e) {
     t.error = e instanceof Error ? e.message : String(e);
     if (t.attempts >= 3) { t.status = "error"; t.endedAt = new Date(); run.errors.push(`fresh: ${t.error}`); }
@@ -1182,14 +1202,6 @@ function hqInside(a: AcctDoc, f: DomainFacts | undefined, countries: string[], p
   return (!!cc && countries.includes(cc)) || places.some((p) => p.cities.some((c) => norm(c) && text.includes(` ${norm(c)} `)));
 }
 
-function workforceIn(run: Run, a: AcctDoc, f: DomainFacts | undefined): boolean {
-  const codes = countryCodesOf(withoutAny(run.icp?.staffLocations));
-  if (!codes.length) return false;
-  const own = countryCode(String(a.input.country || a.enriched.country || a.input.location || a.enriched.location || "").split(",").pop()?.trim() || "");
-  const known: DomainFacts | { staff: string[]; hq: string } | undefined = f || (own ? { staff: [], hq: own } : undefined);
-  return staffMatches(codes, known, staffMinPct(run.icp?.staffMinPct), false);
-}
-
 function gateIncludedPlaces(run: Run, accts: AcctDoc[], facts: Map<string, DomainFacts>, names: string[]): string[] {
   const { countries, places } = geographyOf(names);
   if (places.length === 0) return [];
@@ -1197,8 +1209,8 @@ function gateIncludedPlaces(run: Run, accts: AcctDoc[], facts: Map<string, Domai
   for (const a of accts) {
     if (a.excluded) continue;
     const f = facts.get(a.domain);
-    if (hqInside(a, f, countries, places) || workforceIn(run, a, f)) continue;
-    a.excluded = countryCodesOf(withoutAny(run.icp?.staffLocations)).length ? `Not located in ${names.join(" or ")}, and the workforce is not in ${withoutAny(run.icp?.staffLocations).join(" or ")}` : `Company is not located in ${names.join(" or ")}`;
+    if (hqInside(a, f, countries, places)) continue;
+    a.excluded = `Company is not located in ${names.join(" or ")}`;
     a.passed = false;
     out.push(a.domain);
   }
@@ -1233,8 +1245,6 @@ function gateWorkforce(run: Run, accts: AcctDoc[], facts: Map<string, DomainFact
   const outCodes = countryCodesOf(outNames);
   if (run.journey !== "generate" || (codes.length === 0 && outCodes.length === 0)) return [];
   const min = staffMinPct(run.icp?.staffMinPct);
-  const inc = geographyOf(includedLocations(run.icp));
-  const orHq = includedLocations(run.icp).length === 0;
   const out: string[] = [];
   for (const a of accts) {
     if (a.excluded) continue;
@@ -1247,13 +1257,8 @@ function gateWorkforce(run: Run, accts: AcctDoc[], facts: Map<string, DomainFact
       out.push(a.domain);
       continue;
     }
-    if (!codes.length || staffMatches(codes, known, min, orHq)) continue;
-    if (!orHq && hqInside(a, f, inc.countries, inc.places)) continue;
-    if (orHq && own && codes.includes(own)) continue;
-    const where = names.join(" or ");
-    a.excluded = orHq
-      ? `Not headquartered in ${where}, and ${min > STAFF_PCT_FLOOR ? `less than ${min}% of the workforce is` : "the workforce is not"} there`
-      : `Not located in ${includedLocations(run.icp).join(" or ")}, and ${min > STAFF_PCT_FLOOR ? `less than ${min}% of the workforce is` : "the workforce is not"} in ${where}`;
+    if (staffMatches(codes, f, min)) continue;
+    a.excluded = `Fewer than ${min}% of the workforce is known to be in ${names.join(" or ")}`;
     a.passed = false;
     out.push(a.domain);
   }
@@ -1296,12 +1301,21 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
     const before = new Set((await BuildAccount.find({ runId: run.id }).select("domain").lean<Array<{ domain: string }>>()).map((a) => a.domain));
     const all = new Map<string, LeadgenCompany>();
     for (const c of [...companies, ...results]) { const d = normalizeDomain(c.domain || ""); if (d) all.set(d, { ...(all.get(d) || {}), ...c }); }
-    const docs: AcctDoc[] = [];
+    let docs: AcctDoc[] = [];
     for (const [d, c] of all) {
       if (isJunkDomain(d)) continue;
       const a: AcctDoc = { domain: d, name: cleanCompanyName(String(c.company_name || "")) || d, input: { company_name: String(c.company_name || ""), domain: d }, enriched: {}, estimated: {}, score: null, passed: null, contactStatus: "", leadSearched: false, excluded: "", source: "discovered", confidence: "", reason: "" };
       applyCompany(a, c, run);
       docs.push(a);
+    }
+    const cap = capOf(run);
+    if (cap !== null) {
+      let added = docs.filter((a) => !before.has(a.domain)).slice(0, Math.max(0, cap - before.size));
+      if (!lookalikeOf(run)) added = added.slice(0, await chargeRows(run, added.length));
+      const keep = new Set(added.map((a) => a.domain));
+      docs = docs.filter((a) => before.has(a.domain) || keep.has(a.domain));
+      const allowed = new Set(docs.map((a) => a.domain));
+      results = results.filter((c) => allowed.has(normalizeDomain(c.domain || "")));
     }
     const facts = await indexFacts(docs);
     if (wantAcct(run, "annual_revenue")) revenueFrom(docs, facts);

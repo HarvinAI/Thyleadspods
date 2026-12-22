@@ -3,6 +3,7 @@ import { logAudit } from "@/lib/enterprise/audit-log";
 import { enterpriseActor } from "@/lib/enterprise/enterprise";
 import { contactKeyOf, flagContact, reveal, revealedFor, walletOf, type RevealInput, type RevealKind } from "@/lib/enterprise/reveal";
 import { saveRevealToWorkspace } from "@/lib/enterprise/reveal-store";
+import { UPGRADE_CODE } from "@/lib/enterprise/upgrade-event";
 
 export const dynamic = "force-dynamic";
 
@@ -34,5 +35,6 @@ export async function POST(req: NextRequest) {
   if (result.status === "revealed" && result.value && projectId) {
     await saveRevealToWorkspace(me.companyId, projectId, kind, input, result.value).catch(() => undefined);
   }
+  if (result.status === "locked") return NextResponse.json({ ...result, error: result.message, code: UPGRADE_CODE, key: contactKeyOf(input) }, { status: 402 });
   return NextResponse.json({ ...result, key: contactKeyOf(input) }, { status: result.status === "error" ? 400 : 200 });
 }

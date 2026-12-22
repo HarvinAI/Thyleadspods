@@ -26,7 +26,7 @@ import { ACCOUNT_CORE, ACCOUNT_ENRICH, PERSON_CONTACT, PERSON_CORE, PERSON_PROFI
 import { walletOf } from "@/lib/enterprise/reveal";
 import { freeGate, isFreePlan, requireFeature, tierFor, upgradeRequired } from "@/lib/enterprise/free-plan";
 import { UPGRADE_CODE } from "@/lib/enterprise/upgrade-event";
-import { FREE_LEADS_PER_COMPANY, FREE_PLAN, MAX_LEADS_PER_COMPANY, PREVIEW_COMPANIES, tierOfKey } from "@/lib/enterprise/pricing";
+import { FREE_LEADS_PER_COMPANY, FREE_PLAN, MAX_FIND_COMPANIES, MAX_LEADS_PER_COMPANY, PREVIEW_COMPANIES, companyCredits, tierOfKey } from "@/lib/enterprise/pricing";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import { seniorityOf } from "@/lib/enterprise/inbound/fields";
 import { moreMatcher, moreOptions } from "@/lib/enterprise/lead-more-filters";
@@ -196,7 +196,7 @@ function runOut(r: RunDoc, workspace: string) {
   return {
     id: r.id, name: r.name, saved: (r as { saved?: boolean }).saved !== false, favorite: !!(r as { favorite?: boolean }).favorite, journey: r.journey, status: r.status, stages: currentStages(r.journey, r.stages as Array<{ key: string; label: string; detail?: string }>).map((st) => (st.key === "score" && r.journey === "generate" && !r.scoring ? { ...st, label: "Preparing the results" } : st)), counts: { ...(r.counts || {}), failedSteps: (r.tasks || []).filter((t) => t.status === "error").length }, estimateMinutes: r.estimateMinutes,
     message: (r.message || "").replace(/^(\d[\d,]*) steps? could not finish; results include everything else\.$/, (_, n: string) => `${n} research step${n === "1" ? "" : "s"} could not finish, so some values are still empty. Everything else is ready. Click Retry to run them again.`), errors: (r.errors || []).slice(-5), createdAt: iso(r.createdAt), startedAt: iso(r.startedAt), finishedAt: iso(r.finishedAt),
-    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", stoppedByUser: !!(r as { stoppedByUser?: boolean }).stoppedByUser, leadMode: r.leadMode || "", followUp: r.followUp || [], columnsOnly: (r.tasks || []).some((t) => !!t.columns?.length) && !(r.tasks || []).some((t) => !t.columns?.length && (t.status === "pending" || t.status === "running")), fields: r.fields || {}, forCompany: String((r.context as { companyName?: string } | undefined)?.companyName || ""), forCompanyId: String((r.context as { companyProfileId?: string } | undefined)?.companyProfileId || "own"),
+    icp: r.icp, context: r.context, uploads: r.uploads, scoring: r.scoring, actorName: r.actorName, workspace, projectId: r.projectId, addedToTal: r.addedToTal || 0, profileId: r.profileId || "", stoppedByUser: !!(r as { stoppedByUser?: boolean }).stoppedByUser, leadMode: r.leadMode || "", followUp: r.followUp || [], columnsOnly: (r.tasks || []).some((t) => !!t.columns?.length) && !(r.tasks || []).some((t) => !t.columns?.length && (t.status === "pending" || t.status === "running")), columnJob: columnJobOf(r), fields: r.fields || {}, forCompany: String((r.context as { companyName?: string } | undefined)?.companyName || ""), forCompanyId: String((r.context as { companyProfileId?: string } | undefined)?.companyProfileId || "own"),
     batches: { total: (r.tasks || []).length, done: (r.tasks || []).filter((t) => t.status === "done" || t.status === "error").length },
     discover: r.journey === "generate" ? { batch: r.batches || 1, exhausted: !!r.discoverExhausted, totalMatches: r.discoverTotal || 0, size: DISCOVER_BATCH } : null,
   };
@@ -259,6 +259,23 @@ async function buildLeadsCsv(run: RunDoc, actor: string, rows: CsvLead[], accoun
     return cellsOf(cols, rec);
   });
   return new NextResponse(csvOf(headOf(cols), body), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${fileName}"`, "X-Export-Count": String(exportable.length), "X-Export-Total": String(rows.length) } });
+}
+
+function columnJobOf(r: { status?: string; tasks?: Array<{ columns?: string[]; status: string; domains?: string[] }> }) {
+  if (r.status !== "queued" && r.status !== "running") return null;
+  const tasks = r.tasks || [];
+  if (tasks.some((t) => !t.columns?.length && (t.status === "pending" || t.status === "running"))) return null;
+  const last = [...tasks].reverse().find((t) => t.columns?.length);
+  if (!last) return null;
+  const sig = [...(last.columns || [])].sort().join(",");
+  const job = tasks.filter((t) => [...(t.columns || [])].sort().join(",") === sig);
+  const size = (t: { domains?: string[] }) => t.domains?.length || 0;
+  const total = new Set(job.flatMap((t) => t.domains || [])).size;
+  const all = job.reduce((n, t) => n + size(t), 0);
+  const finished = job.filter((t) => t.status === "done" || t.status === "error").reduce((n, t) => n + size(t), 0);
+  const pct = all ? Math.round((finished / all) * 100) : 0;
+  const labels = (last.columns || []).map((k) => ENRICH_COLUMNS.find((c) => c.key === k)?.label || ACCOUNT_FIELDS.find((f) => f.key === k)?.label || k);
+  return { labels, total, pct, finishing: job.every((t) => t.status === "done" || t.status === "error") };
 }
 
 export async function GET(req: NextRequest) {
@@ -702,6 +719,7 @@ async function handlePost(req: NextRequest) {
       mauMin: num(icpIn.mauMin), mauMax: num(icpIn.mauMax), storesMin: num(icpIn.storesMin), storesMax: num(icpIn.storesMax), leadLocations: list(icpIn.leadLocations, 30), leadsPerAccount: leadsPerAccount({ leadsPerAccount: num(icpIn.leadsPerAccount) ?? undefined }, peopleCap),
       businessModel: "", titles: list(icpIn.titles, 25), categories: list(icpIn.categories, 20),
       ...(lookalikeIn(icpIn.lookalike) ? { lookalike: lookalikeIn(icpIn.lookalike)! } : {}),
+      ...(journey === "generate" && !lookalikeIn(icpIn.lookalike) && num(body.maxCompanies) ? { maxCompanies: Math.max(1, Math.min(MAX_FIND_COMPANIES, Math.round(num(body.maxCompanies) || 0))) } : {}),
     };
     const fieldsIn = (body.fields || {}) as Record<string, unknown>;
     const customFields = (Array.isArray(body.customFields) ? (body.customFields as Array<Record<string, unknown>>) : []).map((f) => ({ label: str(f.label, 60) })).filter((f) => f.label).slice(0, 10).map((f) => ({ key: customKey(f.label), label: f.label }));
@@ -736,6 +754,12 @@ async function handlePost(req: NextRequest) {
     if (journey === "generate") {
       if (icp.industries.length === 0 && !icp.lookalike) return bad("Pick at least one target industry or a lookalike company.");
       if (icp.lookalike && (await isFreePlan(m.companyId))) return NextResponse.json({ error: "Look-alike search isn't included on the free plan. Upgrade your plan to find companies like your best customers.", code: UPGRADE_CODE }, { status: 402 });
+      if (icp.maxCompanies) {
+        if (await isFreePlan(m.companyId)) icp.maxCompanies = Math.min(icp.maxCompanies, FREE_PLAN.discoverAccounts);
+        const cost = companyCredits(icp.maxCompanies);
+        const { balance } = await walletOf(m.companyId, m.email);
+        if (balance < cost) return NextResponse.json({ error: `Adding ${icp.maxCompanies.toLocaleString()} companies uses ${cost.toLocaleString()} credits and you have ${Math.floor(balance).toLocaleString()}. Pick fewer companies or add credits.`, code: "insufficient_credits", need: cost, balance: Math.floor(balance) }, { status: 402 });
+      }
       const need = premiumCreditsNeeded(fields.accounts);
       if (need > 0) {
         const { balance } = await walletOf(m.companyId, m.email);
@@ -754,8 +778,6 @@ async function handlePost(req: NextRequest) {
     if (forId !== "own" && !chosen) return bad("That company profile no longer exists. Pick another one.");
     const saved = chosen || await BuildContext.findOne({ companyId: m.companyId }).lean<ProfileRow | null>();
     const context = { ...ctxOf(saved), ...(chosen ? { companyProfileId: forId, companyName: String(chosen.name || ""), domain: String(chosen.domain || "") } : {}) };
-    const willScore = journey === "generate" ? body.scoring === true : scoringOn;
-    if (!context.overview && willScore) return bad(chosen ? `Fill in what ${chosen.name || "this company"} does in its Company Profile first.` : "Fill in your customer profile first. Harvin uses it for every list.");
     if (!context.sellsTo) {
       const picked = sellsToOf(body.sellsTo);
       if (!picked) return bad(`Tell us who ${chosen ? chosen.name || "this company" : "your company"} sells to: businesses (B2B), consumer brands (B2C) or both.`);
@@ -813,7 +835,7 @@ async function handlePost(req: NextRequest) {
 
     const id = `bld_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     const leadMode = journey === "enrich" ? (body.leadMode === "selected" && scoringOn ? "selected" : body.leadMode === "none" ? "none" : "all") : body.leadMode === "selected" ? "selected" : "";
-    const scoring = journey === "generate" ? body.scoring === true : scoringOn;
+    const scoring = scoringOn && !!context.overview;
     if (icp.mauMin != null && icp.mauMax != null && icp.mauMin > icp.mauMax) return bad("MAU minimum is larger than the maximum.");
     const linkedinGaps = leadDocs.filter((l) => !(l.input as Record<string, string>).linkedin_url).length;
     const accountsTotal = new Set([...acctDocs.map((a) => a.domain as string), ...leadDocs.map((l) => l.accountDomain as string).filter(Boolean)]).size;
