@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ChevronDown, ListChecks } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
-import IcpForm, { type IcpDraft } from "@/components/enterprise/data-building/icp-form";
+import IcpForm, { type IcpDraft, type LookalikePick } from "@/components/enterprise/data-building/icp-form";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { useRuns } from "@/components/enterprise/data-building/builds-list";
 import CompanySearch from "@/components/enterprise/data-building/explore/company-search";
@@ -64,14 +64,13 @@ function ListPicker({ actor, version, value, onChange }: { actor: string; versio
   );
 }
 
-export default function Explore({ ctx, icp, onIcp, errors, lookalikeSeed, startLookalike, hideModeSwitch, onBuildLookalike, profileId, onFind, finding }: {
+export default function Explore({ ctx, icp, onIcp, errors, openDomain = "", onBuildLookalike, lookalikeLocked, profileId, onFind, finding }: {
   ctx: Ctx; icp: IcpDraft; onIcp: (v: IcpDraft) => void; errors: Record<string, string>;
-  lookalikeSeed?: string; startLookalike?: boolean; hideModeSwitch?: boolean;
-  onBuildLookalike: (c: { domain: string; name: string; industry: string }) => void;
+  openDomain?: string; onBuildLookalike: (pick: LookalikePick) => void; lookalikeLocked: boolean;
   profileId: string; onFind: (count: number) => void; finding: boolean;
 }) {
   const [sideOpen, setSideOpen] = useState(true);
-  const [company, setCompany] = useState<{ domain: string; name: string } | null>(null);
+  const [company, setCompany] = useState<{ domain: string; name: string } | null>(openDomain ? { domain: openDomain, name: "" } : null);
   const [scope, setScope] = useState<Scope>("all");
   const [listId, setListId] = useState("");
   const [counts, setCounts] = useState<Counts | null>(null);
@@ -90,6 +89,8 @@ export default function Explore({ ctx, icp, onIcp, errors, lookalikeSeed, startL
   const changeIcp = (v: IcpDraft) => { onIcp(v); if (company && v.industries.length) setCompany(null); };
   const keepCounts = useCallback((c: Counts | null, loading: boolean) => { setCounting(loading); if (c || !loading) setCounts(c); }, []);
 
+  const filtered = icp.sizeMin != null || icp.sizeMax != null || icp.criteria.length > 0 || [icp.locations, icp.excludeLocations, icp.staffLocations, icp.excludeStaffLocations].some((l) => l.length > 0);
+
   const missing = !!company && !counts;
   const countKey = missing ? JSON.stringify({ icp, profileId, listId: scope === "saved" ? listId : "" }) : "";
   useEffect(() => {
@@ -104,22 +105,22 @@ export default function Explore({ ctx, icp, onIcp, errors, lookalikeSeed, startL
 
   return (
     <div className="@container">
-      <IcpForm variant="targeting" value={icp} onChange={changeIcp} errors={errors} actor={ctx.actor} lookalikeSeed={lookalikeSeed} startLookalike={startLookalike} hideModeSwitch={hideModeSwitch}
-        hideSide={!sideOpen && !startLookalike} hideIndustries={!startLookalike && scope === "saved"} stickySide
-        sideHead={startLookalike ? <></> : (
+      <IcpForm variant="targeting" value={icp} onChange={changeIcp} errors={errors} actor={ctx.actor} hideModeSwitch
+        hideSide={!sideOpen} hideIndustries={scope === "saved"} stickySide
+        sideHead={(
           <div className="space-y-3">
             <ScopeSwitch value={scope} onChange={changeScope} counts={counts} loading={counting && !company} />
             {scope === "saved" && <ListPicker actor={ctx.actor} version={ctx.version} value={listId} onChange={(id) => { setListId(id); setCompany(null); }} />}
           </div>
         )}
-        sideTop={startLookalike || scope === "saved" ? undefined : (
+        sideTop={scope === "saved" ? undefined : (
           <div className="space-y-4">
             <CompanySearch actor={ctx.actor} value={company} onPick={pickCompany} onClear={() => setCompany(null)} />
           </div>
         )}
         main={company ? (
           <CompanyPanel actor={ctx.actor} domain={company.domain} fallbackName={company.name} layout="page" filtersHidden={!sideOpen} onToggleFilters={() => setSideOpen((o) => !o)} icp={icp} profileId={profileId} onClose={() => setCompany(null)}
-            onOpenCompany={(r: Row) => openCompany(r)} onUseLookalike={onBuildLookalike} />
+            onOpenCompany={(r: Row) => openCompany(r)} onBuildLookalike={onBuildLookalike} building={finding} locked={lookalikeLocked} filtered={filtered} />
         ) : undefined}
         results={(onReset) => (
           <IndustryResults actor={ctx.actor} icp={icp} scope={scope} listId={scope === "saved" ? listId : ""} profileId={profileId} compact={sideOpen}
@@ -130,7 +131,7 @@ export default function Explore({ ctx, icp, onIcp, errors, lookalikeSeed, startL
       {drawer && (
         <Drawer onClose={close}>
           <CompanyPanel key={drawer.domain} actor={ctx.actor} domain={drawer.domain} fallbackName={drawer.name} layout="drawer" icp={icp} profileId={profileId} onClose={close}
-            onOpenCompany={(r) => openCompany(r)} onUseLookalike={(c) => { close(); onBuildLookalike(c); }} />
+            onOpenCompany={(r) => openCompany(r)} onBuildLookalike={onBuildLookalike} building={finding} locked={lookalikeLocked} filtered={filtered} />
         </Drawer>
       )}
     </div>

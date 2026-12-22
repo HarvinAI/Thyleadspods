@@ -2,8 +2,7 @@
 
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
-import { Archive, BadgeCheck, Building2, FileUp, Search, ShieldBan, Target, UserCheck, UserMinus, Users, XCircle, ListPlus } from "lucide-react";
-import { CREDIT_RATES, creditsLabel } from "@/lib/enterprise/pricing";
+import { Archive, BadgeCheck, FileUp, Search, ShieldBan, Target, UserCheck, UserMinus, Users, XCircle, ListPlus } from "lucide-react";
 import { GlideTabs } from "@/components/ui/motion";
 import BuildWizard from "@/components/enterprise/data-building/build-wizard";
 import { GhostBtn, Modal } from "@/components/enterprise/sdr/accounts/ui";
@@ -52,16 +51,15 @@ export function CapacityModal({ used, limit, onClose }: { used: number; limit: n
   );
 }
 
-type Choice = "scratch" | "lookalike" | "upload";
+type Choice = "scratch" | "upload";
 
 const CHOICES: Array<{ key: Choice; icon: React.ComponentType<{ size?: number }>; title: string; note: string }> = [
   { key: "scratch", icon: Search, title: "Find companies", note: "Pick industries, company size and location." },
-  { key: "lookalike", icon: Building2, title: "Look-alike list", note: `Start from a company you know. ${creditsLabel(CREDIT_RATES.lookalikePerCompany)} per company found; the preview is free.` },
   { key: "upload", icon: FileUp, title: "Enrich a list", note: "Bring your own companies or people. Harvin fills the gaps and finds decision makers." },
 ];
 
 export const BUILD_CHOICES = CHOICES;
-export const choiceOf = (v: string | null): Choice => (v === "lookalike" || v === "upload" ? v : "scratch");
+export const choiceOf = (v: string | null): Choice => (v === "upload" ? v : "scratch");
 
 function BuildStart({ ctx }: { ctx: Ctx }) {
   const params = useSearchParams();
@@ -77,10 +75,10 @@ function BuildStart({ ctx }: { ctx: Ctx }) {
           {choice !== "scratch" && <p className="mt-0.5 text-[12.5px] text-slate-500">{cur.note}</p>}
         </div>, ctx.headerLeft)}
       <div className="md:hidden">
-        <GlideTabs label="How to build the list" size="sm" value={choice === "lookalike" ? "scratch" : choice} onChange={setChoice}
-          options={CHOICES.filter((c) => c.key !== "lookalike").map((c) => ({ key: c.key, label: c.title, icon: c.icon, title: c.note }))} />
+        <GlideTabs label="How to build the list" size="sm" value={choice} onChange={setChoice}
+          options={CHOICES.map((c) => ({ key: c.key, label: c.title, icon: c.icon, title: c.note }))} />
       </div>
-      <BuildWizard key={`${choice}:${seed}`} ctx={ctx} embedded pickerSlot={ctx.headerSlot} journey={choice === "upload" ? "enrich" : "generate"} startLookalike={choice === "lookalike"} lookalike={choice === "lookalike" ? seed : ""}
+      <BuildWizard key={`${choice}:${seed}`} ctx={ctx} embedded pickerSlot={ctx.headerSlot} journey={choice === "upload" ? "enrich" : "generate"} openDomain={seed}
         onExit={() => setChoice("scratch")} onStarted={(id) => ctx.go("overview", { build: id })} />
     </section>
   );

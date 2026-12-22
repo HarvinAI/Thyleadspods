@@ -21,7 +21,7 @@ export default function PeopleTab({ ctx }: { ctx: Ctx }) {
         <Drawer onClose={close}>
           {open.kind === "company"
             ? <CompanyPanel key={open.domain} actor={ctx.actor} domain={open.domain} fallbackName={open.name} layout="drawer" onClose={close}
-                onOpenCompany={(r) => openCompany(r)} onUseLookalike={(c) => { close(); ctx.go("overview", { how: "lookalike", lookalike: c.domain }); }} />
+                onOpenCompany={(r) => openCompany(r)} />
             : <PersonPanel actor={ctx.actor} lead={open.lead} onClose={close} onOpenCompany={openCompany} />}
         </Drawer>
       )}

@@ -5,18 +5,18 @@ import { GlideTabs } from "@/components/ui/motion";
 import UploadColumns from "@/components/enterprise/data-building/upload-columns";
 import { withBase } from "@/lib/base-path";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, ChevronDown, Loader2, Lock, Plus, Search } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Loader2, Plus, Search } from "lucide-react";
 import CompanyAvatar from "@/components/company-avatar";
 import { cx } from "@/components/enterprise/head/kit";
 import { useDb, type Base, type Summary } from "@/components/enterprise/data-building/shared";
-import IcpForm, { CRITERION_ADDON, EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile, targetingErrors, withFreeCriteria, type IcpDraft } from "@/components/enterprise/data-building/icp-form";
+import IcpForm, { CRITERION_ADDON, EMPTY_ICP, Section, TitlesField, cleanDraft, draftFromProfile, targetingErrors, withFreeCriteria, type IcpDraft, type LookalikePick } from "@/components/enterprise/data-building/icp-form";
 import SheetCard, { ACCT_PREFIX, canonicalRows, coverage, fieldsFor, uploadProblems, type SheetUpload } from "@/components/enterprise/data-building/column-mapper";
 import { markWelcomeSeen, welcomeSeen } from "@/components/enterprise/onboarding/get-started";
 import CompanyProfile, { NewCompany, SellsToPicker, useCompanyContext, type CompanyProfileRow } from "@/components/enterprise/data-building/company-profile";
 import { sellsToOf } from "@/lib/enterprise/data-building-rules";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 import { ACCOUNT_FIELDS, DEFAULT_TITLES, LEAD_FIELDS, estimateMinutes, normDomain, premiumPrice, resolveColumn } from "@/lib/enterprise/build-fields";
-import { FREE_LEADS_PER_COMPANY, creditsLabel, LOOKALIKE_RATE_TEXT, MAX_LEADS_PER_COMPANY, PEOPLE_RATE_TEXT, peopleCredits } from "@/lib/enterprise/pricing";
+import { FREE_LEADS_PER_COMPANY, creditsLabel, MAX_LEADS_PER_COMPANY, PEOPLE_RATE_TEXT, peopleCredits } from "@/lib/enterprise/pricing";
 
 const LEAD_PROFILE = LEAD_FIELDS.filter((f) => f.profile);
 const ACCOUNT_PROFILE = ACCOUNT_FIELDS.filter((f) => f.profile);
@@ -68,7 +68,7 @@ function SecondaryButton({ children, onClick }: { children: ReactNode; onClick: 
   return <button type="button" onClick={onClick} className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-md border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50">{children}</button>;
 }
 
-export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = "", startLookalike = false, uploadKind: initialKind = "accounts", embedded = false, pickerSlot = null, onExit, onStarted }: { ctx: Ctx; journey: "enrich" | "generate"; fromRun?: string; lookalike?: string; startLookalike?: boolean; uploadKind?: "accounts" | "leads"; embedded?: boolean; pickerSlot?: HTMLElement | null; onExit: () => void; onStarted: (id: string) => void }) {
+export default function BuildWizard({ ctx, journey, fromRun = "", openDomain = "", uploadKind: initialKind = "accounts", embedded = false, pickerSlot = null, onExit, onStarted }: { ctx: Ctx; journey: "enrich" | "generate"; fromRun?: string; openDomain?: string; uploadKind?: "accounts" | "leads"; embedded?: boolean; pickerSlot?: HTMLElement | null; onExit: () => void; onStarted: (id: string) => void }) {
   const [step, setStep] = useState(0);
   const [icp, setIcp] = useState<IcpDraft>(journey === "generate" ? { ...EMPTY_ICP, criteria: [] } : EMPTY_ICP);
   const [accounts, setAccounts] = useState<SheetUpload | null>(null);
@@ -184,7 +184,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
   const estimate = estimateMinutes({ journey, accounts: allAccounts, leadSearchAccounts: Math.min(400, journey === "generate" ? 400 : findsLeads ? allAccounts : 0), linkedinGaps: liGaps + emailGaps + phoneGaps, scoring });
   const credNote = journey === "enrich"
     ? [creditCap + researchCap > 0 ? `Uses up to ${(creditCap + researchCap).toLocaleString()} credits.` : "", enrichCreditNote, scoring ? "Fit scoring is free." : ""].filter(Boolean).join(" ")
-    : [icp.lookalike ? `Look-alikes use ${LOOKALIKE_RATE_TEXT}.` : "Finding companies is free.", scoring ? "Every company gets a free fit score." : "", addons.length ? `Premium filters (${addonLabels.join(", ")}) use credits per company where a value is found.` : ""].filter(Boolean).join(" ");
+    : ["Finding companies is free.", scoring ? "Every company gets a free fit score." : "", addons.length ? `Premium filters (${addonLabels.join(", ")}) use credits per company where a value is found.` : ""].filter(Boolean).join(" ");
   const footNote = `${credNote} About ${estimate < 60 ? `${estimate} minutes` : `${Math.round(estimate / 6) / 10} hours`}, in the background.${health.down ? " The enrichment service isn't responding, so it starts once it's back." : health.busy ? " The enrichment service is busy, so it may start a little later." : ""}`;
 
   function validate(key: Step["key"]): boolean {
@@ -219,9 +219,15 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
     if (r?.ok) { ctx.refresh(); onStarted(runId); }
   }
 
-  async function submit(maxCompanies?: number) {
+  async function submit(maxCompanies?: number, pick?: LookalikePick) {
+    const target = pick ? cleanDraft(withFreeCriteria({ ...icp, name: `Companies like ${pick.name || pick.domain}`.slice(0, 120), lookalike: pick, industries: pick.industry ? [pick.industry] : [], customerProfile: pick.profile || "" })) : final;
+    if (pick) {
+      const e = targetingErrors(withFreeCriteria({ ...icp, lookalike: pick }));
+      setErrors(e);
+      if (Object.keys(e).length) { ctx.say(false, Object.values(e)[0]); return; }
+    }
     if (runId) { setStep(steps.length - 1); return; }
-    for (let i = 0; i <= submitAt; i++) if (!validate(steps[i].key)) { setStep(i); return; }
+    if (!pick) for (let i = 0; i <= submitAt; i++) if (!validate(steps[i].key)) { setStep(i); return; }
     if (needSellsTo && !pickedSellsTo) { ctx.say(false, `Select who ${forProfile?.own ? "your" : `${forProfile?.name || "this company"}'s`} customers are at the top of this page.`); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     setBusy(true);
     const mapOut = (u: SheetUpload | null, kind: "accounts" | "leads") => u ? {
@@ -230,7 +236,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
       missing: (kind === "accounts" ? acctCov : leadCov).filter((c) => c.pct < 100).map((c) => c.label),
     } : null;
     const body = journey === "generate"
-      ? { journey, scoring, leadMode: "selected", profileId: final.profileId, icp: { ...final, titles: [], description: final.customerProfile, leadLocations: [], leadsPerAccount: perAccount }, ...(addons.length ? { fields: { accounts: [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...addons], leads: [] } } : {}), profileFields: { leads: [], accounts: [] } }
+      ? { journey, scoring, leadMode: "selected", profileId: target.profileId, icp: { ...target, titles: [], description: target.customerProfile, leadLocations: [], leadsPerAccount: perAccount }, ...(addons.length ? { fields: { accounts: [...ACCOUNT_FIELDS.filter((f) => !f.optional).map((f) => f.key), ...addons], leads: [] } } : {}), profileFields: { leads: [], accounts: [] } }
       : {
         journey, scoring, profileId: "", leadMode: noPeople ? "none" : scoring ? leadMode : "all",
         icp: { titles: noPeople ? [] : titles, leadLocations: leadCodes, leadsPerAccount: perAccount },
@@ -277,7 +283,6 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
     </Section>
   );
   const isLast = step === submitAt;
-  const lookalikeLocked = !!company.plan.free && journey === "generate" && (startLookalike || !!icp.lookalike);
   const nextLabel = isLast
     ? journey === "generate" ? "Find companies" : noPeople ? (skipLeads ? "Score companies" : "Start enrichment") : pickMode ? (runId ? "Back to company picker" : "Score companies") : "Start enrichment"
     : "Continue";
@@ -369,11 +374,11 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
 
         {cur === "target" && (journey === "generate" && embedded ? (
           <Explore ctx={ctx} icp={icp} onIcp={setIcp} errors={errors}
-            lookalikeSeed={lookalike} startLookalike={startLookalike} hideModeSwitch profileId={forProfile?.id || "own"}
+            openDomain={openDomain} profileId={forProfile?.id || "own"}
             onFind={(n) => void submit(n)} finding={busy}
-            onBuildLookalike={(c) => ctx.go("overview", { how: "lookalike", lookalike: c.domain })} />
+            onBuildLookalike={(p) => void submit(undefined, p)} lookalikeLocked={!!company.plan.free} />
         ) : (
-          <IcpForm variant="targeting" value={icp} onChange={setIcp} errors={errors} actor={ctx.actor} lookalikeSeed={journey === "generate" ? lookalike : ""} startLookalike={journey === "generate" && startLookalike} hideModeSwitch={embedded} />
+          <IcpForm variant="targeting" value={icp} onChange={setIcp} errors={errors} actor={ctx.actor} hideModeSwitch />
         ))}
 
         {cur === "pick" && runId && (journey === "generate"
@@ -395,15 +400,13 @@ export default function BuildWizard({ ctx, journey, fromRun = "", lookalike = ""
           </>
         )}
 
-        {cur !== "pick" && cur !== "leads" && !(cur === "target" && journey === "generate" && embedded && !startLookalike) && (
+        {cur !== "pick" && cur !== "leads" && !(cur === "target" && journey === "generate" && embedded) && (
           <div className={cx("flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200", embedded && "pr-14")}>
             {step === 0 ? (embedded ? <span /> : <SecondaryButton onClick={onExit}>Cancel</SecondaryButton>) : <SecondaryButton onClick={() => setStep(step - 1)}><ArrowLeft size={14} />Back</SecondaryButton>}
             {isLast && !runId && !(embedded && journey === "generate") && <span className="text-[12.5px] text-slate-500 mr-auto ml-1 max-w-[640px]">{footNote}</span>}
             <span className="inline-flex items-center gap-2">
               {cur === "titles" && <SecondaryButton onClick={() => { setSkipLeads(true); setErrors({}); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Skip finding people</SecondaryButton>}
-              {lookalikeLocked
-                ? <PrimaryButton onClick={() => requestUpgrade("Look-alike lists aren't included on the free plan. Upgrade your plan to build a list of companies like this one.")} busy={false}><Lock size={14} />{nextLabel}</PrimaryButton>
-                : <PrimaryButton onClick={isLast ? () => void submit() : () => goTo(step + 1)} busy={busy}>{nextLabel}</PrimaryButton>}
+              <PrimaryButton onClick={isLast ? () => void submit() : () => goTo(step + 1)} busy={busy}>{nextLabel}</PrimaryButton>
             </span>
           </div>
         )}

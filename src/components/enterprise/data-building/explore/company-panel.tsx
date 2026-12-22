@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, Building, Cpu, FileText, Loader2, RefreshCw, Link2, MapPin, Network, PanelLeftClose, PanelLeftOpen, Tags, Users, X } from "lucide-react";
+import { Building, ListPlus, Lock, Cpu, FileText, Loader2, RefreshCw, Link2, MapPin, Network, PanelLeftClose, PanelLeftOpen, Tags, Users, X } from "lucide-react";
 import { TableLoading } from "@/components/enterprise/table-loading";
 import CompanyAvatar from "@/components/company-avatar";
 import { Card, cx } from "@/components/enterprise/head/kit";
 import { LinkedInLink } from "@/components/enterprise/data-building/shared";
 import CompanyPeopleCard from "@/components/enterprise/data-building/explore/company-people-card";
 import CompanyTable, { ScoreSelect } from "@/components/enterprise/data-building/explore/company-table";
+import type { LookalikePick } from "@/components/enterprise/data-building/icp-form";
+import { CREDIT_RATES, creditsLabel } from "@/lib/enterprise/pricing";
+import { requestUpgrade } from "@/lib/enterprise/upgrade-event";
 import { knownTechLogo } from "@/lib/techscan/tech-icons";
 import { n, scoreOf, seedRatings, useCompany, useLookalikes, useSeedRatings, useSeedScores, scanTech, scannedTech, type Row, type TechItem } from "@/components/enterprise/data-building/explore/api";
 
@@ -128,9 +131,9 @@ function LookalikeList({ actor, rows, onOpen }: { actor: string; rows: Row[]; on
   );
 }
 
-export default function CompanyPanel({ actor, domain, fallbackName, layout, icp, profileId, onClose, onOpenCompany, onUseLookalike, filtersHidden, onToggleFilters }: {
+export default function CompanyPanel({ actor, domain, fallbackName, layout, icp, profileId, onClose, onOpenCompany, onBuildLookalike, building, locked, filtered, filtersHidden, onToggleFilters }: {
   actor: string; domain: string; fallbackName?: string; layout: "page" | "drawer"; icp?: unknown; profileId?: string; onClose?: () => void; filtersHidden?: boolean; onToggleFilters?: () => void;
-  onOpenCompany: (r: Row) => void; onUseLookalike?: (c: { domain: string; name: string; industry: string }) => void;
+  onOpenCompany: (r: Row) => void; onBuildLookalike?: (pick: LookalikePick) => void; building?: boolean; locked?: boolean; filtered?: boolean;
 }) {
   const resp = useCompany(actor, domain);
   const like = useLookalikes(actor, domain);
@@ -143,6 +146,10 @@ export default function CompanyPanel({ actor, domain, fallbackName, layout, icp,
   const likeScored = useSeedScores(actor, likeDomains, icp, profileId);
   const ranked = like ? [...like.companies].sort((a, b) => (scoreOf(b.domain)?.score ?? -1) - (scoreOf(a.domain)?.score ?? -1)) : [];
   const page = layout === "page";
+  const build = () => {
+    if (locked) { requestUpgrade("Look-alike lists aren't included on the free plan. Upgrade your plan to build a list of companies like this one."); return; }
+    if (like?.pick) onBuildLookalike?.({ ...like.pick, name: like.pick.name || name });
+  };
   const name = c?.name || fallbackName || domain;
   const about = (c ? c.about || c.siteDescription : "") || like?.knownFor || "";
   const hq = c ? [c.hq.city, c.hq.state, c.hq.country].filter(Boolean).join(", ") : "";
@@ -234,12 +241,13 @@ export default function CompanyPanel({ actor, domain, fallbackName, layout, icp,
         )}
 
         <Card title={`Look-alikes${like && like.total ? ` (${n(like.total)})` : ""}`} icon={<Network size={17} className={iconCls} />}
-          action={onUseLookalike && c && like && like.companies.length > 0 ? (
-            <button type="button" onClick={() => onUseLookalike({ domain: c.domain, name, industry: c.industry })}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50">
-              Build a look-alike list<ArrowRight size={13} />
+          action={onBuildLookalike && like?.pick && like.companies.length > 0 ? (
+            <button type="button" onClick={build} disabled={building}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[var(--primary)] text-white text-[12.5px] font-semibold whitespace-nowrap hover:opacity-90 disabled:opacity-60">
+              {building ? <Loader2 size={13} className="animate-spin" /> : locked ? <Lock size={13} /> : <ListPlus size={14} />}{building ? "Starting your list" : "Build a look-alike list"}
             </button>
           ) : undefined}>
+          {onBuildLookalike && like && like.companies.length > 0 && <p className="-mt-1 mb-3 text-[12.5px] text-slate-500">{`A list uses ${creditsLabel(CREDIT_RATES.lookalikePerCompany)} per company found.${filtered ? " Your filters apply to the list, not to this preview." : ""}`}</p>}
           {!like || !likeScored ? <TableLoading rows={4} label={`Finding companies like ${name}`} />
             : like.error ? <p className="text-[13px] text-slate-500">Look-alikes for {name} aren&apos;t available right now. Try again later.</p>
             : like.companies.length === 0 ? <p className="text-[13px] text-slate-500">No look-alikes found yet.</p>

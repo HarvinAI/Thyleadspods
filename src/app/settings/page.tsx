@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ShieldCheck, Loader2, Check, AlertTriangle, KeyRound, Mail, User as UserIcon, Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import SystemNoticeControl from "@/components/system-notice-control";
 
 
 type Security = {
@@ -134,6 +135,8 @@ export default function SettingsPage() {
         <h1 className="text-[22px] font-bold text-slate-900">Settings</h1>
         <p className="text-[13px] text-slate-500 mt-0.5">Your account and how you sign in to it.</p>
       </div>
+
+      {user?.role === "superadmin" && <SystemNoticeControl actor={user.email} />}
 
       {error && (
         <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-red-50 border border-red-100 text-red-600 text-[13px]">

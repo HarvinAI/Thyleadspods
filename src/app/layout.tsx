@@ -11,6 +11,7 @@ import { SoftphoneProvider } from "@/lib/softphone-context";
 import AppShell from "@/components/app-shell";
 import GoogleOAuthWrapper from "@/components/google-oauth-wrapper";
 import MobileBlocker from "@/components/mobile-blocker";
+import SystemNoticeBanner from "@/components/system-notice-banner";
 import ChunkReloadGuard from "@/components/chunk-reload-guard";
 import { THEME_BOOT } from "@/lib/theme-boot";
 
@@ -56,6 +57,7 @@ export default function RootLayout({
       <body className="h-full flex overflow-clip">
         <ChunkReloadGuard />
         <MobileBlocker />
+        <SystemNoticeBanner />
         <GoogleOAuthWrapper>
         <AuthProvider>
           <PodProvider>

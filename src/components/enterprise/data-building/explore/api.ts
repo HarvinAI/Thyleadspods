@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CompanyCard, CompanyDetail } from "@/lib/enterprise/company-people";
 import type { Rating } from "@/lib/models/company-rating";
+import type { LookalikePick } from "@/components/enterprise/data-building/icp-form";
 
 export type { CompanyCard, CompanyDetail, Rating };
 
@@ -82,7 +83,7 @@ export function useCompany(actor: string, domain: string) {
   return state.domain === domain ? state.data : null;
 }
 
-export type Lookalikes = { companies: Row[]; total: number; knownFor?: string; businessModel?: string; offerings?: string[]; buyers?: string[]; error?: string };
+export type Lookalikes = { companies: Row[]; total: number; knownFor?: string; businessModel?: string; offerings?: string[]; buyers?: string[]; error?: string; pick?: LookalikePick };
 const lookalikes = new Map<string, Promise<Lookalikes>>();
 
 export function useLookalikes(actor: string, domain: string) {
@@ -95,12 +96,12 @@ export function useLookalikes(actor: string, domain: string) {
     if (!p) {
       p = fetch(`/api/data-building/lookalike?${new URLSearchParams({ actor, profileDomain: key })}`, { cache: "no-store" })
         .then(async (r) => {
-          const j = await r.json().catch(() => ({})) as { error?: string; hit?: { similar?: Array<{ name: string; domain: string; industry: string; country: string; employees: number | null; linkedin: string; match?: number; reason?: string }>; similarTotal?: number; knownFor?: string; businessModel?: string; offerings?: string[]; buyers?: string[] } };
+          const j = await r.json().catch(() => ({})) as { error?: string; hit?: LookalikePick };
           if (!r.ok || !j.hit) return { companies: [], total: 0, error: j.error || "Couldn't find look-alikes for this company." };
           const h = j.hit;
           return {
-            companies: (h.similar || []).map((c) => ({ name: c.name, domain: c.domain, linkedin: c.linkedin, industry: c.industry, employees: c.employees, country: c.country, match: c.match, reason: c.reason })),
-            total: h.similarTotal || (h.similar || []).length, knownFor: h.knownFor, businessModel: h.businessModel, offerings: h.offerings, buyers: h.buyers,
+            companies: (h.similar || []).map((c) => ({ name: c.name, domain: c.domain, linkedin: c.linkedin || "", industry: c.industry, employees: c.employees, country: c.country, match: c.match, reason: c.reason })),
+            total: h.similarTotal || (h.similar || []).length, knownFor: h.knownFor, businessModel: h.businessModel, offerings: h.offerings, buyers: h.buyers, pick: h,
           };
         })
         .catch(() => ({ companies: [], total: 0, error: "Couldn't find look-alikes for this company." }));
