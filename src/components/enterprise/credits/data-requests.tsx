@@ -154,7 +154,7 @@ export default function DataRequests({ actor }: { actor: string }) {
                     <span className="w-px h-9 bg-slate-200" />
                     <span className="w-14 text-[13px] text-slate-600">{shortDate(r.date)}</span>
                     <span title={r.by}><Avatar name={r.by} size={30} /></span>
-                    <RowMenu label={r.name} items={[{ label: "Open list", icon: <ExternalLink size={14} />, href: `/data-building/build?saved=1&list=${encodeURIComponent(r.id)}` }]} />
+                    <RowMenu label={r.name} items={[{ label: "Open list", icon: <ExternalLink size={14} />, href: `/data-building/lists?list=${encodeURIComponent(r.id)}` }]} />
                   </div>
                 </li>
               )) : (data.rows as RevealRow[]).map((r) => (

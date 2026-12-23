@@ -9,7 +9,7 @@ import { useToast } from "@/components/enterprise/sdr/accounts/ui";
 import { prefetchDb, useDb } from "@/components/enterprise/data-building/shared";
 import Overview, { type OverviewResp } from "@/components/enterprise/data-building/overview";
 import Candidates from "@/components/enterprise/data-building/candidates";
-import PeopleTab from "@/components/enterprise/data-building/explore/people-tab";
+import ListsTab from "@/components/enterprise/data-building/lists-tab";
 import ActiveTal from "@/components/enterprise/data-building/active-tal";
 import TalLeads from "@/components/enterprise/data-building/tal-leads";
 import Exclusions from "@/components/enterprise/data-building/exclusions";
@@ -32,9 +32,8 @@ type TabDef = { key: Tab; label: string };
 
 const BUILDING_TABS: TabDef[] = [
   { key: "overview", label: "Build" },
-  { key: "people", label: "People" },
   { key: "candidates", label: "Discover" },
-  { key: "builds", label: "List" },
+  { key: "builds", label: "Lists" },
   { key: "exclusions", label: "Exclusions" },
   { key: "activity", label: "Activity" },
   { key: "company", label: "Company Profile" },
@@ -81,8 +80,8 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
   const pathname = usePathname() || "/data-building";
   const params = useSearchParams();
   const tabs = section === "tal" ? TAL_TABS : BUILDING_TABS;
-  const listsHome = section === "building" && (dbTabOfPath(pathname) === "builds" || !!params.get("build")) && !params.get("edit") && !params.get("mode");
-  const raw = section === "tal" ? params.get("tab") || "" : listsHome ? "overview" : dbTabOfPath(pathname);
+  const oldList = section === "building" && !params.get("mode") && !params.get("edit") ? params.get("build") || "" : "";
+  const raw = section === "tal" ? params.get("tab") || "" : dbTabOfPath(pathname);
   const legacy = section === "building" && !raw;
   const tab = (tabs.some((t) => t.key === raw) ? raw : tabs[0].key) as Tab;
   const mode = params.get("mode") || "";
@@ -98,7 +97,10 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
 
   useEffect(() => { if (legacy) window.history.replaceState(null, "", withBase(legacyDbHref(new URLSearchParams(params.toString())))); }, [legacy, params]);
 
-  useEffect(() => { if (listsHome) window.history.replaceState(null, "", withBase(dbHref("overview", { saved: "1", list: buildId }))); }, [listsHome, buildId]);
+  useEffect(() => { if (oldList) window.history.replaceState(null, "", withBase(dbHref("builds", { list: oldList }))); }, [oldList]);
+
+  const oldPeople = section === "building" && /\/people\/?$/.test(pathname);
+  useEffect(() => { if (oldPeople) window.history.replaceState(null, "", withBase(dbHref("builds", { view: "people" }))); }, [oldPeople]);
 
   useEffect(() => { prefetchRuns(actor); }, [actor]);
 
@@ -149,20 +151,21 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
   const heading = sec ? { title: sec.label, sub: sec.sub } : TITLE[section];
   const focused = section === "building" && (mode === "start" || mode === "enrich" || mode === "generate" || mode === "company" || !!editId);
 
-  const wide = !!sec && tab === "overview" && !focused && params.get("how") !== "upload";
+  const board = !!sec && (tab === "overview" || tab === "builds") && !focused;
+  const wide = board && params.get("how") !== "upload";
 
   return (
-    <div className={cx("pt-2 @container", wide ? "px-4" : "px-8 max-w-[1680px]", sec && tab === "overview" && !focused ? "pb-4" : "pb-10")}>
+    <div className={cx("pt-2 @container", wide ? "px-4" : "px-8 max-w-[1680px]", board ? "pb-4" : "pb-10")}>
       {section === "building" && mode === "start" && <JourneyPicker onPick={start} onBack={() => go("overview")} full />}
       {section === "building" && mode === "company" && <CompanyProfile ctx={ctx} first={welcome} onDone={() => go("overview")} onBack={() => go("overview")} onSkip={welcome ? () => go("overview") : undefined} />}
-      {section === "building" && (mode === "enrich" || mode === "generate") && <BuildWizard ctx={ctx} journey={mode} fromRun={params.get("from") || ""} uploadKind={params.get("kind") === "leads" ? "leads" : "accounts"} onExit={() => go("overview")} onStarted={(id) => go("overview", { saved: "1", list: id })} />}
-      {section === "building" && editId && !mode && <ProfileEditor ctx={ctx} id={editId} onExit={() => go("overview", { saved: "1" })} />}
+      {section === "building" && (mode === "enrich" || mode === "generate") && <BuildWizard ctx={ctx} journey={mode} fromRun={params.get("from") || ""} uploadKind={params.get("kind") === "leads" ? "leads" : "accounts"} onExit={() => go("overview")} onStarted={(id) => go("builds", { list: id })} />}
+      {section === "building" && editId && !mode && <ProfileEditor ctx={ctx} id={editId} onExit={() => go("builds")} />}
 
       {!focused && (
         <>
-          <header className={cx("flex flex-wrap @min-[900px]:flex-nowrap justify-between gap-x-6 gap-y-3", wide ? "items-center mb-2" : sec && tab === "overview" ? "pt-2 items-center mb-4" : "pt-2 items-start mb-5")}>
+          <header className={cx("flex flex-wrap @min-[900px]:flex-nowrap justify-between gap-x-6 gap-y-3", wide ? "items-center mb-2" : board ? "pt-2 items-center mb-4" : "pt-2 items-start mb-5")}>
             <div className="min-w-0 flex-1">
-              {sec && tab === "overview" ? <div ref={setHeaderLeft} className="flex min-h-[44px] items-center" /> : (
+              {board ? <div ref={setHeaderLeft} className="flex min-h-[44px] items-center" /> : (
                 <>
                   <h1 className="text-[26px] leading-tight font-semibold tracking-tight text-slate-900">{heading.title}</h1>
                   <p className="text-[14px] text-slate-500 mt-1">{heading.sub}</p>
@@ -197,10 +200,10 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
           )}
 
           {tab === "overview" && <Overview ctx={ctx} data={ov.data} loading={ov.loading && !ov.data} error={ov.error} onStart={start} />}
+          {tab === "builds" && !editId && !mode && <ListsTab ctx={ctx} />}
           {tab === "exclusions" && <Exclusions ctx={ctx} />}
           {tab === "activity" && <ActivityTab ctx={ctx} />}
           {tab === "company" && <CompanyProfile ctx={ctx} embedded onDone={() => ctx.refresh()} onBack={() => go("overview")} />}
-          {tab === "people" && <PeopleTab ctx={ctx} />}
           {tab === "candidates" && <Candidates ctx={ctx} initialProfile={params.get("profile") || ""} />}
           {tab === "tal" && <ActiveTal ctx={ctx} />}
           {tab === "leads" && <TalLeads ctx={ctx} />}

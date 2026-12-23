@@ -3,9 +3,9 @@ import { connectDB } from "@/lib/mongodb";
 import Watchlist from "@/lib/models/watchlist";
 import { sdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
-import { normalizeScanDomain } from "@/lib/techscan";
 import { extensionCors, extensionEmail } from "@/lib/extension-auth";
-import { capturedOf, inScope, listTypeOf, parseType, scopeFilter, wlCount, wlName, type WlDoc, type WlType } from "@/app/(enterprise)/api/sdr/watchlists/shared";
+import { itemOf, liKey } from "@/app/(enterprise)/api/sdr/watchlists/entries";
+import { capturedOf, inScope, listTypeOf, parseType, scopeFilter, wlCount, wlName, type WlDoc } from "@/app/(enterprise)/api/sdr/watchlists/shared";
 
 export const dynamic = "force-dynamic";
 
@@ -14,37 +14,6 @@ export function OPTIONS(req: NextRequest) {
 }
 
 const cut = (v: unknown, n = 300) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
-
-function liKey(url: string): string {
-  const m = String(url || "").match(/linkedin\.com\/in\/([^/?#]+)/i);
-  return m ? decodeURIComponent(m[1]).toLowerCase() : "";
-}
-
-function itemOf(type: WlType, raw: Record<string, unknown>): { key: string; data: Record<string, unknown> } | null {
-  if (type === "people") {
-    const key = liKey(String(raw.linkedin || ""));
-    if (!key) return null;
-    const domain = cut(raw.companyDomain, 200);
-    return {
-      key,
-      data: {
-        linkedin: `https://www.linkedin.com/in/${encodeURIComponent(key)}/`, name: cut(raw.name, 160), headline: cut(raw.headline), title: cut(raw.title, 200),
-        company: cut(raw.company, 200), companyDomain: domain ? normalizeScanDomain(domain) : "", companyLinkedin: cut(raw.companyLinkedin, 300),
-        location: cut(raw.location, 200), email: cut(raw.email, 200), phone: cut(raw.phone, 60), photo: /^https:\/\//i.test(String(raw.photo || "")) ? cut(raw.photo, 600) : "",
-      },
-    };
-  }
-  const domain = raw.domain ? normalizeScanDomain(String(raw.domain)) : "";
-  if (!domain || !domain.includes(".")) return null;
-  const tech = Array.isArray(raw.tech) ? Array.from(new Set(raw.tech.map((t) => cut(t, 80)).filter(Boolean))).slice(0, 300) : [];
-  return {
-    key: domain,
-    data: {
-      name: cut(raw.name, 200), knownFor: cut(raw.knownFor, 600), category: cut(raw.category, 120), subCategory: cut(raw.subCategory, 120),
-      businessModel: cut(raw.businessModel, 120), appPresence: cut(raw.appPresence, 120), offlineStores: cut(raw.offlineStores, 120), region: cut(raw.region, 120), tech,
-    },
-  };
-}
 
 export async function POST(req: NextRequest) {
   const cors = extensionCors(req);
@@ -55,7 +24,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({})) as { action?: string; type?: string; id?: string; name?: string; item?: Record<string, unknown> };
   const type = parseType(body.type);
   if (!type) return NextResponse.json({ error: "Unknown watchlist type." }, { status: 400, headers: cors });
-  const item = body.item && typeof body.item === "object" ? itemOf(type, body.item) : null;
+  const item = body.item && typeof body.item === "object" && (type !== "people" || liKey(String(body.item.linkedin || ""))) ? itemOf(type, body.item) : null;
 
   await connectDB();
   if (body.action === "list") {

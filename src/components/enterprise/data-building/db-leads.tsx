@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ChevronDown, Download, Search, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { ChevronDown, Download, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
+import { PANE_HEIGHT } from "@/components/enterprise/data-building/dropdown";
+import { WatchAdd, type WatchPerson } from "@/components/enterprise/data-building/watchlist-button";
 import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Pager } from "@/components/enterprise/sdr/accounts/ui";
@@ -29,7 +31,11 @@ export function useSideOpen() {
   return [open, setOpen] as const;
 }
 
-export default function DbLeads({ ctx, onOpenPerson, onOpenCompany, selected }: { ctx: Ctx; onOpenPerson?: (l: Lead) => void; onOpenCompany?: (c: { domain: string; name: string }) => void; selected?: string }) {
+export const personOf = (l: Lead): WatchPerson => ({ name: l.name, title: l.title, company: l.accountName, companyDomain: l.accountDomain, location: l.location, linkedin: l.linkedin, email: l.email, phone: l.phone, photo: l.photo });
+
+export const peopleQuery = (extra: Record<string, string | number>): Record<string, string | number> => ({ view: "dbleads", segment: "all", q: "", contact: "", sort: "", page: 1, per: 25, build: "", ...extra });
+
+export default function DbLeads({ title, lists = "", side, ctx, onOpenPerson, onOpenCompany, selected }: { title?: string; lists?: string; side?: ReactNode; ctx: Ctx; onOpenPerson?: (l: Lead) => void; onOpenCompany?: (c: { domain: string; name: string }) => void; selected?: string }) {
   const cw = useColumnWidths("discover-people");
   const [segment, setSegment] = useState<"all" | "new">("all");
   const [q, setQ] = useState("");
@@ -45,11 +51,14 @@ export default function DbLeads({ ctx, onOpenPerson, onOpenCompany, selected }: 
   const [per, setPer] = useState(25);
   const [picked, setPicked] = useState<Map<string, Lead>>(new Map());
   const [build, setBuild] = useState("");
+  const [seenLists, setSeenLists] = useState(lists);
+  if (seenLists !== lists) { setSeenLists(lists); setPage(1); setPicked(new Map()); }
   const [allBusy, setAllBusy] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const creditExport = useCreditExport(ctx.actor, ctx.say);
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
-  const query: Record<string, string | number> = { view: "dbleads", segment, q: debQ, contact, sort, page, per, build, ...lf, f: fParam };
+  const query: Record<string, string | number> = peopleQuery({ segment, q: debQ, contact, sort, page, per, build, ...(lists ? { lists } : {}), ...lf, ...(fParam ? { f: fParam } : {}) });
+  const Toggle = sideOpen ? PanelLeftClose : PanelLeftOpen;
   const { data, loading, error } = useDb<Resp>(ctx.actor, query, ctx.version);
   const extraCols = data?.extraColumns || [];
   const extraShown = extraCols;
@@ -94,30 +103,40 @@ export default function DbLeads({ ctx, onOpenPerson, onOpenCompany, selected }: 
       {creditExport.modal}
       {error && <p className="mb-4 rounded-md border border-rose-200 bg-rose-50 px-4 py-2.5 text-[13px] text-rose-700">{error}</p>}
 
-      <div className="flex flex-col lg:flex-row lg:items-start gap-4">
+      <div className={side ? cx("grid grid-cols-1 items-start", sideOpen && "@min-[1000px]:grid-cols-[340px_minmax(0,1fr)]") : "flex flex-col lg:flex-row lg:items-start gap-4"}>
         {sideOpen && (
-          <LeadFilterSidebar value={lf} onChange={(next) => { setLf(next); setPage(1); }} account={af} onAccountChange={(next) => { setAf(next); setPage(1); }} facets={data?.facets} options={data?.options} loading={loading} onClose={() => setSideOpen(false)} titleSource={(t) => `/api/data-building?${new URLSearchParams({ actor: ctx.actor, view: "titles", q: t }).toString()}`}
+          <div className={side ? cx("bg-white border-b @min-[1000px]:border-b-0 @min-[1000px]:border-r border-slate-200 overflow-y-auto overscroll-contain", PANE_HEIGHT) : "contents"}>
+          {side && <div className="sticky top-0 z-30 px-4 pt-3 pb-4 border-b border-slate-200 bg-white">{side}</div>}
+          <LeadFilterSidebar className={side ? "!w-full !static !max-h-none !border-0 !rounded-none" : undefined} value={lf} onChange={(next) => { setLf(next); setPage(1); }} account={af} onAccountChange={(next) => { setAf(next); setPage(1); }} facets={data?.facets} options={data?.options} loading={loading} onClose={() => setSideOpen(false)} titleSource={(t) => `/api/data-building?${new URLSearchParams({ actor: ctx.actor, view: "titles", q: t }).toString()}`}
             owners={data?.head ? (data.projects || []).map((p) => ({ value: p.id, label: p.clientName })) : undefined} />
+          </div>
         )}
-        <section className="flex-1 min-w-0 bg-white rounded-lg border border-slate-200">
+        <section className={side ? cx("min-w-0 flex flex-col bg-white", PANE_HEIGHT) : "flex-1 min-w-0 bg-white rounded-lg border border-slate-200"}>
+          {side && (
+            <div className="flex items-center gap-4 px-4 pt-3">
+              <button type="button" onClick={() => setSideOpen((o) => !o)} aria-label={sideOpen ? "Hide filters" : "Show filters"} title={sideOpen ? "Hide filters" : "Show filters"} className="grid place-items-center w-9 h-9 shrink-0 rounded-lg border border-slate-200 text-slate-500 hover:border-slate-300 hover:text-slate-900"><Toggle size={16} /></button>
+              <div className="min-w-0"><h2 className="text-[16px] leading-tight text-slate-900 truncate">{title}</h2><p className="mt-0.5 text-[12.5px] text-slate-500">{lists ? `People found at the companies in ${lists.includes(",") ? "these lists" : "this list"}` : "Everyone your team has found or uploaded"}</p></div>
+            </div>
+          )}
           <ViewTabs value={segment} onChange={(k) => { setSegment(k); setPage(1); }}
             tabs={[{ key: "all", label: "All people", count: st?.all }, { key: "new", label: "Net new", count: st?.netNew }]} />
           {picked.size > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 border-b border-slate-200 bg-slate-50 min-h-[53px]">
               <span className="text-[13px] font-semibold text-slate-900 mr-2 tabular-nums">{picked.size.toLocaleString()} selected</span>
               <EnrichButton leads={toEnrich} />
+              <WatchAdd actor={ctx.actor} people={Array.from(picked.values()).map(personOf)} onDone={(text) => { setPicked(new Map()); ctx.say(true, text); }} />
               <Btn onClick={() => void exportCsv(true)} icon={<Download size={14} />} size="sm">Export selected</Btn>
               <button type="button" onClick={() => setPicked(new Map())} className="ml-auto inline-flex items-center gap-1 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800"><X size={14} />Clear selection</button>
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 border-b border-slate-200 min-h-[53px]">
-              <FilterToggleButton count={lfCount} open={sideOpen} onClick={() => setSideOpen((o) => !o)} />
+              {!side && <FilterToggleButton count={lfCount} open={sideOpen} onClick={() => setSideOpen((o) => !o)} />}
               <label className="flex items-center gap-2 h-8 px-2.5 rounded-md border border-slate-200 bg-white w-[280px] max-w-full focus-within:border-slate-400">
                 <Search size={15} className="text-slate-400 shrink-0" />
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, title, email or company" className="flex-1 min-w-0 text-[13px] bg-transparent focus:outline-none" />
                 {q && <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-slate-400 hover:text-slate-700"><X size={14} /></button>}
               </label>
-              <FilterSelect label="List" value={build} onChange={(v) => { setBuild(v); setPage(1); }} allLabel="All lists" options={data?.builds || []} width={180} />
+              {!side && <FilterSelect label="List" value={build} onChange={(v) => { setBuild(v); setPage(1); }} allLabel="All lists" options={data?.builds || []} width={180} />}
               <FilterSelect label="Contact" value={contact} onChange={(v) => { setContact(v); setPage(1); }} allLabel="Any" width={160}
                 options={[{ value: "email", label: "Has email" }, { value: "phone", label: "Has phone" }, { value: "linkedin", label: "Has LinkedIn" }, { value: "none", label: "No email or phone" }]} />
               {any && <button type="button" onClick={() => { setQ(""); setDebQ(""); setLf({}); setAf({}); setContact(""); setBuild(""); setPage(1); }} className="h-8 px-2 text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear</button>}
@@ -140,7 +159,7 @@ export default function DbLeads({ ctx, onOpenPerson, onOpenCompany, selected }: 
           )}
           <SelectAllBar noun="people" pageCount={rows.length} total={data?.total || 0} allPicked={picked.size >= (data?.total || 0)} selectedCount={allOn ? picked.size : 0}
             busy={allBusy} onSelectAll={() => void selectAll()} onClear={() => setPicked(new Map())} />
-          <TableShell loading={loading}>
+          <TableShell loading={loading} fill={!!side}>
             <table className="w-full min-w-[1200px]">
               <thead>
                 <tr>
@@ -161,7 +180,7 @@ export default function DbLeads({ ctx, onOpenPerson, onOpenCompany, selected }: 
                 </tr>
               </thead>
               <tbody>
-                {data && rows.length === 0 && <tr><td colSpan={colCount} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{any ? "No leads match these filters." : "No leads yet. Create a list to find leads at your accounts."}</td></tr>}
+                {data && rows.length === 0 && <tr><td colSpan={colCount} className="px-4 py-12 text-center text-[13.5px] text-slate-500">{any ? "No leads match these filters." : side ? lists ? "No people at these companies yet. Switch to Companies, select the ones you want and choose Find people." : "No people yet. Switch to Companies, select the ones you want and choose Find people." : "No leads yet. Create a list to find leads at your accounts."}</td></tr>}
                 {rows.map((l) => {
                   const contactInfo = { name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, employeeCount: l.employees };
                   const on = picked.has(rk(l));
@@ -193,8 +212,8 @@ export default function DbLeads({ ctx, onOpenPerson, onOpenCompany, selected }: 
             </table>
           </TableShell>
           {data && data.total > 0 && (
-            <Pager page={data.page} pages={data.pages} locked={data.locked} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }}
-              summary={data.locked ? `Showing ${data.items.length.toLocaleString()} of ${data.total.toLocaleString()} people` : `Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} people`} />
+            <div className={side ? "shrink-0 pr-12" : undefined}><Pager page={data.page} pages={data.pages} locked={data.locked} onPage={setPage} per={per} onPer={(n) => { setPer(n); setPage(1); }}
+              summary={data.locked ? `Showing ${data.items.length.toLocaleString()} of ${data.total.toLocaleString()} people` : `Showing ${((data.page - 1) * data.per + 1).toLocaleString()}–${Math.min(data.total, data.page * data.per).toLocaleString()} of ${data.total.toLocaleString()} people`} /></div>
           )}
         </section>
       </div>

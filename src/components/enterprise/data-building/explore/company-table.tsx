@@ -204,15 +204,16 @@ const pin = {
   head: "md:z-20",
   box: "md:left-0 w-[48px] min-w-[48px] max-w-[48px] pl-4 pr-0",
   score: "md:left-[48px] w-[84px] min-w-[84px] max-w-[84px]",
-  company: "md:left-[132px] w-[290px] min-w-[290px] max-w-[290px] md:after:content-[''] md:after:absolute md:after:inset-y-0 md:after:right-0 md:after:w-px md:after:bg-slate-200",
+  company: "w-[290px] min-w-[290px] max-w-[290px] md:after:content-[''] md:after:absolute md:after:inset-y-0 md:after:right-0 md:after:w-px md:after:bg-slate-200",
 };
 
-export default function CompanyTable({ actor, rows, onOpen, selected, select, empty, compact }: {
-  actor: string; rows: Row[]; onOpen: (r: Row) => void; selected?: string;
+export default function CompanyTable({ scored = true, actor, rows, onOpen, selected, select, empty, compact }: {
+  scored?: boolean; actor: string; rows: Row[]; onOpen: (r: Row) => void; selected?: string;
   select?: TableSelect; empty?: React.ReactNode; compact?: boolean;
 }) {
   usePeopleCounts(actor, select ? rows.map((r) => r.domain) : []);
   const columns = select?.columns || [];
+  const company = cx(pin.company, scored ? "md:left-[132px]" : "md:left-[48px]");
   useValues(actor, rows.map((r) => r.domain), columns);
   const th = "sticky top-0 z-10 px-3 h-10 text-left text-[12px] font-medium text-slate-500 whitespace-nowrap bg-white shadow-[inset_0_-1px_0_var(--color-slate-200)]";
   const td = "px-3 py-2 text-[13px] text-slate-700 border-b border-slate-100 align-middle";
@@ -222,8 +223,8 @@ export default function CompanyTable({ actor, rows, onOpen, selected, select, em
       <thead>
         <tr>
           {select && <th className={cx(th, pin.box, pin.head)}>{select.menu}</th>}
-          <th className={cx(th, "w-[80px]", select && cx(pin.score, pin.head))}>Score</th>
-          <th className={cx(th, select && cx(pin.company, pin.head))}>Company</th>
+          {scored && <th className={cx(th, "w-[80px]", select && cx(pin.score, pin.head))}>Score</th>}
+          <th className={cx(th, select && cx(company, pin.head))}>Company</th>
           {select && <th className={cx(th, "w-[110px]")}>People</th>}
           {select && <th className={cx(th, "w-[140px]")}>Signals</th>}
           {columns.map((k) => (
@@ -246,8 +247,8 @@ export default function CompanyTable({ actor, rows, onOpen, selected, select, em
           return (
             <tr key={r.domain || `${r.name}:${i}`} className={cx("group", on ? "bg-[var(--select-soft,#FCF6F7)]" : isPicked ? "bg-slate-50" : "hover:bg-slate-50")}>
               {select && <td className={cx(td, pin.box, held)}>{r.domain ? <Checkbox label={`Select ${r.name || r.domain}`} checked={isPicked} onChange={() => select.onToggle(r)} /> : null}</td>}
-              <td className={cx(td, select && cx(pin.score, held))}>{r.domain ? <ScoreSelect actor={actor} domain={r.domain} name={r.name} /> : null}</td>
-              <td className={cx(td, select ? cx(pin.company, held) : "max-w-[300px]")}><div className="min-w-0 max-w-full overflow-hidden"><CompanyName actor={actor} row={r} onOpen={() => onOpen(r)} /></div></td>
+              {scored && <td className={cx(td, select && cx(pin.score, held))}>{r.domain ? <ScoreSelect actor={actor} domain={r.domain} name={r.name} /> : null}</td>}
+              <td className={cx(td, select ? cx(company, held) : "max-w-[300px]")}><div className="min-w-0 max-w-full overflow-hidden"><CompanyName actor={actor} row={r} onOpen={() => onOpen(r)} /></div></td>
               {select && <td className={td}>{r.domain ? <PeopleCell row={r} onOpen={() => onOpen(r)} onFind={() => select.onFindPeople({ domain: r.domain, name: r.name })} /> : "–"}</td>}
               {select && <td className={cx(td, "whitespace-nowrap")}>{r.domain ? <RevealSignalsCell domain={r.domain} name={r.name || r.domain} /> : "–"}</td>}
               {columns.map((k) => <td key={k} className={cx(td, "max-w-[170px]")}><ValueCell domain={r.domain} column={k} /></td>)}

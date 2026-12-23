@@ -23,13 +23,13 @@ function progressOf(run: Run) {
   return { text: run.status === "queued" ? "Queued" : current?.label || "Finishing up", pct: Math.round((done / Math.max(1, stages.length)) * 100) };
 }
 
-export default function ListPicker({ ctx, runs, value, onChange }: { ctx: Ctx; runs: Run[] | null; value: string; onChange: (id: string) => void }) {
+export default function ListPicker({ ctx, runs, values, onChange }: { ctx: Ctx; runs: Run[] | null; values: string[]; onChange: (ids: string[]) => void }) {
   const [ask, setAsk] = useState<"" | "delete" | "rename" | "export">("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState("");
   const creditExport = useCreditExport(ctx.actor, ctx.say);
   const lists = [...(runs || [])].sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite));
-  const cur = lists.find((r) => r.id === value);
+  const cur = values.length === 1 ? lists.find((r) => r.id === values[0]) : undefined;
   const working = !!cur && live(cur.status);
   const draft = !!cur && isDraft(cur.status);
   const unnamed = !!cur && cur.saved === false;
@@ -43,7 +43,7 @@ export default function ListPicker({ ctx, runs, value, onChange }: { ctx: Ctx; r
     setBusy("");
     if (!r?.ok) { ctx.say(false, j.error || fail); return false; }
     if (j.message) ctx.say(true, j.message);
-    if (action === "delete") { forgetRun(cur.id); onChange(""); }
+    if (action === "delete") { forgetRun(cur.id); onChange([]); }
     setAsk("");
     ctx.refresh(true);
     return true;
@@ -59,10 +59,12 @@ export default function ListPicker({ ctx, runs, value, onChange }: { ctx: Ctx; r
 
   return (
     <div>
-      <span className="flex items-center gap-2 text-[13px] font-medium text-slate-800 mb-2.5"><span className="grid place-items-center w-6 h-6 rounded-md bg-slate-100 text-slate-600"><ListChecks size={13} /></span>List</span>
+      <span className="flex items-center gap-2 text-[13px] font-medium text-slate-800 mb-2.5"><span className="grid place-items-center w-6 h-6 rounded-md bg-slate-100 text-slate-600"><ListChecks size={13} /></span>Lists{values.length > 1 && <span className="ml-auto text-[12px] font-normal text-slate-500">{values.length} selected</span>}</span>
       <div className="relative">
-        <Dropdown value={value} onChange={onChange} ariaLabel="List" options={[{ value: "", label: "All lists" }, ...lists.map((r) => ({ value: r.id, label: `${r.name || "Untitled list"}${isDraft(r.status) ? " (draft)" : ""}` }))]} />
+        <Dropdown value="" onChange={() => undefined} ariaLabel="Lists" searchable={lists.length > 6} multi={{ values, onChange, allValue: "" }}
+          options={[{ value: "", label: "All lists" }, ...lists.map((r) => ({ value: r.id, label: r.name || "Untitled list", hint: r.forCompanyId && r.forCompanyId !== "own" && r.forCompany ? `For ${r.forCompany}` : undefined, count: r.counts?.resultAccounts || 0, tag: live(r.status) ? "Running" : isDraft(r.status) ? "Draft" : undefined }))]} />
       </div>
+      {runs !== null && lists.length === 0 && <p className="mt-2 text-[12.5px] text-slate-500">No lists yet. Select companies in Find companies and choose Save to list.</p>}
       {cur && (
         <div role="group" aria-label={`Actions for ${cur.name || "this list"}`} className="mt-2 flex items-center gap-1.5">
           <button type="button" onClick={() => { setName(unnamed ? "" : cur.name); setAsk("rename"); }} title="Rename list" aria-label="Rename list" className={iconBtn}><Pencil size={14} /></button>

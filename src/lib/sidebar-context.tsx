@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
 
 interface SidebarContextType {
   collapsed: boolean;
@@ -41,4 +42,16 @@ export function useSidebar() {
   const ctx = useContext(SidebarContext);
   if (!ctx) throw new Error("useSidebar must be used within SidebarProvider");
   return ctx;
+}
+
+const TIGHT = "(max-width: 1599px)";
+const WIDE_PAGES = ["/data-building/build", "/data-building/lists"];
+const watchTight = (done: () => void) => { const m = window.matchMedia(TIGHT); m.addEventListener("change", done); return () => m.removeEventListener("change", done); };
+
+export function useFittedSidebar() {
+  const { collapsed, toggle } = useSidebar();
+  const pathname = usePathname() || "";
+  const tight = useSyncExternalStore(watchTight, () => window.matchMedia(TIGHT).matches, () => false) && WIDE_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const [opened, setOpened] = useState(false);
+  return tight ? { collapsed: !opened, toggle: () => setOpened((o) => !o) } : { collapsed, toggle };
 }

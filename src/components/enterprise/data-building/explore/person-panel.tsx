@@ -6,7 +6,8 @@ import CompanyAvatar from "@/components/company-avatar";
 import { cx } from "@/components/enterprise/head/kit";
 import { LinkedInLink, PersonAvatar } from "@/components/enterprise/data-building/shared";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
-import type { Lead } from "@/components/enterprise/data-building/db-leads";
+import { personOf, type Lead } from "@/components/enterprise/data-building/db-leads";
+import { WatchAdd } from "@/components/enterprise/data-building/watchlist-button";
 import { fmtDate, loadReveals, type Reveal } from "@/components/enterprise/data-building/explore/api";
 
 function Line({ icon: Icon, label, children }: { icon: typeof Mail; label: string; children: React.ReactNode }) {
@@ -54,6 +55,7 @@ export default function PersonPanel({ actor, lead, onClose, onOpenCompany }: { a
             </button>
           )}
         </div>
+        <WatchAdd key={who} actor={actor} people={[personOf(lead)]} name={lead.name || "this person"} />
         <button type="button" onClick={onClose} aria-label="Close" className="grid place-items-center w-8 h-8 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900"><X size={16} /></button>
       </header>
 

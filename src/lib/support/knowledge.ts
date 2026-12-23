@@ -9,9 +9,9 @@ const HEAD: Place[] = [
   { label: "Meetings", href: "/meetings", what: "All meetings booked by your SDRs, with status, AE and notes." },
   { label: "Inbox", href: "/inbox", what: "Replies from every campaign across email and LinkedIn, with categories like Interested or Not Interested." },
   { label: "Inbound", href: "/inbound", what: "Website forms and webhooks. Leads are looked up, qualified against a profile and assigned to the SDR for their region." },
-  { label: "Data Building", href: "/data-building/build", what: "Build lists: upload a companies or people sheet to enrich it, or generate new companies and people from a Target Profile. Tabs: Build, People, Exclusions, Activity, Customer Profile." },
+  { label: "Data Building", href: "/data-building/build", what: "Build lists: upload a companies or people sheet to enrich it, or generate new companies and people from a Target Profile. Tabs: Build, Lists, Exclusions, Company Profile. Companies load without scores; press Score companies at the bottom to score them against the selected Company Profile and see the best first." },
   { label: "Data Building > Discover", href: "/data-building/discover", what: "Every company and person found. Net New shows what your latest build found. Filter by list, Target Profile, industry, location; export or add to the Target List." },
-  { label: "Data Building > Build > Saved", href: "/data-building/build?saved=1", what: "Every saved list. Pick one under List to see its companies, then rename, favourite, export or delete it with the buttons below the list name. Select companies to find people or signals, or to remove them from the list." },
+  { label: "Data Building > Lists", href: "/data-building/lists", what: "Every saved list in one place, with all companies and people by default. Pick one or more lists in the dropdown and switch between Companies and People. With one list picked, rename, favourite, export or delete it with the buttons below the dropdown. Select companies to find people or signals, or to remove them from the list." },
   { label: "Create a new list", href: "/data-building/build?mode=start", what: "Enrich an uploaded company or people list (Enrich existing data), or create a new list from scratch by telling Harvin who to target." },
   { label: "Data Building > Exclusions", href: "/data-building/exclusions", what: "Customers, Active Opportunities, DNC, Competitors, Rejected and Custom Rules. Excluded companies never appear in lists." },
   { label: "Data Building > Customer Profile", href: "/data-building/company-profile", what: "What your company does, deals won and lost, the people you target and which titles reply most, current clients and Do Not Contact. Used by every list Harvin builds." },
@@ -74,8 +74,8 @@ export function placesFor(a: Audience): Place[] {
 
 export const FACTS = `
 - Credits: one shared balance for the whole team. ${CREDIT_RULES_TEXT.join(" ")} Data you already bought can be reused and re-exported free. Calling (the dialer) is billed separately from credits.
-- Creating a list from scratch finds companies that match the Target Profile, up to 1,000 per batch, and scores each one. It stops when the team runs out of credits. Lists from the same Target Profile never repeat companies. If a list stops before it finishes it is saved as a Draft; pick it under Build > Saved and click Resume.
-- Builds run in the background; you can leave the page. Results appear in Data Building > Build, under Saved.
+- Creating a list from scratch finds companies that match the Target Profile, up to 1,000 per batch, and scores each one. It stops when the team runs out of credits. Lists from the same Target Profile never repeat companies. If a list stops before it finishes it is saved as a Draft; pick it under Lists and click Resume.
+- Builds run in the background; you can leave the page. Results appear in Data Building > Lists.
 - Job titles are searched in rank order. If a company has nobody with a title, Harvin finds the closest person who handles that job (e.g. a CTO or VP Engineering for Head of Technology).
 - "Not scored" means no fit score yet; "Not available" means Harvin found nothing for that field.
 - Exclusions apply to every build and to Discover.

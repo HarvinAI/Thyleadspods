@@ -5,13 +5,14 @@ import Link from "next/link";
 import { Loader2, Mail, Phone, UserSearch, Users } from "lucide-react";
 import { Card } from "@/components/enterprise/head/kit";
 import { LinkedInLink, PersonAvatar } from "@/components/enterprise/data-building/shared";
+import { WatchAdd } from "@/components/enterprise/data-building/watchlist-button";
 import { RevealContact } from "@/components/enterprise/reveal-contact";
 import EnrichPeopleModal, { type PeopleRequest } from "@/components/enterprise/sdr/watchlists/enrich-people-modal";
 import { loadPeople, startPeopleSearch, type CompanyPeople, type FoundPerson } from "@/components/enterprise/data-building/explore/api";
 
 const FIRST = 5;
 
-function PersonRow({ p, company, domain, employees }: { p: FoundPerson; company: string; domain: string; employees: string }) {
+function PersonRow({ actor, p, company, domain, employees }: { actor: string; p: FoundPerson; company: string; domain: string; employees: string }) {
   const contact = { name: p.name, title: p.title, linkedin: p.linkedin, company, domain, employeeCount: employees };
   return (
     <li className="flex items-start gap-3 py-3">
@@ -24,6 +25,7 @@ function PersonRow({ p, company, domain, employees }: { p: FoundPerson; company:
         {p.phone ? <span className="inline-flex items-center gap-1.5 tabular-nums"><Phone size={13} className="text-slate-400" />{p.phone}</span> : <RevealContact kind="phone" projectId={p.projectId} contact={contact} />}
         </div>
       </div>
+      <WatchAdd actor={actor} icon name={p.name} people={[{ name: p.name, title: p.title, company, companyDomain: domain, linkedin: p.linkedin, email: p.email, phone: p.phone, photo: p.photo }]} />
     </li>
   );
 }
@@ -70,11 +72,11 @@ export default function CompanyPeopleCard({ actor, domain, name, employees }: { 
       {!data && !failed && <div className="space-y-2" aria-busy>{[0, 1, 2].map((i) => <div key={i} className="h-10 rounded-lg skln" />)}</div>}
       {failed && !data && <p className="text-[13px] text-slate-500">Couldn&apos;t load people. <button type="button" onClick={() => void load()} className="font-semibold text-[#8B2E3A] hover:underline">Try again</button></p>}
       {data && people.length === 0 && !running && <p className="text-[13px] text-slate-500">{lastRun ? "Nobody matched those job titles. Try different titles." : "No people from this company in your workspace yet."}</p>}
-      {people.length > 0 && <ul className="-my-1 divide-y divide-slate-100">{(all ? people : people.slice(0, FIRST)).map((p) => <PersonRow key={`${p.projectId}:${p.linkedin || p.name}`} p={p} company={name} domain={domain} employees={employees} />)}</ul>}
+      {people.length > 0 && <ul className="-my-1 divide-y divide-slate-100">{(all ? people : people.slice(0, FIRST)).map((p) => <PersonRow actor={actor} key={`${p.projectId}:${p.linkedin || p.name}`} p={p} company={name} domain={domain} employees={employees} />)}</ul>}
       {(people.length > FIRST || listId) && (
         <div className="mt-3 flex items-center gap-4 text-[12.5px] font-semibold text-[#8B2E3A]">
           {people.length > FIRST && <button type="button" onClick={() => setAll(!all)} className="hover:underline">{all ? "Show fewer" : `View all ${people.length} people`}</button>}
-          {listId && <Link href={`/data-building/build?saved=1&list=${encodeURIComponent(listId)}`} className="hover:underline">Open the list</Link>}
+          {listId && <Link href={`/data-building/lists?list=${encodeURIComponent(listId)}`} className="hover:underline">Open the list</Link>}
         </div>
       )}
       {open && <EnrichPeopleModal actor={actor} count={1} selectedOnly={false} companyName={name} error={error} busy={busy} onClose={() => setOpen(false)} onSubmit={(req) => void submit(req)} />}

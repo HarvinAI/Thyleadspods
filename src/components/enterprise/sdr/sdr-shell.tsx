@@ -12,8 +12,9 @@ import type { LucideIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useModuleGate, useModules } from "@/lib/enterprise/use-modules";
 import { DATA_BUILDING_ONLY, navAllowed } from "@/lib/enterprise/modules";
-import { DB_SECTIONS, buildSubOf, dbHref, dbSectionOf, navOrigin } from "@/lib/enterprise/db-nav";
-import { useSidebar } from "@/lib/sidebar-context";
+import { DB_SECTIONS, dbHref, dbSectionOf, navOrigin, subOf } from "@/lib/enterprise/db-nav";
+import { useFittedSidebar, useSidebar } from "@/lib/sidebar-context";
+import NavFlyout from "@/components/enterprise/nav-flyout";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import WorkspaceBanner from "@/components/workspace-banner";
 import NotificationBell from "@/components/enterprise/head/notification-bell";
@@ -32,7 +33,7 @@ const starts = (path: string, base: string) => path === base || path.startsWith(
 
 const DB_ITEMS: Item[] = DB_SECTIONS.filter((s) => !s.navHidden).map((s) => ({
   key: `db-${s.tab}`, label: s.label, href: dbHref(s.tab), icon: s.icon, gate: "database", match: (p, q) => dbSectionOf(p, q) === s.tab,
-  ...(s.subs ? { subs: s.subs.map((x) => ({ label: x.label, href: x.href, match: (_p: string, q: URLSearchParams) => buildSubOf(q) === x.key })) } : {}),
+  ...(s.subs ? { subs: s.subs.map((x) => ({ label: x.label, href: x.href, match: (p: string, q: URLSearchParams) => subOf(dbSectionOf(p, q), q) === x.key })) } : {}),
 }));
 
 const ALL_NAV: Item[] = [
@@ -87,8 +88,7 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
         const on = item.match(origin.path, q);
         const Icon = item.icon;
         if (!navAllowed(modules, item.gate || item.key, "sdr")) return null;
-        return (
-          <div key={item.key}>
+        const link = (
             <Link href={item.href} onClick={softClick(item.href, item.key.startsWith("db-"))} title={collapsed ? item.label : undefined} data-tour={`nav-${item.key}`}
               className={cx("relative flex items-center h-11 rounded-xl text-[15px] transition-colors",
                 collapsed ? "justify-center px-0" : "gap-3.5 px-4",
@@ -97,6 +97,12 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
               <Icon size={20} strokeWidth={1.6} className="shrink-0" />
               {!collapsed && <span className="truncate">{item.label}</span>}
             </Link>
+        );
+        return (
+          <div key={item.key}>
+            {collapsed && item.subs ? (
+              <NavFlyout label={item.label} soft={item.key.startsWith("db-")} subs={item.subs.map((s) => ({ label: s.label, href: s.href, on: on && s.match(origin.path, q) }))}>{link}</NavFlyout>
+            ) : link}
             {!collapsed && item.subs && (
               <ul className="mt-0.5 mb-1.5 ml-[52px] space-y-0.5">
                 {item.subs.map((s) => {
@@ -122,7 +128,7 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
 
 function Sidebar({ viewing, onExitView }: { viewing: SdrView | null; onExitView: () => void }) {
   const { user, logout } = useAuth();
-  const { collapsed, toggle } = useSidebar();
+  const { collapsed, toggle } = useFittedSidebar();
   const [sdrName, setSdrName] = useState("");
   useEffect(() => {
     if (!user?.email || !user.actingAs) return;

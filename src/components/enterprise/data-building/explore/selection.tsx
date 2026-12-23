@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, ChevronDown, ListX, Gem, ListChecks, UserSearch, X } from "lucide-react";
+import Link from "next/link";
 import { cx } from "@/components/enterprise/head/kit";
 import { Btn, Checkbox, EnrichCompanies } from "@/components/enterprise/data-building/shared";
 import EnrichPeopleModal, { type PeopleRequest } from "@/components/enterprise/sdr/watchlists/enrich-people-modal";
@@ -26,8 +27,8 @@ export function SelectShown({ rows, picked, onChange }: { rows: Row[]; picked: M
   return <Checkbox label={all ? "Clear this page" : "Select this page"} checked={all} indeterminate={!all && picked.size > 0} onChange={() => onChange(shown, !all)} />;
 }
 
-export function FitSelect({ disabled, fits: ranked, total, rows, picked, onChange, onClear }: {
-  disabled: boolean; fits: Scored[] | undefined; total: number; rows: Row[]; picked: Map<string, Picked>; onChange: (list: Picked[], on: boolean) => void; onClear: () => void;
+export function FitSelect({ scored, disabled, fits: ranked, total, rows, picked, onChange, onClear }: {
+  scored: boolean; disabled: boolean; fits: Scored[] | undefined; total: number; rows: Row[]; picked: Map<string, Picked>; onChange: (list: Picked[], on: boolean) => void; onClear: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -44,6 +45,7 @@ export function FitSelect({ disabled, fits: ranked, total, rows, picked, onChang
   const shownPicked = shown.filter((r) => picked.has(r.domain)).length;
   const allShown = shown.length > 0 && shownPicked === shown.length;
   const fits = useMemo<Scored[]>(() => ranked || rows.filter((r) => r.domain).map((r) => ({ domain: r.domain, name: r.name, score: scoreOf(r.domain)?.score || 0 })), [ranked, rows]);
+  const allLoaded = fits.length > 0 && fits.every((c) => picked.has(c.domain));
   const groups = useMemo(() => {
     const out: Record<FitBand, Picked[]> = { high: [], medium: [], low: [] };
     for (const c of fits) out[bandOf(c.score)].push(c);
@@ -55,15 +57,21 @@ export function FitSelect({ disabled, fits: ranked, total, rows, picked, onChang
     <div ref={box} className="relative shrink-0">
       <button type="button" onClick={() => setOpen((o) => !o)} disabled={disabled} aria-haspopup="dialog" aria-expanded={open}
         className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 text-[13px] font-medium text-slate-800 whitespace-nowrap hover:border-slate-300 disabled:opacity-50 disabled:hover:border-slate-200">
-        <ListChecks size={15} className="text-slate-500" />Select by fit<ChevronDown size={14} className="text-slate-400" />
+        <ListChecks size={15} className="text-slate-500" />{scored ? "Select by fit" : "Select"}<ChevronDown size={14} className="text-slate-400" />
       </button>
       {open && !disabled && (
-          <div role="dialog" aria-label="Select companies by fit" className="absolute right-0 top-11 z-30 w-[268px] rounded-lg border border-slate-200 bg-white py-1 shadow-xl">
+          <div role="dialog" aria-label="Select companies" className="absolute right-0 top-11 z-30 w-[268px] rounded-lg border border-slate-200 bg-white py-1 shadow-xl">
             <button type="button" className={item} onClick={() => onChange(shown, !allShown)}>
               <Mark on={allShown} part={!allShown && shownPicked > 0} />This page<span className="ml-auto text-[12px] tabular-nums text-slate-500">{n(shown.length)}</span>
             </button>
             <div className="my-1 border-t border-slate-100" />
-            {FIT_BANDS.map((b) => {
+            {!scored && fits.length > shown.length && (
+              <button type="button" className={item} onClick={() => onChange(fits, !allLoaded)}>
+                <Mark on={allLoaded} part={!allLoaded && picked.size > 0} />{fits.length < total ? `First ${n(fits.length)}` : "All companies"}<span className="ml-auto text-[12px] tabular-nums text-slate-500">{n(fits.length)}</span>
+              </button>
+            )}
+            {!scored && <p className="px-3 pt-1.5 pb-2 text-[11.5px] leading-snug text-slate-500">Score the companies to select them by high, medium or low fit.</p>}
+            {scored && FIT_BANDS.map((b) => {
               const list = groups[b.key];
               const have = list.filter((c) => picked.has(c.domain)).length;
               const all = list.length > 0 && have === list.length;
@@ -74,7 +82,7 @@ export function FitSelect({ disabled, fits: ranked, total, rows, picked, onChang
                 </button>
               );
             })}
-            {fits.length < total && <p className="px-3 pt-1.5 pb-2 text-[11.5px] leading-snug text-slate-500">From your {n(fits.length)} best matches out of {n(total)}.</p>}
+            {scored && fits.length < total && <p className="px-3 pt-1.5 pb-2 text-[11.5px] leading-snug text-slate-500">From your {n(fits.length)} best matches out of {n(total)}.</p>}
             {picked.size > 0 && <><div className="my-1 border-t border-slate-100" /><button type="button" className={item} onClick={() => { onClear(); setOpen(false); }}>Clear selection<span className="ml-auto text-[12px] tabular-nums text-slate-500">{n(picked.size)}</span></button></>}
           </div>
       )}
@@ -117,15 +125,16 @@ export function FindPeople({ actor, companies, onClose, onStarted }: { actor: st
   return <EnrichPeopleModal actor={actor} count={companies.length} selectedOnly companyName={companies.length === 1 ? companies[0].name : undefined} place="" error={error} busy={busy} onClose={onClose} onSubmit={(req) => void submit(req)} />;
 }
 
-export type NoteText = { id: string; text: string; kind: "people" | "details" | "saved" | "removed" };
+export type NoteText = { id: string; text: string; kind: "people" | "details" | "saved" | "removed" | "watch" };
 
 export function StartedNote({ note, onOpenList, onClose }: { note: NoteText; onOpenList: (id: string) => void; onClose: () => void }) {
-  const Icon = note.kind === "people" ? UserSearch : note.kind === "saved" || note.kind === "removed" ? CheckCircle2 : Gem;
+  const Icon = note.kind === "people" ? UserSearch : note.kind === "saved" || note.kind === "removed" || note.kind === "watch" ? CheckCircle2 : Gem;
   return (
     <div role="status" className="flex items-center gap-3 px-4 py-2.5 border-t border-slate-200 text-[13px] text-slate-700">
       <Icon size={15} className={cx("shrink-0", note.kind === "saved" ? "text-emerald-600" : "text-slate-400")} />
       <span>{note.text}</span>
       {note.kind === "saved" && <button type="button" onClick={() => onOpenList(note.id)} className="font-semibold text-slate-900 underline underline-offset-2">View list</button>}
+      {note.kind === "watch" && note.id && <Link href={`/watchlists/${encodeURIComponent(note.id)}`} className="font-semibold text-slate-900 underline underline-offset-2">View watchlist</Link>}
       <button type="button" onClick={onClose} aria-label="Dismiss" className="ml-auto text-slate-400 hover:text-slate-800"><X size={15} /></button>
     </div>
   );

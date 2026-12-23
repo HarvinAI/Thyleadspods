@@ -68,7 +68,7 @@ function SecondaryButton({ children, onClick }: { children: ReactNode; onClick: 
   return <button type="button" onClick={onClick} className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-md border border-slate-200 bg-white text-[13px] font-medium text-slate-700 hover:bg-slate-50">{children}</button>;
 }
 
-export default function BuildWizard({ ctx, journey, fromRun = "", openDomain = "", uploadKind: initialKind = "accounts", embedded = false, pickerSlot = null, onExit, onStarted }: { ctx: Ctx; journey: "enrich" | "generate"; fromRun?: string; openDomain?: string; uploadKind?: "accounts" | "leads"; embedded?: boolean; pickerSlot?: HTMLElement | null; onExit: () => void; onStarted: (id: string) => void }) {
+export default function BuildWizard({ ctx, journey, fromRun = "", openDomain = "", uploadKind: initialKind = "accounts", embedded = false, listsOnly = false, pickerSlot = null, onExit, onStarted }: { ctx: Ctx; journey: "enrich" | "generate"; fromRun?: string; openDomain?: string; uploadKind?: "accounts" | "leads"; embedded?: boolean; listsOnly?: boolean; pickerSlot?: HTMLElement | null; onExit: () => void; onStarted: (id: string) => void }) {
   const [step, setStep] = useState(0);
   const [icp, setIcp] = useState<IcpDraft>(journey === "generate" ? { ...EMPTY_ICP, criteria: [] } : EMPTY_ICP);
   const [accounts, setAccounts] = useState<SheetUpload | null>(null);
@@ -329,9 +329,9 @@ export default function BuildWizard({ ctx, journey, fromRun = "", openDomain = "
         </div>
         {!embedded && picker}
       </div>
-      {embedded && picker && pickerSlot && createPortal(picker, pickerSlot)}
+      {embedded && !listsOnly && picker && pickerSlot && createPortal(picker, pickerSlot)}
 
-      {needSellsTo && !runId && forProfile && (
+      {needSellsTo && !listsOnly && !runId && forProfile && (
         <div className="mb-4 rounded-lg border border-[#8B2E3A]/40 bg-[#8B2E3A]/[0.04] px-4 py-3.5">
           <p className="text-[13.5px] font-semibold text-slate-900">Business model: who are {forProfile.own ? "your" : `${forProfile.name}'s`} customers?<span className="text-rose-500 ml-0.5">*</span></p>
           <p className="text-[12.5px] text-slate-500 mt-0.5 mb-3">Select all that apply. Your answer is saved to the Company Profile. Harvin only includes companies with these business models, so a B2B-only seller won&apos;t see consumer apps.</p>
@@ -374,7 +374,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", openDomain = "
 
         {cur === "target" && (journey === "generate" && embedded ? (
           <Explore ctx={ctx} icp={icp} onIcp={setIcp} errors={errors}
-            openDomain={openDomain} profileId={forProfile?.id || "own"}
+            openDomain={openDomain} profileId={forProfile?.id || "own"} profiles={company.profiles} listsOnly={listsOnly}
             finding={busy} onBuildLookalike={(p) => void submit(p)} lookalikeLocked={!!company.plan.free} />
         ) : (
           <IcpForm variant="targeting" value={icp} onChange={setIcp} errors={errors} actor={ctx.actor} hideModeSwitch />

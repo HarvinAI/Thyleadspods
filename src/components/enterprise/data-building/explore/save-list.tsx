@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ListPlus, Loader2, Plus, Search } from "lucide-react";
-import { useRuns } from "@/components/enterprise/data-building/builds-list";
+import { ALL_LISTS, useRuns } from "@/components/enterprise/data-building/builds-list";
 import { n, saveCompanies, type Picked } from "@/components/enterprise/data-building/explore/api";
 
-export default function SaveList({ actor, picked, onSaved }: { actor: string; picked: Map<string, Picked>; onSaved: (r: { id: string; message: string }) => void }) {
+export default function SaveList({ actor, profileId, picked, onSaved }: { actor: string; profileId: string; picked: Map<string, Picked>; onSaved: (r: { id: string; message: string }) => void }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="relative shrink-0">
@@ -13,13 +13,13 @@ export default function SaveList({ actor, picked, onSaved }: { actor: string; pi
         className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 text-[13px] font-medium text-slate-800 whitespace-nowrap hover:border-slate-300">
         <ListPlus size={15} />Save to list
       </button>
-      {open && <Panel actor={actor} picked={picked} onClose={() => setOpen(false)} onSaved={(r) => { setOpen(false); onSaved(r); }} />}
+      {open && <Panel actor={actor} profileId={profileId} picked={picked} onClose={() => setOpen(false)} onSaved={(r) => { setOpen(false); onSaved(r); }} />}
     </div>
   );
 }
 
-function Panel({ actor, picked, onClose, onSaved }: { actor: string; picked: Map<string, Picked>; onClose: () => void; onSaved: (r: { id: string; message: string }) => void }) {
-  const runs = useRuns(actor, 0, 50);
+function Panel({ actor, profileId, picked, onClose, onSaved }: { actor: string; profileId: string; picked: Map<string, Picked>; onClose: () => void; onSaved: (r: { id: string; message: string }) => void }) {
+  const runs = useRuns(actor, 0, ALL_LISTS);
   const [name, setName] = useState("");
   const [find, setFind] = useState("");
   const [busy, setBusy] = useState("");
@@ -37,7 +37,7 @@ function Panel({ actor, picked, onClose, onSaved }: { actor: string; picked: Map
   const save = async (to: { id: string } | { name: string }) => {
     if (busy) return;
     setBusy("id" in to ? to.id : "new"); setError("");
-    const r = await saveCompanies(actor, Array.from(picked.values()), to);
+    const r = await saveCompanies(actor, Array.from(picked.values()), to, profileId);
     setBusy("");
     if ("error" in r) { setError(r.error); return; }
     onSaved(r);

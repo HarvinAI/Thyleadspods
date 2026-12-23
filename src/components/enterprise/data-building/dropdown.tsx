@@ -121,7 +121,7 @@ export function Dropdown({ value, onChange, options, placeholder = "Select…", 
       if (o.value === multi.allValue) { multi.onChange([]); close(); return; }
       const next = multi.values.includes(o.value) ? multi.values.filter((v) => v !== o.value) : [...multi.values, o.value];
       const real = options.filter((x) => x.value !== multi.allValue && !x.disabled);
-      multi.onChange(next.length >= real.length ? [] : next);
+      multi.onChange(real.length > 1 && next.length >= real.length ? [] : next);
       return;
     }
     onChange(o.value);

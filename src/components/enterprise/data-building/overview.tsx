@@ -80,7 +80,7 @@ function BuildStart({ ctx }: { ctx: Ctx }) {
           options={CHOICES.map((c) => ({ key: c.key, label: c.title, icon: c.icon, title: c.note }))} />
       </div>
       <BuildWizard key={`${choice}:${seed}:${saved}:${list}`} ctx={ctx} embedded pickerSlot={ctx.headerSlot} journey={choice === "upload" ? "enrich" : "generate"} openDomain={seed}
-        onExit={() => setChoice("scratch")} onStarted={(id) => ctx.go("overview", { saved: "1", list: id })} />
+        onExit={() => setChoice("scratch")} onStarted={(id) => ctx.go("builds", { list: id })} />
     </section>
   );
 }
@@ -93,7 +93,7 @@ export default function Overview({ ctx, error, onStart }: { ctx: Ctx; data: Over
     go: {
       profile: () => (company.filled ? ctx.go("company") : ctx.go("overview", { mode: "company", welcome: "1" })),
       create: () => onStart("generate"),
-      lists: () => ctx.go("overview", { saved: "1" }),
+      lists: () => ctx.go("builds"),
       enrich: () => onStart("enrich"),
     },
   });

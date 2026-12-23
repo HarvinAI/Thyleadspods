@@ -1,6 +1,6 @@
 "use client";
 
-import WatchlistButton from "@/components/enterprise/data-building/watchlist-button";
+import WatchlistButton, { WatchAdd } from "@/components/enterprise/data-building/watchlist-button";
 import { RevealSignalsPanel } from "@/components/enterprise/reveal-signals";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -261,6 +261,7 @@ function TechLogo({ src, name }: { src: string; name: string }) {
 }
 
 function ContactRow({ c, company, onCopy, domain, projectId, employees }: { c: Contact; company: string; onCopy: (email: string) => void; domain: string; projectId: string; employees: string }) {
+  const { user } = useAuth();
   const li = `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${c.name} ${company}`)}`;
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -277,6 +278,7 @@ function ContactRow({ c, company, onCopy, domain, projectId, employees }: { c: C
         </div>
       )}
       <div className="flex items-center gap-1 shrink-0">
+        {user?.email && <WatchAdd actor={user.email} icon name={c.name} people={[{ name: c.name, title: c.title, company, companyDomain: domain, linkedin: "", email: c.email || "", phone: "" }]} />}
         <a href={li} target="_blank" rel="noreferrer" title="Find on LinkedIn" className="p-1.5 rounded-lg hover:bg-slate-100">
           <span className="w-[18px] h-[18px] rounded-[4px] bg-[#0A66C2] text-white text-[10px] font-bold grid place-items-center">in</span>
         </a>

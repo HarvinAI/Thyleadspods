@@ -17,18 +17,19 @@ function restoreRuns() {
 
 function rememberRuns(key: string, list: Run[]) {
   RUNS_CACHE.set(key, list);
-  try { window.sessionStorage.setItem(RUNS_STORE_KEY, JSON.stringify(Array.from(RUNS_CACHE.entries()).slice(-4))); } catch {}
+  if (Number(key.split("|")[1]) > 50) return;
+  try { window.sessionStorage.setItem(RUNS_STORE_KEY, JSON.stringify(Array.from(RUNS_CACHE.entries()).filter(([k]) => Number(k.split("|")[1]) <= 50).slice(-4))); } catch {}
 }
 
 function cachedRuns(actor: string, limit: number) {
-  return RUNS_CACHE.get(`${actor}|${limit}`) || (limit < 50 ? RUNS_CACHE.get(`${actor}|50`)?.slice(0, limit) : undefined) || null;
+  return RUNS_CACHE.get(`${actor}|${limit}`) || (limit < 50 ? RUNS_CACHE.get(`${actor}|50`)?.slice(0, limit) : RUNS_CACHE.get(`${actor}|50`)) || null;
 }
 
 function loadRuns(actor: string, limit: number): Promise<Run[] | null> {
   const key = `${actor}|${limit}`;
   const running = RUNS_INFLIGHT.get(key);
   if (running) return running;
-  const p = fetch(`/api/data-building/builds?view=list&limit=${limit}&actor=${encodeURIComponent(actor)}`, { cache: "no-store" })
+  const p = fetch(`/api/data-building/builds?view=list&limit=${limit}${limit > 50 ? "&slim=1" : ""}&actor=${encodeURIComponent(actor)}`, { cache: "no-store" })
     .then((r) => (r.ok ? r.json() : null))
     .then((j: { runs?: Run[] } | null) => { if (!j) return null; const list = j.runs || []; rememberRuns(key, list); return list; })
     .catch(() => null)
@@ -62,6 +63,10 @@ export function useRuns(actor: string, version: number, limit = 20) {
   }, [runs]);
   return runs;
 }
+
+export const ALL_LISTS = 300;
+
+export const profileOfRun = (r: Run, known: string[]) => (r.forCompanyId && known.includes(r.forCompanyId) ? r.forCompanyId : "own");
 
 export function forgetRun(id: string) {
   for (const [k, list] of RUNS_CACHE) rememberRuns(k, list.filter((r) => r.id !== id));

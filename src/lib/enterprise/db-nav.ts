@@ -1,4 +1,4 @@
-import { Activity, Ban, Building2, Compass, FileUp, LayoutDashboard, ListChecks, Search, UserRound } from "lucide-react";
+import { Activity, Ban, Building2, Compass, FileUp, LayoutDashboard, ListChecks, Search } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 export type DbSub = { key: string; label: string; icon: LucideIcon; href: string };
@@ -9,6 +9,8 @@ export const BUILD_SUBS: DbSub[] = [
   { key: "upload", label: "Enrich a list", icon: FileUp, href: "/data-building/build?how=upload" },
 ];
 
+export const subOf = (section: string, q: URLSearchParams | null) => (section === "overview" ? buildSubOf(q) : "");
+
 export function buildSubOf(q: URLSearchParams | null): string {
   const how = q?.get("how") || "";
   return how === "upload" ? how : "scratch";
@@ -17,16 +19,16 @@ export function buildSubOf(q: URLSearchParams | null): string {
 export const DB_SECTIONS: DbSection[] = [
   { tab: "overview", label: "Build", icon: LayoutDashboard, sub: "Search companies and people, or enrich a list you already have.", subs: BUILD_SUBS },
   { tab: "candidates", label: "Discover", icon: Compass, sub: "Browse every company in your database, scored against your Target Profiles.", navHidden: true },
-  { tab: "people", label: "People", icon: UserRound, sub: "Everyone you've added. Open a person for their role, company, contact details and where they came from." },
-  { tab: "builds", label: "Lists", icon: ListChecks, sub: "Build new lists from your Target Profile or enrich the data you already have.", navHidden: true },
+  { tab: "builds", label: "Lists", icon: ListChecks, sub: "Your saved lists with their companies and people." },
   { tab: "exclusions", label: "Exclusions", icon: Ban, sub: "Control which companies are kept out of every list you build." },
   { tab: "activity", label: "Activity", icon: Activity, sub: "A complete audit trail of changes to your data and who made them." },
   { tab: "company", label: "Company Profile", icon: Building2, sub: "Define your business and buyers so every list targets your ideal customer." },
 ];
 
-export const DB_SLUG: Record<string, string> = { overview: "build", candidates: "discover", people: "people", builds: "lists", exclusions: "exclusions", activity: "activity", company: "company-profile" };
+export const DB_SLUG: Record<string, string> = { overview: "build", candidates: "discover", builds: "lists", exclusions: "exclusions", activity: "activity", company: "company-profile" };
 
 const SLUG_TAB: Record<string, string> = Object.fromEntries(Object.entries(DB_SLUG).map(([t, s]) => [s, t]));
+SLUG_TAB.people = "builds";
 
 export const dbPath = (tab: string) => `/data-building/${DB_SLUG[tab] || "build"}`;
 
@@ -45,6 +47,7 @@ export function legacyDbHref(q: URLSearchParams): string {
   const tab = sp.get("tab") || "";
   sp.delete("tab");
   const mode = sp.get("mode") || "";
+  if (tab === "people" && !mode) { sp.set("view", "people"); return dbHref("builds", Object.fromEntries(sp)); }
   if (mode === "company") { sp.delete("mode"); return dbHref("company", Object.fromEntries(sp)); }
   const target = mode ? "overview" : sp.get("build") || sp.get("edit") ? "builds" : DB_SLUG[tab] ? tab : "overview";
   return dbHref(target, Object.fromEntries(sp));

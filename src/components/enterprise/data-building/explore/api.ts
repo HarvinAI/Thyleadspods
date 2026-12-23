@@ -50,7 +50,7 @@ export const RATING_ORDER: Rating[] = ["high", "medium", "low", "no"];
 
 const API = "/api/data-building/explore";
 
-export async function searchCompanies(actor: string, q: { icp: unknown; offset: number; scope: Scope; listId?: string; profileId?: string; per?: number; q?: string }): Promise<SearchPage> {
+export async function searchCompanies(actor: string, q: { icp: unknown; offset: number; scope: Scope; score?: boolean; myLists?: boolean; listId?: string; profileId?: string; per?: number; q?: string }): Promise<SearchPage> {
   const r = await fetch(API, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, action: "search", ...q }) }).catch(() => null);
   const j = r ? await r.json().catch(() => ({})) : {};
   if (!r || !r.ok) return { total: 0, approx: false, hits: [], ratings: {}, limit: null, error: (j as { error?: string }).error || "Couldn't load companies right now." };
@@ -267,9 +267,9 @@ export async function removeCompanies(actor: string, id: string, domains: string
   return r?.ok ? { message: j.message || "Removed." } : { error: j.error || "Couldn't remove these companies. Try again." };
 }
 
-export async function saveCompanies(actor: string, companies: Picked[], to: { id: string } | { name: string }): Promise<{ id: string; message: string } | { error: string }> {
+export async function saveCompanies(actor: string, companies: Picked[], to: { id: string } | { name: string }, companyProfileId: string): Promise<{ id: string; message: string } | { error: string }> {
   const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ actor, action: "saveCompanies", ...to, items: companies.map((c) => ({ domain: c.domain, name: c.name, score: scoreOf(c.domain)?.score })) }) }).catch(() => null);
+    body: JSON.stringify({ actor, action: "saveCompanies", companyProfileId, ...to, items: companies.map((c) => ({ domain: c.domain, name: c.name, score: scoreOf(c.domain)?.score })) }) }).catch(() => null);
   const j = r ? await r.json().catch(() => ({})) as { id?: string; message?: string; error?: string } : {};
   if (!r || !r.ok || !j.id) return { error: j.error || "Couldn't save these companies. Try again." };
   return { id: j.id, message: j.message || "Saved." };

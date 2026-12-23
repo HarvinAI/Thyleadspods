@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Building, ListPlus, Lock, Cpu, FileText, Loader2, RefreshCw, Link2, MapPin, Network, PanelLeftClose, PanelLeftOpen, Tags, Users, X } from "lucide-react";
+import { Building, ListPlus, Lock, Cpu, FileText, Loader2, RefreshCw, Link2, MapPin, Network, PanelLeftClose, PanelLeftOpen, Tags, Users, X, Gauge } from "lucide-react";
 import { TableLoading } from "@/components/enterprise/table-loading";
 import { PANE_HEIGHT } from "@/components/enterprise/data-building/dropdown";
 import CompanyAvatar from "@/components/company-avatar";
 import { Card, cx } from "@/components/enterprise/head/kit";
 import { LinkedInLink } from "@/components/enterprise/data-building/shared";
+import { WatchAdd } from "@/components/enterprise/data-building/watchlist-button";
 import CompanyPeopleCard from "@/components/enterprise/data-building/explore/company-people-card";
 import CompanyTable, { ScoreSelect } from "@/components/enterprise/data-building/explore/company-table";
 import type { LookalikePick } from "@/components/enterprise/data-building/icp-form";
@@ -116,12 +117,12 @@ function uniqueTags(...groups: string[][]): string[][] {
   }));
 }
 
-function LookalikeList({ actor, rows, onOpen }: { actor: string; rows: Row[]; onOpen: (r: Row) => void }) {
+function LookalikeList({ actor, rows, onOpen, scored }: { scored: boolean; actor: string; rows: Row[]; onOpen: (r: Row) => void }) {
   return (
     <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
       {rows.map((r) => (
         <li key={r.domain} className="flex items-center gap-2.5 pl-3 hover:bg-slate-50">
-          <ScoreSelect actor={actor} domain={r.domain} name={r.name} size={32} />
+          {scored && <ScoreSelect actor={actor} domain={r.domain} name={r.name} size={32} />}
           <button type="button" onClick={() => onOpen(r)} className="min-w-0 flex-1 flex items-center gap-2.5 pr-3 py-2.5 text-left">
             <span className="theme-static shrink-0 grid place-items-center w-7 h-7 rounded-md bg-white border border-slate-200"><CompanyAvatar domain={r.domain} company={r.name} size={20} /></span>
             <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium text-slate-900">{r.name || r.domain}</span><span className="block truncate text-[11.5px] text-slate-400">{[r.industry, r.country].filter(Boolean).join(" · ")}</span></span>
@@ -132,8 +133,8 @@ function LookalikeList({ actor, rows, onOpen }: { actor: string; rows: Row[]; on
   );
 }
 
-export default function CompanyPanel({ actor, domain, fallbackName, layout, icp, profileId, onClose, onOpenCompany, onBuildLookalike, building, locked, filtered, filtersHidden, onToggleFilters }: {
-  actor: string; domain: string; fallbackName?: string; layout: "page" | "drawer"; icp?: unknown; profileId?: string; onClose?: () => void; filtersHidden?: boolean; onToggleFilters?: () => void;
+export default function CompanyPanel({ scored = false, actor, domain, fallbackName, layout, icp, profileId, onClose, onOpenCompany, onBuildLookalike, building, locked, filtered, filtersHidden, onToggleFilters }: {
+  scored?: boolean; actor: string; domain: string; fallbackName?: string; layout: "page" | "drawer"; icp?: unknown; profileId?: string; onClose?: () => void; filtersHidden?: boolean; onToggleFilters?: () => void;
   onOpenCompany: (r: Row) => void; onBuildLookalike?: (pick: LookalikePick) => void; building?: boolean; locked?: boolean; filtered?: boolean;
 }) {
   const resp = useCompany(actor, domain);
@@ -143,9 +144,11 @@ export default function CompanyPanel({ actor, domain, fallbackName, layout, icp,
   const likeDomains = like?.companies.map((r) => r.domain) || [];
   useEffect(() => { if (resp && "company" in resp) seedRatings(resp.rating ? { [resp.company.domain]: resp.rating } : {}, [resp.company.domain]); }, [resp]);
   useSeedRatings(actor, likeDomains);
-  useSeedScores(actor, c ? [c.domain] : [], icp, profileId);
-  const likeScored = useSeedScores(actor, likeDomains, icp, profileId);
-  const ranked = like ? [...like.companies].sort((a, b) => (scoreOf(b.domain)?.score ?? -1) - (scoreOf(a.domain)?.score ?? -1)) : [];
+  const [asked, setAsked] = useState(false);
+  const score = scored || asked;
+  const ready = useSeedScores(actor, score && c ? [c.domain] : [], icp, profileId);
+  const likeScored = useSeedScores(actor, score ? likeDomains : [], icp, profileId);
+  const ranked = like ? !score ? like.companies : [...like.companies].sort((a, b) => (scoreOf(b.domain)?.score ?? -1) - (scoreOf(a.domain)?.score ?? -1)) : [];
   const page = layout === "page";
   const build = () => {
     if (locked) { requestUpgrade("Look-alike lists aren't included on the free plan. Upgrade your plan to build a list of companies like this one."); return; }
@@ -218,7 +221,14 @@ export default function CompanyPanel({ actor, domain, fallbackName, layout, icp,
             {employees && <span className="inline-flex items-center gap-1.5"><Users size={14} />{employees} employees</span>}
           </div>
         </div>
-        {c && (
+        {c && <WatchAdd key={c.domain} actor={actor} companies={[{ domain: c.domain, name }]} name={name} icon={!page} />}
+        {c && !(score && ready) && (
+          <button type="button" onClick={() => setAsked(true)} disabled={score} title="Score this company against your Company Profile"
+            className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-slate-200 text-[13px] font-semibold text-slate-800 whitespace-nowrap hover:border-slate-300 disabled:opacity-60">
+            {score ? <Loader2 size={14} className="animate-spin" /> : <Gauge size={15} />}{score ? "Scoring" : "Score company"}
+          </button>
+        )}
+        {c && score && ready && (
           <div className="shrink-0 flex items-center gap-3">
             <div className="hidden @min-[600px]/panel:block w-[76px] text-right" title={fit?.reason}><p className={cx("text-[14px] leading-tight font-bold whitespace-nowrap", fit ? fitLabel(fit.score).c : "text-slate-400")}>{fit ? fitLabel(fit.score).t : "Scoring"}</p><p className="mt-0.5 text-[12px] text-slate-500">Fit score</p></div>
             <ScoreSelect actor={actor} domain={c.domain} name={name} size={52} />
@@ -252,8 +262,8 @@ export default function CompanyPanel({ actor, domain, fallbackName, layout, icp,
           {!like || !likeScored ? <TableLoading rows={4} label={`Finding companies like ${name}`} />
             : like.error ? <p className="text-[13px] text-slate-500">Look-alikes for {name} aren&apos;t available right now. Try again later.</p>
             : like.companies.length === 0 ? <p className="text-[13px] text-slate-500">No look-alikes found yet.</p>
-            : page ? <div className="overflow-x-auto rounded-lg border border-slate-200"><CompanyTable actor={actor} rows={ranked} onOpen={onOpenCompany} compact /></div>
-            : <LookalikeList actor={actor} rows={ranked} onOpen={onOpenCompany} />}
+            : page ? <div className="overflow-x-auto rounded-lg border border-slate-200"><CompanyTable scored={score} actor={actor} rows={ranked} onOpen={onOpenCompany} compact /></div>
+            : <LookalikeList scored={score} actor={actor} rows={ranked} onOpen={onOpenCompany} />}
         </Card>
       </div>
     </div>

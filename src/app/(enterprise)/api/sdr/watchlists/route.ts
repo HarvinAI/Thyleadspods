@@ -6,6 +6,7 @@ import Watchlist from "@/lib/models/watchlist";
 import UserModel from "@/lib/models/user";
 import { DEMO_WATCHLISTS, isDemoWatchlistId } from "@/lib/enterprise/sdr-demo-watchlists";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
+import { entriesFrom } from "./entries";
 import { capturedOf, inScope, itemsOf, iso, listTypeOf, pageArgs, parseType, resolveRefs, scopeFilter, wlCount, wlName, type CapturedItem, type WlDoc, type WlItem } from "./shared";
 
 export const dynamic = "force-dynamic";
@@ -87,6 +88,12 @@ export async function POST(req: NextRequest) {
     listType = listTypeOf(src);
   } else if (listType === "accounts") {
     items = await resolveRefs(me, body.refs);
+  }
+  if (!dupId && (Array.isArray(body.companies) || Array.isArray(body.people))) {
+    const r = await entriesFrom(me, null, listType, body);
+    if ("error" in r) return NextResponse.json({ error: r.error }, { status: 400 });
+    items = [...items, ...r.items];
+    captured = r.captured;
   }
   if (!name) return NextResponse.json({ error: "Name is required" }, { status: 400 });
 

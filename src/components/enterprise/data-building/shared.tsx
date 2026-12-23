@@ -492,10 +492,10 @@ export function UsageBar({ used, limit, compact }: { used: number; limit: number
   );
 }
 
-export function TableShell({ children, loading, maxH = "max-h-[calc(100vh-230px)]" }: { children: ReactNode; loading?: boolean; maxH?: string }) {
+export function TableShell({ children, loading, fill, maxH = "max-h-[calc(100vh-230px)]" }: { children: ReactNode; loading?: boolean; fill?: boolean; maxH?: string }) {
   return (
-    <div className={cx("relative", loading && "min-h-[460px]")}>
-      <div className={cx("overflow-auto", maxH)}>{children}</div>
+    <div className={cx("relative", fill && "flex-1 min-h-0", loading && "min-h-[460px]")}>
+      <div className={cx("overflow-auto", fill ? "h-full overscroll-contain" : maxH)}>{children}</div>
       <TableLoadingOverlay show={!!loading} />
     </div>
   );
@@ -785,7 +785,7 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
     <div className="relative">
       <button type="button" onClick={() => { if (!open) void refreshCredits(); setOpen((o) => !o); }} aria-expanded={open}
         className={detail ? cx("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[13px] font-medium text-slate-800 whitespace-nowrap", open ? "border-slate-300" : "border-slate-200 hover:border-slate-300") : cx("border inline-flex items-center whitespace-nowrap transition-colors", size === "sm" ? "h-8 px-2.5 rounded-md gap-1.5 text-[13px] font-medium" : "px-3.5 rounded-xl gap-2 text-[13.5px] font-semibold", open ? "border-[var(--focus)] bg-white text-slate-800" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50", size === "sm" ? className : className || "h-10")}>
-        {detail ? <><Gem size={14} className="text-slate-500" />Premium details</> : <><Zap size={size === "sm" ? 14 : 15} className="text-[#8B2E3A]" />Enrichment</>}
+        {detail ? <><Gem size={14} className="text-slate-500" />Premium filter</> : <><Zap size={size === "sm" ? 14 : 15} className="text-[#8B2E3A]" />Enrichment</>}
         <ChevronDown size={14} className={cx("text-slate-400 transition-transform", open && "rotate-180")} />
       </button>
       {open && (

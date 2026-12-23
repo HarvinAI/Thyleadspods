@@ -11,6 +11,7 @@ import {
   CAPTURED_PREFIX, capturedOf, countryOf, employeesNum, employeesOf, industryOf, inScope, iso, itemsOf, itemsUpdate, listTypeOf, loadAccounts, mergeItems,
   pageArgs, parseRef, pick, refOf, resolveRefs, wlCount, wlName, type CapturedItem, type WlDoc, type WlItem,
 } from "../shared";
+import { entriesFrom } from "../entries";
 
 export const dynamic = "force-dynamic";
 
@@ -37,18 +38,19 @@ function personRow(c: CapturedItem, fallback: unknown): PersonRow {
 
 function capturedAccountRow(c: CapturedItem, fallback: unknown): { row: Row; raw: Record<string, unknown> } {
   const d = c.data || {};
-  const industry = [str(d.category), str(d.subCategory)].filter((v) => v && v !== "Unknown").join(" / ");
+  const industry = [str(d.category), str(d.subCategory)].filter((v) => v && v !== "Unknown").join(" / ") || str(d.industry);
+  const country = str(d.country) || (str(d.region) === "Unknown" ? "" : str(d.region));
   const raw: Record<string, unknown> = {
     Category: str(d.category), "Sub-category": str(d.subCategory), "Business model": str(d.businessModel), "App presence": str(d.appPresence),
     "Offline stores": str(d.offlineStores), Region: str(d.region), "Known for": str(d.knownFor),
-    "Tech stack": Array.isArray(d.tech) ? (d.tech as unknown[]).map(str).filter(Boolean).join(", ") : "", Source: "Harvin AI extension",
+    "Tech stack": Array.isArray(d.tech) ? (d.tech as unknown[]).map(str).filter(Boolean).join(", ") : "", ...(d.industry ? { Industry: str(d.industry) } : {}), ...(d.country ? { Country: str(d.country) } : {}), ...(d.employees ? { Employees: str(d.employees) } : {}), Source: str(d.source) || "Harvin AI extension",
   };
   return {
     raw,
     row: {
-      ref: CAPTURED_PREFIX + c.key, projectId: "", domain: c.key, company: str(d.name) || c.key, industry, country: str(d.region) === "Unknown" ? "" : str(d.region),
-      employees: "", employeesNum: 0, leads: 0,
-      fit: accountDemoScore({ mau: "", category: str(d.category), subCategory: str(d.subCategory), leadCount: 0 }),
+      ref: CAPTURED_PREFIX + c.key, projectId: "", domain: c.key, company: str(d.name) || c.key, industry, country,
+      employees: str(d.employees), employeesNum: employeesNum(str(d.employees)), leads: 0,
+      fit: accountDemoScore({ mau: "", category: str(d.category) || str(d.industry), subCategory: str(d.subCategory), leadCount: 0 }),
       status: "Not Started", addedAt: iso(c.addedAt || fallback),
     },
   };
@@ -244,10 +246,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
     Object.assign(set, itemsUpdate(w, mergeItems(w, me, mine)));
   }
+  let added: number | undefined;
+  if (Array.isArray(body.companies) || Array.isArray(body.people)) {
+    const r = await entriesFrom(me, w, Array.isArray(body.people) ? "people" : "accounts", body);
+    if ("error" in r) return NextResponse.json({ error: r.error }, { status: 400 });
+    added = r.added;
+    if (r.added === 0) return NextResponse.json({ ok: true, added, count: wlCount(w, me), name: wlName(w) });
+    set.captured = r.captured;
+    Object.assign(set, itemsUpdate(w, mergeItems(w, me, r.items)));
+  }
   if (Object.keys(set).length === 0) return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
   await Watchlist.updateOne({ _id: id }, { $set: set });
   const fresh = await Watchlist.findById(id).lean<WlDoc | null>();
-  return NextResponse.json({ ok: true, count: fresh ? wlCount(fresh, me) : 0, name: fresh?.name, description: fresh?.description || "", starred: !!fresh?.starred });
+  return NextResponse.json({ ok: true, added, count: fresh ? wlCount(fresh, me) : 0, name: fresh?.name, description: fresh?.description || "", starred: !!fresh?.starred });
 }
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

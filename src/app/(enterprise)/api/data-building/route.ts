@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
+import { listDomains } from "@/lib/enterprise/list-scope";
 import { connectDB } from "@/lib/mongodb";
 import { chargeExport, chargeLeadExport } from "@/lib/enterprise/export-credits";
 import { nameParts } from "@/lib/enterprise/person-name";
@@ -1221,6 +1222,7 @@ async function handleGet(req: NextRequest) {
     });
   }
 
+  const inLists = view === "dbleads" ? await listDomains(me.companyId, scope.base.projectIds, sp.get("lists")) : null;
   const lists = view === "candidates" || view === "dbleads" ? await listScope(scope.base, sp.get("build") || "", sp.get("cprofile") || "") : null;
 
   if (view === "candidates") {
@@ -1346,7 +1348,7 @@ async function handleGet(req: NextRequest) {
     const since = lists!.since;
     const inTal = (l: { projectId: string; accountDomain: string }) => stateBy.get(keyOf(l.projectId, l.accountDomain)) === "active";
     const isNew = (l: { addedAt?: string | null }) => !!since && !!l.addedAt && new Date(l.addedAt) >= since;
-    const live = book.rows.filter((l) => { const st = stateBy.get(keyOf(l.projectId, l.accountDomain)); return st !== "rejected" && st !== "archived" && (!lists!.keys || lists!.keys.has(keyOf(l.projectId, l.accountDomain))); });
+    const live = book.rows.filter((l) => { const st = stateBy.get(keyOf(l.projectId, l.accountDomain)); return st !== "rejected" && st !== "archived" && (!inLists || inLists.has(normalizeDomain(l.accountDomain))) && (!lists!.keys || lists!.keys.has(keyOf(l.projectId, l.accountDomain))); });
     const scoreBy = new Map(recs.map((r) => [keyOf(r.projectId, r.domain), r.score ?? 0]));
     const matches = leadMatcher(sp, q, universe, scoreBy);
     const idx = await extraIndex(me.companyId, fresh);

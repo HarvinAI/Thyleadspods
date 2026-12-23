@@ -4,6 +4,7 @@ import { harvestDbConfigured } from "@/lib/harvest-db";
 import { normalizeDomain } from "@/lib/accounts-domain";
 import { sdrIdentity, type SdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { inScope, talScope } from "@/lib/enterprise/data-building";
+import { openListIds } from "@/lib/enterprise/list-scope";
 import { loadLeadBook } from "@/lib/enterprise/sdr-book";
 import { freeGate } from "@/lib/enterprise/free-plan";
 import { criteriaFrom, type HarvestCriteria, type IcpLike } from "@/lib/search/harvest-criteria";
@@ -44,27 +45,33 @@ async function run(c: HarvestCriteria, offset: number, limit: number) {
   return solrConfigured() ? searchSolr(c, offset, limit).catch(mongo) : mongo();
 }
 
-async function listVersion(companyId: string, listId: string): Promise<string> {
+type MyLists = string[] | null;
+
+const inProjects = (lists: MyLists) => (lists ? { projectId: { $in: lists } } : {});
+const runsOf = (listId: string) => ({ $in: listId.split(",") });
+
+async function listVersion(companyId: string, listId: string, lists: MyLists): Promise<string> {
   await connectDB();
   const [runs, size] = await Promise.all([
-    BuildRun.find({ companyId, ...(listId ? { id: listId } : {}) }).select("status companiesAt").lean<Array<{ status: string; companiesAt?: Date | null }>>(),
-    listId ? BuildAccount.countDocuments({ runId: listId, excluded: { $in: ["", null] } }) : 0,
+    BuildRun.find({ companyId, ...(listId ? { id: runsOf(listId) } : inProjects(lists)) }).select("status companiesAt").lean<Array<{ status: string; companiesAt?: Date | null }>>(),
+    listId ? BuildAccount.countDocuments({ runId: runsOf(listId), excluded: { $in: ["", null] } }) : 0,
   ]);
   return [runs.length, runs.filter((r) => r.status === "draft").length, size, Math.max(0, ...runs.map((r) => (r.companiesAt ? new Date(r.companiesAt).getTime() : 0)))].join(".");
 }
 
 type ListAccount = { domain: string; name?: string; input?: Record<string, string>; enriched?: Record<string, string>; estimated?: Record<string, string> };
 
-async function notInDatabase(companyId: string, listId: string, c: HarvestCriteria, saved: string[]): Promise<HarvestHit[]> {
+async function notInDatabase(companyId: string, listId: string, lists: MyLists, c: HarvestCriteria, saved: string[]): Promise<HarvestHit[]> {
   const plain = { ...c, nameQuery: undefined, excludeJunk: undefined };
-  if (!listId || !solrConfigured() || !saved.length || JSON.stringify(plain) !== JSON.stringify(criteriaFrom({}))) return [];
+  if (!(listId || lists) || !solrConfigured() || !saved.length || JSON.stringify(plain) !== JSON.stringify(criteriaFrom({}))) return [];
   const known = await Promise.all(chunks(saved).map(solrKnownDomains)).catch(() => null);
   if (!known) return [];
   const missing = saved.filter((d) => !known.some((k) => k.has(d))).slice(0, POOL);
   if (!missing.length) return [];
-  const rows = await BuildAccount.find({ runId: listId, companyId, domain: { $in: missing } }).select("domain name input enriched estimated").lean<ListAccount[]>();
+  const runId = listId ? runsOf(listId) : { $in: await BuildRun.distinct("id", { companyId, status: { $ne: "draft" }, ...inProjects(lists) }) };
+  const rows = await BuildAccount.find({ runId, companyId, domain: { $in: missing }, excluded: { $in: ["", null] } }).select("domain name input enriched estimated").lean<ListAccount[]>();
   const q = (c.nameQuery || "").toLowerCase();
-  return rows.map((a) => {
+  return onePerSite(rows.map((a) => {
     const f = (k: string) => String(a.input?.[k] || a.enriched?.[k] || a.estimated?.[k] || "").trim();
     const employees = Number(f("employee_count").replace(/,/g, ""));
     return {
@@ -72,14 +79,18 @@ async function notInDatabase(companyId: string, listId: string, c: HarvestCriter
       size: employees > 0 ? "" : f("employee_count"), revenue: "", country: f("country"), city: f("location").split(",")[0].trim() === f("country") ? "" : f("location").split(",")[0].trim(),
       foundedYear: Number(f("founded_year")) || null, type: f("company_type"), tech: [], keywords: [], parent: "", staffTop: "", categories: [], about: f("description"), specialties: [],
     } as HarvestHit;
-  }).filter((h) => !q || `${h.name} ${h.domain}`.toLowerCase().includes(q));
+  })).filter((h) => !q || `${h.name} ${h.domain}`.toLowerCase().includes(q));
 }
 
-function savedDomains(companyId: string, listId: string, version: string): Promise<string[]> {
-  return sharedResult(`xsaved:${companyId}:${listId}:${version}`, 2 * MINUTE, DAY, async () => {
+function savedDomains(companyId: string, listId: string, lists: MyLists, version: string): Promise<string[]> {
+  return sharedResult(`xsaved:${companyId}:${listId}:${listId || !lists ? "" : hashOf([lists])}:${version}`, 2 * MINUTE, DAY, async () => {
     await connectDB();
+    if (!listId && lists) {
+      const runs = await BuildRun.distinct("id", { companyId, status: { $ne: "draft" }, ...inProjects(lists) });
+      return (await BuildAccount.distinct("domain", { companyId, runId: { $in: runs }, excluded: { $in: ["", null] } })).map((d) => String(d || "")).filter(Boolean);
+    }
     const drafts = listId ? [] : await BuildRun.distinct("id", { companyId, status: "draft" });
-    const rows = await BuildAccount.distinct("domain", { companyId, excluded: { $in: ["", null] }, ...(listId ? { runId: listId } : drafts.length ? { runId: { $nin: drafts } } : {}) });
+    const rows = await BuildAccount.distinct("domain", { companyId, excluded: { $in: ["", null] }, ...(listId ? { runId: runsOf(listId) } : drafts.length ? { runId: { $nin: drafts } } : {}) });
     return rows.map((d) => String(d || "")).filter(Boolean);
   });
 }
@@ -185,7 +196,28 @@ const cardOfHit = (h: HarvestHit, followers: number | null): CompanyCard => ({
 
 const usualFollowers = (employees: number | null) => (employees == null ? null : Math.round(10 ** (1.227 + 0.995 * Math.log10(1 + employees)) - 1));
 
-type Ranked = Array<{ hit: HarvestHit; fit: Scored }>;
+type Ranked = Array<{ hit: HarvestHit; fit?: Scored }>;
+
+const slim = (h: HarvestHit): HarvestHit => ({ ...h, about: undefined, specialties: undefined, tech: [], categories: [] });
+
+async function plainPool(c: HarvestCriteria, scope: Scope, saved: string[], total: number, extra: HarvestHit[]): Promise<Ranked> {
+  let found: HarvestHit[] = [];
+  if (scope === "saved") {
+    found = (await Promise.all(chunks(saved).map((d) => run({ ...c, onlyDomains: d }, 0, POOL)))).flatMap((o) => o.hits);
+    if (!c.nameQuery) found.sort((a, b) => (b.employees ?? -1) - (a.employees ?? -1));
+    found = [...found, ...extra];
+  } else {
+    const have = new Set(scope === "new" ? saved : []);
+    const wide = c.nameQuery || !solrConfigured() || total <= POOL ? c : { ...c, keepDuplicates: true };
+    const step = Math.ceil(POOL * SPARE);
+    for (let at = 0; at < step * 6; at += step) {
+      const { hits } = await run(wide, at, step);
+      found.push(...hits.filter((h) => !have.has(h.domain)));
+      if (hits.length < step || onePerSite(found).length >= POOL) break;
+    }
+  }
+  return onePerSite(found).slice(0, POOL).map((h) => ({ hit: slim(h) }));
+}
 
 async function rankedPool(c: HarvestCriteria, icp: IcpLike & { customerProfile?: string }, ctx: FitContext, scope: Scope, saved: string[], total: number, extra: HarvestHit[]): Promise<Ranked> {
   const terms = rankTerms(fitIcpOf(icp), ctx);
@@ -211,21 +243,22 @@ async function rankedPool(c: HarvestCriteria, icp: IcpLike & { customerProfile?:
     ? await followersById(main.map((h) => h.id)).catch(() => null).then((f) => new Map(main.map((h) => [h.domain, cardOfHit(h, f ? f.get(h.id) ?? null : usualFollowers(h.employees))])))
     : await companyCards(domains.slice(0, 300));
   const scores = scoreHits(icp, ctx, hits.map((h) => ({ ...h, employees: cards.get(h.domain)?.employees ?? h.employees, country: cards.get(h.domain)?.hq.country || h.country })), cards);
-  return hits.map((h) => ({ hit: { ...h, about: undefined, specialties: undefined, tech: [], categories: [] }, fit: scores[h.domain] }))
+  return hits.map((h) => ({ hit: slim(h), fit: scores[h.domain] }))
     .sort((a, b) => b.fit.score - a.fit.score || (b.hit.employees ?? -1) - (a.hit.employees ?? -1))
     .slice(0, POOL);
 }
 
 type Search = { counts: { all: number; saved: number; new: number }; approx: boolean; pool: Ranked };
 
-function searchFor(companyId: string, listId: string, version: string, c: HarvestCriteria, icp: IcpLike & { customerProfile?: string }, ctx: FitContext, scope: Scope): Promise<Search> {
-  return sharedResult(`xsearch:${companyId}:${hashOf([listId, version, c, scope, fitIcpOf(icp), ctx])}`, 2 * MINUTE, DAY / 2, async () => {
-    const [saved, all] = await Promise.all([savedDomains(companyId, listId, version), totalOf(c)]);
+function searchFor(companyId: string, listId: string, lists: MyLists, version: string, c: HarvestCriteria, icp: IcpLike & { customerProfile?: string }, ctx: FitContext, scope: Scope, scored: boolean): Promise<Search> {
+  return sharedResult(`xsearch:${companyId}:${hashOf([listId, listId ? "" : lists, version, c, scope, ...(scored ? [fitIcpOf(icp), ctx] : ["plain"])])}`, 2 * MINUTE, DAY / 2, async () => {
+    const [saved, all] = await Promise.all([savedDomains(companyId, listId, lists, version), totalOf(c)]);
     const own: HarvestCriteria = { ...c, excludeJunk: undefined };
-    const [inBase, extra] = await Promise.all([savedCount(own, saved), notInDatabase(companyId, listId, c, saved)]);
+    const [inBase, extra] = await Promise.all([savedCount(own, saved), notInDatabase(companyId, listId, lists, c, saved)]);
     const savedN = inBase + extra.length;
     const counts = { all: all.n, saved: savedN, new: Math.max(0, all.n - savedN) };
-    return { counts, approx: all.approx, pool: await rankedPool(scope === "saved" ? own : c, icp, ctx, scope, saved, counts[scope], scope === "saved" ? extra : []) };
+    const base = scope === "saved" ? own : c, more = scope === "saved" ? extra : [];
+    return { counts, approx: all.approx, pool: await (scored ? rankedPool(base, icp, ctx, scope, saved, counts[scope], more) : plainPool(base, scope, saved, counts[scope], more)) };
   });
 }
 
@@ -417,14 +450,16 @@ export async function POST(req: NextRequest) {
     criteria.excludeJunk = true;
     const free = await isFreePlan(m.companyId);
     const scope: Scope = body.scope === "new" || body.scope === "saved" ? body.scope : "all";
-    const listId = String(body.listId || "").slice(0, 80);
+    const listId = (await openListIds(m.companyId, m.projectIds, body.listId)).join(",");
+    const lists: MyLists = body.myLists === true ? [...m.projectIds].sort() : null;
+    const scored = body.score === true;
     const offset = Math.max(0, Math.min(100_000, Math.round(Number(body.offset) || 0)));
     const limit = free ? PREVIEW_COMPANIES : null;
     if (limit !== null && offset >= limit) return NextResponse.json({ total: 0, approx: false, hits: [], ratings: {}, limit, next: offset });
     const per = Math.max(1, Math.min(PER, Math.round(Number(body.per) || PER), limit === null ? PER : limit - offset));
     try {
-      const [ctx, version] = await Promise.all([contextFor(m.companyId, String(body.profileId || "own")), listVersion(m.companyId, listId)]);
-      const [first, records] = await Promise.all([searchFor(m.companyId, listId, version, criteria, icp as IcpLike & { customerProfile?: string }, ctx, scope), recordCount(criteria)]);
+      const [ctx, version] = await Promise.all([contextFor(m.companyId, String(body.profileId || "own")), listVersion(m.companyId, listId, lists)]);
+      const [first, records] = await Promise.all([searchFor(m.companyId, listId, lists, version, criteria, icp as IcpLike & { customerProfile?: string }, ctx, scope, scored), recordCount(criteria)]);
       const pool = first.pool;
       const later = first.approx ? await totalOf(criteria) : null;
       const approx = later ? later.approx : first.approx;
@@ -440,9 +475,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         total: found[scope], approx: scope !== "saved" && approx, counts, hits, next, limit, per: PER,
         ratings,
-        scores: Object.fromEntries(rows.map((r) => [r.hit.domain, r.fit])),
+        scores: Object.fromEntries(rows.flatMap((r) => (r.fit ? [[r.hit.domain, r.fit]] : []))),
         ranked: pool.length,
-        ...(offset === 0 && per > 1 ? { fits: (limit === null ? pool : pool.slice(0, limit)).map((r) => ({ domain: r.hit.domain, name: r.hit.name, score: r.fit.score })) } : {}),
+        ...(offset === 0 && per > 1 ? { fits: (limit === null ? pool : pool.slice(0, limit)).map((r) => ({ domain: r.hit.domain, name: r.hit.name, score: r.fit?.score ?? 0 })) } : {}),
         cards: Object.fromEntries(cards),
       });
     } catch (e) {

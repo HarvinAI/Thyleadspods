@@ -311,11 +311,12 @@ export async function GET(req: NextRequest) {
   }
 
   if (view === "list") {
-    const runs = await BuildRun.find({ companyId: m.companyId, projectId: { $in: m.projectIds } }).sort({ createdAt: -1 }).limit(Math.min(100, Number(sp.get("limit")) || 20))
+    const runs = await BuildRun.find({ companyId: m.companyId, projectId: { $in: m.projectIds } }).sort({ createdAt: -1 }).limit(Math.min(500, Number(sp.get("limit")) || 20))
       .select({ "tasks.domains": 0, "tasks.progress": 0, "tasks.error": 0, "uploads.accounts.mapping": 0, "uploads.leads.mapping": 0, errors: 0, profileFields: 0, customFields: 0, leadCustomFields: 0 }).lean<RunDoc[]>();
     const inList = runs.length ? new Map((await BuildAccount.aggregate<{ _id: string; n: number }>([{ $match: { runId: { $in: runs.map((r) => r.id) }, excluded: "" } }, { $group: { _id: "$runId", n: { $sum: 1 } } }])).map((x) => [x._id, x.n])) : new Map<string, number>();
     return NextResponse.json({ runs: runs.map((r) => {
       const out = runOut(r, ws.get(r.projectId) || "");
+      if (sp.get("slim") === "1") Object.assign(out, { icp: {}, context: {}, uploads: {} });
       return { ...out, counts: { ...out.counts, resultAccounts: inList.get(r.id) || 0 } };
     }) });
   }
@@ -974,9 +975,11 @@ async function handlePost(req: NextRequest) {
     if (keep.length === 0) return bad(skipped === 1 ? "This company is on your exclusion list, so it wasn't saved." : "These companies are all on your exclusion list, so none were saved.");
     const runId = target?.id || `bld_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     const now = new Date();
+    const forId = str(body.companyProfileId, 60) || "own";
+    const owner = !target && forId !== "own" ? await ClientCompanyProfile.findOne({ id: forId, companyId: m.companyId }).lean<ProfileRow | null>() : null;
     if (!target) {
       await BuildRun.create({
-        id: runId, companyId: m.companyId, projectId, actor: m.email, actorName: m.name, journey: "generate", name: title, saved: true, profileId: "", icp: { name: title, titles: [] }, context: {}, scoring: false, leadMode: "none",
+        id: runId, companyId: m.companyId, projectId, actor: m.email, actorName: m.name, journey: "generate", name: title, saved: true, profileId: "", icp: { name: title, titles: [] }, context: owner ? { companyProfileId: forId, companyName: String(owner.name || ""), domain: String(owner.domain || "") } : {}, scoring: false, leadMode: "none",
         fields: { accounts: defaultAccountKeys({ revenuePaid: false }), leads: [] }, customFields: [], leadCustomFields: [], profileFields: { leads: [], accounts: [] }, uploads: {}, stages: [], tasks: [], counts: {}, status: "done", startedAt: now, finishedAt: now,
         discoverExhausted: true,
       });
