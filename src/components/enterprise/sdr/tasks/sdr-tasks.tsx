@@ -1,5 +1,6 @@
 "use client";
 
+import SelectBox from "@/components/enterprise/select-box";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDown, ArrowUp, CalendarDays, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, Clock3,
@@ -127,8 +128,7 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
     return () => clearTimeout(t);
   }, [search]);
 
-  const load = useCallback(async () => {
-    if (!actor) return;
+  const params = useCallback(() => {
     const typeKey = typeOrder.find((t) => TYPE_META[t].label === type) || "";
     const qs = new URLSearchParams({
       actor, tab, sort: sort === SORTS[1] ? "latest" : "earliest", page: String(page), limit: String(limit),
@@ -139,8 +139,13 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
     if (stage !== STAGES[0]) qs.set("stage", stage);
     if (due) qs.set("due", due);
     if (q) qs.set("q", q);
+    return qs;
+  }, [actor, tab, sort, priority, type, stage, due, q, page, limit, typeOrder]);
+
+  const load = useCallback(async () => {
+    if (!actor) return;
     try {
-      const r = await fetch(`/api/sdr/tasks?${qs}`, { cache: "no-store" });
+      const r = await fetch(`/api/sdr/tasks?${params()}`, { cache: "no-store" });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setError(j.error || "Couldn't load your tasks. Try again."); setLoading(false); return; }
       setData(j as Resp);
@@ -148,7 +153,14 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
       if (page > (j.pages || 1)) setPage(j.pages || 1);
     } catch { setError("Couldn't load your tasks. Try again."); }
     setLoading(false);
-  }, [actor, tab, sort, priority, type, stage, due, q, page, limit, typeOrder]);
+  }, [actor, params, page]);
+
+  const firstOf = async () => {
+    const qs = params();
+    qs.set("all", "1"); qs.delete("page");
+    const j = await fetch(`/api/sdr/tasks?${qs}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as Resp | null;
+    return j?.tasks || null;
+  };
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { setSelected(new Set()); }, [tab, sort, priority, type, stage, due, q, page, limit]);
@@ -221,7 +233,6 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
   const total = data?.total || 0;
   const pages = data?.pages || 1;
   const filtersOn = priority !== PRIORITIES[0] || type !== TYPES[0] || stage !== STAGES[0] || !!due || !!q;
-  const allOnPage = tasks.length > 0 && tasks.every((t) => selected.has(t.id));
   const toggle = (id: string) => setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const pickDue = (k: string) => { setDue((cur) => (cur === k ? "" : k)); setPage(1); };
   const resetFilters = () => { setPriority(PRIORITIES[0]); setType(TYPES[0]); setStage(STAGES[0]); setDue(""); setSearch(""); setQ(""); setPage(1); };
@@ -323,8 +334,8 @@ export default function SdrTasks({ variant = "sdr", asideExtra }: { variant?: "s
               <table className="w-full text-[13px] min-w-[880px]">
                 <thead>
                   <tr className="text-left text-[13px] font-semibold text-slate-600 bg-slate-50/70 border-b border-slate-200">
-                    <th className="pl-4 pr-2 py-3 w-10"><input type="checkbox" className="w-4 h-4 accent-[var(--select)]" checked={allOnPage}
-                      onChange={(e) => setSelected((prev) => { const n = new Set(prev); for (const t of tasks) { if (e.target.checked) n.add(t.id); else n.delete(t.id); } return n; })} /></th>
+                    <th className="pl-4 pr-2 py-3 w-10"><SelectBox noun="tasks" rows={tasks} total={total} max={500} load={firstOf} isPicked={(r) => selected.has(r.id)} count={selected.size}
+                    onPick={(list, replace) => setSelected((m) => { const n = new Set(replace ? [] : m); for (const r of list) n.add(r.id); return n; })} onClear={() => setSelected(new Set())} /></th>
                     <th className="px-3 py-3">Task</th>
                     <th className="px-3 py-3">Related to</th>
                     <th className="px-3 py-3">Type</th>

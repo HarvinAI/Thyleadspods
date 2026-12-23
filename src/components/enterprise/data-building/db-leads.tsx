@@ -1,5 +1,6 @@
 "use client";
 
+import SelectBox from "@/components/enterprise/select-box";
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, Download, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
 import { PANE_HEIGHT } from "@/components/enterprise/data-building/dropdown";
@@ -8,7 +9,7 @@ import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Pager } from "@/components/enterprise/sdr/accounts/ui";
 import { useCreditExport } from "@/components/enterprise/data-building/export-gate";
-import { Btn, Checkbox, ColResizer, LinkedInLink, PersonAvatar, SelectAllBar, SortLabel, TableShell, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base } from "@/components/enterprise/data-building/shared";
+import { Btn, Checkbox, ColResizer, LinkedInLink, PersonAvatar, SortLabel, TableShell, stickyTd, stickyTh, tdCls, thCls, useColumnWidths, useDb, type Base } from "@/components/enterprise/data-building/shared";
 import { FilterToggleButton, LeadFilterSidebar, companyFilterCols, countActive, serializeFilters, type AccountFilters, type FacetCounts, type LeadFilters } from "@/components/enterprise/data-building/filter-sidebar";
 import { EnrichButton, type EnrichLead } from "@/components/enterprise/enrich-leads";
 import { FilterSelect, ViewTabs } from "@/components/enterprise/data-building/candidates";
@@ -53,7 +54,6 @@ export default function DbLeads({ title, lists = "", side, ctx, onOpenPerson, on
   const [build, setBuild] = useState("");
   const [seenLists, setSeenLists] = useState(lists);
   if (seenLists !== lists) { setSeenLists(lists); setPage(1); setPicked(new Map()); }
-  const [allBusy, setAllBusy] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const creditExport = useCreditExport(ctx.actor, ctx.say);
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
@@ -67,12 +67,9 @@ export default function DbLeads({ title, lists = "", side, ctx, onOpenPerson, on
     for (const [k, v] of Object.entries(query)) if (v !== "" && k !== "page" && k !== "per") sp.set(k, String(v));
     return `/api/data-building?${sp.toString()}`;
   };
-  async function selectAll() {
-    setAllBusy(true);
+  async function firstOf(): Promise<Lead[] | null> {
     const j = await fetch(urlFor({ all: "1" }), { cache: "no-store" }).then((r) => r.json()).catch(() => null) as { items?: Lead[] } | null;
-    setAllBusy(false);
-    if (!j?.items) { ctx.say(false, "Couldn't select all leads. Try again."); return; }
-    setPicked(new Map(j.items.map((l) => [rk(l), l])));
+    return j?.items || null;
   }
   async function exportCsv(onlySelected: boolean) {
     setExportOpen(false);
@@ -92,7 +89,6 @@ export default function DbLeads({ title, lists = "", side, ctx, onOpenPerson, on
   const any = !!(debQ || contact || build || Object.keys(lf).length || fParam);
   const lfCount = Object.values(lf).reduce((n, v) => n + String(v).split("|").filter(Boolean).length, 0) + countActive(af);
   const rk = (l: Lead) => `${l.projectId}:${l.id}`;
-  const allOn = rows.length > 0 && rows.every((l) => picked.has(rk(l)));
   const toEnrich: EnrichLead[] = Array.from(picked.values()).map((l) => ({ id: rk(l), name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, employeeCount: l.employees, projectId: l.projectId, email: l.email, phone: l.phone }));
   const sortBy = (next: string) => { setSort(next); setPage(1); };
   const head = (label: string, key: string) => <SortLabel label={label} sortKey={key} sort={sort} onSort={sortBy} />;
@@ -157,14 +153,12 @@ export default function DbLeads({ title, lists = "", side, ctx, onOpenPerson, on
               </div>
             </div>
           )}
-          <SelectAllBar noun="people" pageCount={rows.length} total={data?.total || 0} allPicked={picked.size >= (data?.total || 0)} selectedCount={allOn ? picked.size : 0}
-            busy={allBusy} onSelectAll={() => void selectAll()} onClear={() => setPicked(new Map())} />
           <TableShell loading={loading} fill={!!side}>
             <table className="w-full min-w-[1200px]">
               <thead>
                 <tr>
-                  <th className={stickyTh(0)}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((l) => picked.has(rk(l)))}
-                    onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) rows.forEach((l) => n.delete(rk(l))); else rows.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
+                  <th className={stickyTh(0)}><SelectBox noun="people" rows={rows} total={data?.total || 0} max={10000} load={firstOf} isPicked={(r) => picked.has(rk(r))} count={picked.size}
+                    onPick={(list, replace) => setPicked((m) => { const n = new Map(replace ? [] : m); for (const r of list) n.set(rk(r), r); return n; })} onClear={() => setPicked(new Map())} /></th>
                   <th className={stickyTh(1)} style={cw.colStyle("person")}>{head("Full name", "name")}<ColResizer {...cw.handle("person")} /></th>
                   <th className={thCls} style={cw.colStyle("first")}>First name<ColResizer {...cw.handle("first")} /></th>
                   <th className={thCls} style={cw.colStyle("last")}>Last name<ColResizer {...cw.handle("last")} /></th>

@@ -1,5 +1,6 @@
 "use client";
 
+import SelectBox from "@/components/enterprise/select-box";
 import { SquashSwitch } from "@/components/ui/motion";
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import WatchlistButton from "@/components/enterprise/data-building/watchlist-button";
@@ -345,7 +346,12 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
   const rows = data?.items || [];
   const k = data?.kpis;
   const key = (r: Row) => `${r.projectId}|${r.domain}`;
-  const allOn = rows.length > 0 && rows.every((r) => checked.has(key(r)));
+  const firstOf = async (): Promise<Row[] | null> => {
+    const sp = new URLSearchParams({ actor: ctx.actor, all: "1" });
+    for (const [k2, v] of Object.entries(query)) if (v !== "" && v != null && k2 !== "page" && k2 !== "per") sp.set(k2, String(v));
+    const j = await fetch(`/api/data-building?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null) as { items?: Row[] } | null;
+    return j?.items || null;
+  };
   const selected = Array.from(checked.values());
   const head = !!data?.head && !DATA_BUILDING_ONLY;
   const extraCols = (data?.extraColumns || []).filter((c) => !BASE_DUPES.has(c.key)).map((c) => ({ key: `x:${c.key}`, label: c.label }));
@@ -522,8 +528,8 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
             <table className="w-full" style={{ minWidth: 260 + shown.length * 110 }}>
               <thead>
                 <tr>
-                  <th className={stickyTh(0)}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((r) => checked.has(key(r)))}
-                    onChange={() => setChecked((m) => { const n = new Map(m); if (allOn) rows.forEach((r) => n.delete(key(r))); else rows.forEach((r) => n.set(key(r), r)); return n; })} /></th>
+                  <th className={stickyTh(0)}><SelectBox noun="companies" rows={rows} total={data?.total || 0} max={5000} load={firstOf} isPicked={(r) => checked.has(key(r))} count={checked.size}
+                    onPick={(list, replace) => setChecked((m) => { const n = new Map(replace ? [] : m); for (const r of list) n.set(key(r), r); return n; })} onClear={() => setChecked(new Map())} /></th>
                   {shown.map((c) => (
                     <th key={c.key} className={c.key === "company" ? stickyTh(1) : thCls} style={cw.colStyle(c.key)}>
                       {c.sort ? <SortLabel label={c.label} sortKey={c.sort} sort={sort} onSort={sortBy} numeric={c.numeric} /> : c.label}

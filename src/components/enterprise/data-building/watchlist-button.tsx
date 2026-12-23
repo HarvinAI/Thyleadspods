@@ -42,10 +42,10 @@ export function WatchAdd({ actor, companies, people, name, icon = false, onDone 
   const Mark = done && name ? Check : Eye;
   return (
     <>
-      <button type="button" onClick={(e) => { e.stopPropagation(); setOpen(true); }} title={done || (icon ? `Add ${label} to a watchlist` : undefined)} aria-label={icon ? `Add ${label} to a watchlist` : undefined}
+      <button type="button" onClick={(e) => { e.stopPropagation(); setOpen(true); }} title={done || (icon ? `Add ${label} to a watchlist` : undefined)} aria-label={icon ? `Add ${label} to a watchlist` : text}
         className={icon ? "grid place-items-center w-8 h-8 shrink-0 rounded-lg border border-slate-200 text-slate-500 hover:border-slate-300 hover:text-slate-900"
           : "shrink-0 inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 text-[13px] font-medium text-slate-800 whitespace-nowrap hover:border-slate-300"}>
-        <Mark size={15} />{!icon && text}
+        <Mark size={15} />{!icon && <span data-label>{text}</span>}
       </button>
       {open && createPortal(
         <AddToWatchlistModal actor={actor} companies={companies} people={people} label={label} onClose={() => setOpen(false)}

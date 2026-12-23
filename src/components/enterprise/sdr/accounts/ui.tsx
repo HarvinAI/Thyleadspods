@@ -192,7 +192,7 @@ export function KebabMenu({ items, trigger, width = 210, align = "right" }: { it
   return (
     <>
       <button ref={anchor} type="button" onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
-        className={cx("inline-grid place-items-center w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800", open && "bg-slate-100 text-slate-800")}>
+        className={cx("inline-grid place-items-center min-w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800", open && "bg-slate-100 text-slate-800")}>
         {trigger}
       </button>
       {open && (

@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, ListX, Gem, ListChecks, UserSearch, X } from "lucide-react";
+import SelectBox from "@/components/enterprise/select-box";
+import { useMemo, useState } from "react";
+import { CheckCircle2, ListX, Gem, UserSearch, X } from "lucide-react";
 import Link from "next/link";
 import { cx } from "@/components/enterprise/head/kit";
-import { Btn, Checkbox, EnrichCompanies } from "@/components/enterprise/data-building/shared";
+import { Btn, EnrichCompanies } from "@/components/enterprise/data-building/shared";
 import EnrichPeopleModal, { type PeopleRequest } from "@/components/enterprise/sdr/watchlists/enrich-people-modal";
-import { FIT_BANDS, MAX_PEOPLE_SEARCH, bandOf, n, scoreOf, startPeopleSearch, type FitBand, type Picked, type Row } from "@/components/enterprise/data-building/explore/api";
+import { FIT_BANDS, MAX_PEOPLE_SEARCH, bandOf, n, scoreOf, startPeopleSearch, type Picked, type Row } from "@/components/enterprise/data-building/explore/api";
 
 type Scored = Picked & { score: number };
 
@@ -21,79 +22,14 @@ export function useSelection(key: string) {
   return { map, change, clear: () => setState({ key, map: new Map() }) };
 }
 
-export function SelectShown({ rows, picked, onChange }: { rows: Row[]; picked: Map<string, Picked>; onChange: (list: Picked[], on: boolean) => void }) {
-  const shown = rows.filter((r) => r.domain).map((r) => ({ domain: r.domain, name: r.name }));
-  const all = shown.length > 0 && shown.every((r) => picked.has(r.domain));
-  return <Checkbox label={all ? "Clear this page" : "Select this page"} checked={all} indeterminate={!all && picked.size > 0} onChange={() => onChange(shown, !all)} />;
-}
-
-export function FitSelect({ scored, disabled, fits: ranked, total, rows, picked, onChange, onClear }: {
+export function SelectCompanies({ scored, disabled, fits: ranked, total, rows, picked, onChange, onClear }: {
   scored: boolean; disabled: boolean; fits: Scored[] | undefined; total: number; rows: Row[]; picked: Map<string, Picked>; onChange: (list: Picked[], on: boolean) => void; onClear: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
-  }, [open]);
-
   const shown = rows.filter((r) => r.domain).map((r) => ({ domain: r.domain, name: r.name }));
-  const shownPicked = shown.filter((r) => picked.has(r.domain)).length;
-  const allShown = shown.length > 0 && shownPicked === shown.length;
   const fits = useMemo<Scored[]>(() => ranked || rows.filter((r) => r.domain).map((r) => ({ domain: r.domain, name: r.name, score: scoreOf(r.domain)?.score || 0 })), [ranked, rows]);
-  const allLoaded = fits.length > 0 && fits.every((c) => picked.has(c.domain));
-  const groups = useMemo(() => {
-    const out: Record<FitBand, Picked[]> = { high: [], medium: [], low: [] };
-    for (const c of fits) out[bandOf(c.score)].push(c);
-    return out;
-  }, [fits]);
-  const item = "w-full flex items-center gap-2.5 px-3 h-9 text-left text-[13px] text-slate-800 hover:bg-slate-50 disabled:opacity-50 disabled:hover:bg-transparent";
-
-  return (
-    <div ref={box} className="relative shrink-0">
-      <button type="button" onClick={() => setOpen((o) => !o)} disabled={disabled} aria-haspopup="dialog" aria-expanded={open}
-        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 text-[13px] font-medium text-slate-800 whitespace-nowrap hover:border-slate-300 disabled:opacity-50 disabled:hover:border-slate-200">
-        <ListChecks size={15} className="text-slate-500" />{scored ? "Select by fit" : "Select"}<ChevronDown size={14} className="text-slate-400" />
-      </button>
-      {open && !disabled && (
-          <div role="dialog" aria-label="Select companies" className="absolute right-0 top-11 z-30 w-[268px] rounded-lg border border-slate-200 bg-white py-1 shadow-xl">
-            <button type="button" className={item} onClick={() => onChange(shown, !allShown)}>
-              <Mark on={allShown} part={!allShown && shownPicked > 0} />This page<span className="ml-auto text-[12px] tabular-nums text-slate-500">{n(shown.length)}</span>
-            </button>
-            <div className="my-1 border-t border-slate-100" />
-            {!scored && fits.length > shown.length && (
-              <button type="button" className={item} onClick={() => onChange(fits, !allLoaded)}>
-                <Mark on={allLoaded} part={!allLoaded && picked.size > 0} />{fits.length < total ? `First ${n(fits.length)}` : "All companies"}<span className="ml-auto text-[12px] tabular-nums text-slate-500">{n(fits.length)}</span>
-              </button>
-            )}
-            {!scored && <p className="px-3 pt-1.5 pb-2 text-[11.5px] leading-snug text-slate-500">Score the companies to select them by high, medium or low fit.</p>}
-            {scored && FIT_BANDS.map((b) => {
-              const list = groups[b.key];
-              const have = list.filter((c) => picked.has(c.domain)).length;
-              const all = list.length > 0 && have === list.length;
-              return (
-                <button key={b.key} type="button" className={item} disabled={!list.length} onClick={() => onChange(list, !all)}>
-                  <Mark on={all} part={!all && have > 0} /><span className={cx("w-2 h-2 rounded-full", b.dot)} />{b.label}<span className="text-[11.5px] text-slate-400">{b.range}</span>
-                  <span className="ml-auto text-[12px] tabular-nums text-slate-500">{n(list.length)}</span>
-                </button>
-              );
-            })}
-            {scored && fits.length < total && <p className="px-3 pt-1.5 pb-2 text-[11.5px] leading-snug text-slate-500">From your {n(fits.length)} best matches out of {n(total)}.</p>}
-            {picked.size > 0 && <><div className="my-1 border-t border-slate-100" /><button type="button" className={item} onClick={() => { onClear(); setOpen(false); }}>Clear selection<span className="ml-auto text-[12px] tabular-nums text-slate-500">{n(picked.size)}</span></button></>}
-          </div>
-      )}
-    </div>
-  );
-}
-
-function Mark({ on, part }: { on: boolean; part: boolean }) {
-  return (
-    <span aria-hidden className={cx("grid place-items-center w-4 h-4 shrink-0 rounded-[4px] border text-[10px] font-bold", on || part ? "bg-[var(--select-fill)] border-[var(--select-border)] text-[var(--select-ink)]" : "border-slate-300")}>{on ? "✓" : part ? "–" : ""}</span>
-  );
+  const groups = useMemo(() => (scored ? FIT_BANDS.map((b) => ({ key: b.key, label: b.label, hint: b.range, dot: b.dot, rows: fits.filter((c) => bandOf(c.score) === b.key) as Picked[] })) : []), [scored, fits]);
+  return <SelectBox<Picked> noun="companies" rows={shown} total={total} max={fits.length} all={fits} groups={groups} disabled={disabled} isPicked={(c) => picked.has(c.domain)} count={picked.size}
+    onPick={(list, replace) => { if (replace) onClear(); onChange(list, true); }} onClear={onClear} />;
 }
 
 export function SelectionBar({ actor, picked, onClear, onFindPeople, onRemove, removing }: { actor: string; picked: Map<string, Picked>; onClear: () => void; onFindPeople: () => void; onRemove?: () => void; removing?: boolean }) {

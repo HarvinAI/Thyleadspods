@@ -125,7 +125,7 @@ export async function GET(req: NextRequest) {
   }
   const filter = { $and: clauses.filter((c) => Object.keys(c).length > 0) };
 
-  const limit = Math.min(100, Math.max(5, Number(sp.get("limit")) || 10));
+  const limit = sp.get("all") === "1" ? 500 : Math.min(100, Math.max(5, Number(sp.get("limit")) || 10));
   const page = Math.max(1, Number(sp.get("page")) || 1);
   const dir = sp.get("sort") === "latest" ? -1 : 1;
 

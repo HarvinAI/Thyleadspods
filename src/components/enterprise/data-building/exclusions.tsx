@@ -1,5 +1,6 @@
 "use client";
 
+import SelectBox from "@/components/enterprise/select-box";
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileUp, Loader2, Plus, RotateCcw, Search, Trash2, UploadCloud, X } from "lucide-react";
@@ -207,7 +208,7 @@ export default function Exclusions({ ctx }: { ctx: Ctx }) {
   const meta = TABS.find((t) => t.key === tab)!;
   const rows = data?.items || [];
   const restorable = rows.filter((r) => r.restorable);
-  const allOn = restorable.length > 0 && restorable.every((r) => checked.has(r.id));
+  const allRestorable = big ? restorable : (scoped?.lists[tab] || []).filter((r) => r.restorable && (!q.trim() || r.name.toLowerCase().includes(q.trim().toLowerCase()) || r.domain.includes(q.trim().toLowerCase())));
   const selected = Array.from(checked.values());
 
   async function restore(list: Item[]) {
@@ -276,7 +277,8 @@ export default function Exclusions({ ctx }: { ctx: Ctx }) {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[820px]">
                   <thead><tr className="border-t border-slate-200">
-                    {tab === "rejected" && <th className={cx(th, "w-12")}><Checkbox label="Select all restorable" checked={allOn} onChange={() => setChecked((m) => { const n = new Map(m); if (allOn) restorable.forEach((r) => n.delete(r.id)); else restorable.forEach((r) => n.set(r.id, r)); return n; })} /></th>}
+                    {tab === "rejected" && <th className={cx(th, "w-12")}><SelectBox noun="companies" rows={restorable} total={allRestorable.length} all={allRestorable} isPicked={(r) => checked.has(r.id)} count={checked.size}
+                    onPick={(list, replace) => setChecked((m) => { const n = new Map(replace ? [] : m); for (const r of list) n.set(r.id, r); return n; })} onClear={() => setChecked(new Map())} /></th>}
                     <th className={cx(th, "pl-5")}>Company</th><th className={th}>Source</th>{tab === "rejected" && <th className={th}>Fit score</th>}<th className={th}>Added</th><th className={cx(th, "pr-5 text-right")}><span className="sr-only">Action</span></th>
                   </tr></thead>
                   <tbody>

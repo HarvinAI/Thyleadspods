@@ -1,5 +1,6 @@
 "use client";
 
+import TaskAlerts from "@/components/enterprise/task-alerts";
 import { softClick } from "@/lib/enterprise/soft-nav";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -240,7 +241,7 @@ export default function HeadShell({ children }: { children: ReactNode }) {
       <div className="ent-canvas fixed inset-0 flex">
         <Sidebar />
         <div className="flex-1 min-w-0 flex flex-col">
-          <NavWatchdog /><main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner /><HeadCornerProvider>{blocked ? null : children}</HeadCornerProvider><UpgradeHost canBuy /></main>
+          <NavWatchdog /><main id="app-scroll-main" className="head-main @container flex-1 overflow-auto"><WorkspaceBanner /><HeadCornerProvider>{blocked ? null : children}</HeadCornerProvider><UpgradeHost canBuy /></main><TaskAlerts />
         </div>
       </div>
     </HeadRangeContext.Provider>

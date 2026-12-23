@@ -1,5 +1,6 @@
 "use client";
 
+import TaskAlerts from "@/components/enterprise/task-alerts";
 import { softClick } from "@/lib/enterprise/soft-nav";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -355,6 +356,7 @@ export default function SdrShell({ children }: { children: ReactNode }) {
         <TopBar />
         <div className="flex-1 min-h-0">{blocked ? null : children}<UpgradeHost canBuy={false} /></div>
       </main>
+      <TaskAlerts />
     </div>
   );
 }

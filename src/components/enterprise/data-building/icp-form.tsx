@@ -3,7 +3,7 @@
 import { GlideTabs } from "@/components/ui/motion";
 import { InlineMenus, PANE_HEIGHT, Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Building2, Check, ChevronDown, Factory, Gem, Globe2, GripVertical, Layers, MapPin, Pencil, Plus, RotateCcw, SlidersHorizontal, ThumbsDown, Users, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Building2, Check, ChevronDown, Factory, Gem, Globe2, GripVertical, Layers, MapPin, Pencil, Plus, SlidersHorizontal, ThumbsDown, Users, X } from "lucide-react";
 import CompanyAvatar from "@/components/company-avatar";
 import { cx } from "@/components/enterprise/head/kit";
 import { CompanyLinks, TagInput } from "@/components/enterprise/data-building/shared";
@@ -879,20 +879,12 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
               {sideHead ? (
                 <div className={cx("px-4 pt-3 pb-3 border-b border-slate-200 bg-white", stickySide && "sticky top-0 z-30")}>
                   {sideHead}
-                  <button type="button" onClick={resetAll} disabled={nActive === 0} className="mt-2 inline-flex items-center gap-1.5 h-7 px-2 -ml-2 rounded-md text-[12px] font-medium text-slate-500 enabled:hover:bg-slate-100 enabled:hover:text-slate-900 disabled:opacity-40 transition-colors">
-                    <RotateCcw size={12} />{nActive === 0 ? "Reset" : `Reset ${nActive} filter${nActive === 1 ? "" : "s"}`}
-                  </button>
                 </div>
               ) : (
               <div className="flex items-center gap-2 px-5 h-[52px] border-b border-slate-200">
                 <SlidersHorizontal size={15} className="text-slate-500" />
                 <span className="text-[14px] font-semibold text-slate-900">Filters</span>
                 {nActive > 0 && <span className="grid place-items-center min-w-5 h-5 px-1.5 rounded-full bg-slate-900 text-[11px] font-semibold text-white tabular-nums">{nActive}</span>}
-                {nActive > 0 && (
-                  <button type="button" onClick={resetAll} className="ml-auto inline-flex items-center gap-1.5 h-7 px-2 rounded-md text-[12px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors">
-                    <RotateCcw size={12} />Reset
-                  </button>
-                )}
               </div>
               )}
               {sideTop && <div className={side}>{sideTop}</div>}
@@ -930,8 +922,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
                 {control("workforce")}
               </div>
               <div className={cx(side, "flex-1 flex flex-col bg-slate-50/60")}>
-                <span className={cx(sideLabel, "mb-1")}><span className={sideIcon}><Gem size={13} /></span>{noCredits ? "More filters" : "Premium filters"}</span>
-                <p className="mb-3 text-[12px] text-slate-500">{noCredits ? "Narrow the list further." : "Charged per company where Harvin finds a value."}</p>
+                <span className={sideLabel}><span className={sideIcon}><Gem size={13} /></span>{noCredits ? "More filters" : "Premium filters"}</span>
                 {ordered.length > 0 && (
                   <div className="space-y-3 mb-3">
                     {ordered.map((c) => (
@@ -960,6 +951,11 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
                     ))}
                   </ul>
                 )}
+              </div>
+              <div className={cx("flex justify-end px-4 py-2.5 border-t border-slate-200 bg-white", stickySide && "sticky bottom-0 z-20 mt-auto")}>
+                <button type="button" onClick={resetAll} disabled={nActive === 0} className="h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 enabled:hover:border-slate-300 enabled:hover:text-slate-900 disabled:opacity-45 transition-colors">
+                  Clear filters{nActive > 0 ? ` (${nActive})` : ""}
+                </button>
               </div>
             </aside>
             </InlineMenus.Provider>

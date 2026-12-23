@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { lateRevealNotes, type LateReveal } from "@/lib/enterprise/task-note";
 import { connectDB } from "@/lib/mongodb";
 import ContactDirectory from "@/lib/models/contact-directory";
 import { RevealRecord } from "@/lib/models/reveal-credits";
@@ -327,27 +328,28 @@ async function awaitProvider(token: string, kind: RevealKind, id: string, ms: nu
   return "pending";
 }
 
-export type RevealCompletion = { handled: boolean; companyId: string; projectId: string; kind: RevealKind; value: string; input: RevealInput };
+export type RevealCompletion = { handled: boolean; companyId: string; projectId: string; kind: RevealKind; value: string; input: RevealInput; actor?: string; late?: boolean };
 
 async function settleProvider(token: string, kind: RevealKind, id: string): Promise<RevealCompletion> {
   const none: RevealCompletion = { handled: false, companyId: "", projectId: "", kind, value: "", input: {} };
   const res = await pipecornResult(id, kind);
   if (res.status === "pending" || res.status === "error") return none;
-  const rec = await RevealRecord.findOne({ token, kind, status: "pending" }).lean<{ companyId: string; projectId: string; contactKey: string; fromAllowance: number; fromTopup: number; parts?: Parts | null; freeReveal?: boolean; name: string; title: string; company: string; domain: string; linkedin: string; actor?: string } | null>();
+  const rec = await RevealRecord.findOne({ token, kind, status: "pending" }).lean<{ companyId: string; projectId: string; contactKey: string; fromAllowance: number; fromTopup: number; parts?: Parts | null; freeReveal?: boolean; name: string; title: string; company: string; domain: string; linkedin: string; actor?: string; createdAt?: Date } | null>();
   if (!rec) return none;
+  const who = { actor: rec.actor || "", late: !!rec.createdAt && Date.now() - new Date(rec.createdAt).getTime() > PHONE_INLINE_WAIT + 10_000 };
   const input: RevealInput = { name: rec.name, title: rec.title, company: rec.company, domain: rec.domain, linkedin: rec.linkedin };
   if (res.status === "found") {
     const via = res.detail === "signalhire" ? "signalhire" : "pipecorn";
     const claimed = await RevealRecord.updateOne({ token, status: "pending" }, { $set: { status: "revealed", value: res.value, token: "", source: via } });
     if (claimed.modifiedCount !== 1) return none;
     await upsertContact({ ...input, ...(kind === "email" ? { email: res.value, emailStatus: via === "signalhire" ? "unknown" : res.detail || "unknown" } : { phone: res.value }), source: via });
-    return { handled: true, companyId: rec.companyId, projectId: rec.projectId, kind, value: res.value, input };
+    return { handled: true, companyId: rec.companyId, projectId: rec.projectId, kind, value: res.value, input, ...who };
   }
   const claimed = await RevealRecord.updateOne({ token, status: "pending" }, { $set: { status: "not_found", credits: 0, token: "" } });
   if (claimed.modifiedCount !== 1) return none;
   await giveBack(rec.companyId, rec, rec.actor || "");
   await ContactDirectory.updateOne({ key: rec.contactKey }, { $set: kind === "email" ? { emailNotFoundAt: new Date(), emailCheckedAt: new Date() } : { phoneNotFoundAt: new Date(), phoneCheckedAt: new Date() } });
-  return { handled: true, companyId: rec.companyId, projectId: rec.projectId, kind, value: "", input };
+  return { handled: true, companyId: rec.companyId, projectId: rec.projectId, kind, value: "", input, ...who };
 }
 
 export async function pollPendingPhones(): Promise<number> {
@@ -357,16 +359,19 @@ export async function pollPendingPhones(): Promise<number> {
     .sort({ updatedAt: 1 }).limit(120).select("token providerId kind").lean<Array<{ token: string; providerId: string; kind: RevealKind }>>();
   let done = 0;
   const found: RevealCompletion[] = [];
+  const late: LateReveal[] = [];
   const one = async (p: { token: string; providerId: string; kind: RevealKind }) => {
     try {
       const res = await settleProvider(p.token, p.kind, p.providerId);
       if (!res.handled) return;
       done += 1;
+      if (res.late) late.push({ actor: res.actor || "", companyId: res.companyId, kind: res.kind, name: res.input.name || "", found: !!res.value });
       if (res.value && res.projectId) found.push(res);
     } catch {}
   };
   for (let i = 0; i < pending.length; i += 12) await Promise.all(pending.slice(i, i + 12).map(one));
   if (found.length) queueWorkspaceSaves(found);
+  if (late.length) await lateRevealNotes(late).catch(() => undefined);
   return done;
 }
 
@@ -388,10 +393,14 @@ function queueWorkspaceSaves(list: RevealCompletion[]) {
 export async function expirePendingPhones(): Promise<number> {
   await connectDB();
   const stale = await RevealRecord.find({ status: "pending", updatedAt: { $lt: new Date(Date.now() - PHONE_PENDING_TTL) } })
-    .limit(50).lean<Array<{ _id: unknown; companyId: string; contactKey: string; fromAllowance: number; fromTopup: number; parts?: Parts | null; freeReveal?: boolean; actor?: string }>>();
+    .limit(50).lean<Array<{ _id: unknown; companyId: string; contactKey: string; fromAllowance: number; fromTopup: number; parts?: Parts | null; freeReveal?: boolean; actor?: string; kind: RevealKind; name?: string }>>();
+  const late: LateReveal[] = [];
   for (const r of stale) {
     const res = await RevealRecord.updateOne({ _id: r._id, status: "pending" }, { $set: { status: "refunded", credits: 0, token: "" } });
-    if (res.modifiedCount === 1) await giveBack(r.companyId, r, r.actor || "");
+    if (res.modifiedCount !== 1) continue;
+    await giveBack(r.companyId, r, r.actor || "");
+    late.push({ actor: r.actor || "", companyId: r.companyId, kind: r.kind, name: r.name || "", found: false });
   }
+  if (late.length) await lateRevealNotes(late).catch(() => undefined);
   return stale.length;
 }

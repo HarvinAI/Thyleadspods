@@ -1,5 +1,6 @@
 "use client";
 
+import SelectBox from "@/components/enterprise/select-box";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
@@ -363,7 +364,6 @@ export default function SdrTemplates() {
     .sort((a, b) => Number(b.highPerforming) - Number(a.highPerforming) || Number(b.favorite) - Number(a.favorite) || b.used - a.used)
     .slice(0, 3), [liveRows]);
   const catCount = (c: string) => liveRows.filter((t) => t.category === c).length;
-  const allChecked = filtered.length > 0 && filtered.every((t) => selected.has(t.id));
   const selectedRows = filtered.filter((t) => selected.has(t.id));
 
   async function bulk(a: "archive" | "duplicate") {
@@ -492,9 +492,8 @@ export default function SdrTemplates() {
               <table className="w-full text-[13px]">
                 <thead>
                   <tr className="text-left text-[12.5px] font-semibold text-slate-600 border-b border-slate-200">
-                    <th className="pl-4 pr-2 py-3 w-10">
-                      <input type="checkbox" aria-label="Select all" checked={allChecked} onChange={() => setSelected(allChecked ? new Set() : new Set(filtered.map((t) => t.id)))} className="w-4 h-4 rounded border-slate-300 accent-[var(--select)]" />
-                    </th>
+                    <th className="pl-4 pr-2 py-3 w-10"><SelectBox noun="templates" rows={filtered} total={filtered.length} all={filtered} isPicked={(r) => selected.has(r.id)} count={selected.size}
+                    onPick={(list, replace) => setSelected((m) => { const n = new Set(replace ? [] : m); for (const r of list) n.add(r.id); return n; })} onClear={() => setSelected(new Set())} /></th>
                     {["Name", "Channel", "Category", "Persona", "Used", "Status", "Last updated", "Actions"].map((h) => <th key={h} className="px-3 py-3 whitespace-nowrap">{h}</th>)}
                   </tr>
                 </thead>

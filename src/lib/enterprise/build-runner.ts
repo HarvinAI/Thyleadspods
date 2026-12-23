@@ -1,4 +1,5 @@
 import { gzipSync, gunzipSync } from "node:zlib";
+import { listNote, taskNote } from "@/lib/enterprise/task-note";
 import { connectDB } from "@/lib/mongodb";
 import { expandIndustries } from "@/lib/enterprise/industries";
 import { BuildAccount, BuildLead, BuildRun } from "@/lib/models/build-run";
@@ -1600,6 +1601,8 @@ async function finish(run: Run) {
   const credits = premiumShort ? await shortMessageFor(run, premiumShort) : "";
   const full = run.counts.sheetFull ? "Everything is saved in this list, but it couldn't all be copied to your workspace's Accounts and Leads tabs yet. It will be copied automatically shortly." : "";
   await save(run, { followUp: [], finishedAt: new Date(), leadRetryAt: retryAt, message: credits || paused || full || (failed ? `${failed.toLocaleString()} research step${failed === 1 ? "" : "s"} could not finish, so some values are still empty. Everything else is ready. Click Retry to run them again.` : empty) });
+  const note = listNote({ ...run, leadRetryAt: retryAt });
+  if (note) await taskNote({ email: run.actor, ...note, url: `/data-building/lists?list=${encodeURIComponent(run.id)}${/^People at /.test(run.name) ? "&view=people" : ""}`, label: /^People at /.test(run.name) ? "View people" : "View list" });
   await DataBuildingActivity.create({
     companyId: run.companyId, projectIds: [run.projectId], kind: "generate", actor: run.actor, actorName: run.actorName,
     title: run.journey === "enrich" ? `Enrichment finished: ${run.name}` : `Accounts generated: ${run.name}`,
@@ -1835,6 +1838,8 @@ export async function advance(runId: string): Promise<void> {
     if (st) { st.status = "error"; st.endedAt = new Date(); }
     run.status = "draft";
     await save(run, { finishedAt: new Date(), message: "This list stopped before it finished. Everything found so far is saved as a draft; click Resume to carry on." });
+    const note = listNote(run);
+    if (note) await taskNote({ email: run.actor, ...note, url: `/data-building/lists?list=${encodeURIComponent(run.id)}`, label: "View list" });
   } finally {
     clearInterval(heartbeat);
     await BuildRun.updateOne({ id: runId }, { $set: { leaseUntil: null } });

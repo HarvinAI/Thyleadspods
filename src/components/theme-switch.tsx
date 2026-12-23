@@ -46,23 +46,3 @@ export default function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
     </div>
   );
 }
-
-export function TopThemeSwitch() {
-  const { mode, setMode } = useTheme();
-  const group = useRef<HTMLDivElement>(null);
-  return (
-    <div ref={group} role="radiogroup" aria-label="Theme" className="relative flex items-center gap-0.5 h-10 p-1 rounded-xl border border-slate-200 bg-white">
-      <GlideIndicator containerRef={group} activeKey={mode} className="rounded-lg bg-slate-100" />
-      {THEME_OPTIONS.map((o) => {
-        const Icon = o.icon;
-        const on = mode === o.mode;
-        return (
-          <button key={o.mode} type="button" role="radio" aria-checked={on} data-glide-on={on} onClick={() => setMode(o.mode)} title={`${o.label} theme`} aria-label={`${o.label} theme`}
-            className={cx("relative grid place-items-center w-8 h-full rounded-lg transition-colors", on ? "text-slate-900" : "text-slate-400 hover:text-slate-700")}>
-            <Icon size={15} strokeWidth={1.9} />
-          </button>
-        );
-      })}
-    </div>
-  );
-}

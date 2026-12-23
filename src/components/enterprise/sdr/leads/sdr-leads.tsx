@@ -1,5 +1,6 @@
 "use client";
 
+import SelectBox from "@/components/enterprise/select-box";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -233,7 +234,12 @@ export default function SdrLeads() {
 
   const live = data.live;
   const rows = data.items;
-  const allOnPage = rows.length > 0 && rows.every((r) => checked.has(r.id));
+  const firstOf = async () => {
+    const sp = new URLSearchParams(query);
+    sp.set("all", "1"); sp.delete("page");
+    const j = await fetch(`/api/sdr/leads?${sp.toString()}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as Resp | null;
+    return j?.items || null;
+  };
   const tabCount = (k: string) => data.tabs.find((t) => t.key === k)?.count ?? 0;
   const anyFilter = !!(debQ.trim() || account || industry || status || source || owner !== defaultOwner || workspace || location || hasPhone || hasLinkedin || inCampaign || tab !== "all");
   const st = data.stats;
@@ -398,10 +404,8 @@ export default function SdrLeads() {
           <table className="w-full min-w-[1360px] text-[13px]">
             <thead>
               <tr className="text-left text-[12.5px] font-semibold text-slate-500 border-y border-slate-200 bg-slate-50/70">
-                <th className="pl-4 pr-2 py-3 w-10">
-                  <input type="checkbox" className="w-4 h-4 accent-[var(--select)] align-middle" checked={allOnPage} aria-label="Select page"
-                    onChange={(e) => setChecked((p) => { const n = new Map(p); for (const r of rows) { if (e.target.checked) n.set(r.id, r); else n.delete(r.id); } return n; })} />
-                </th>
+                <th className="pl-4 pr-2 py-3 w-10"><SelectBox noun="people" rows={rows} total={data.filteredTotal} max={10000} load={firstOf} isPicked={(r) => checked.has(r.id)} count={checked.size}
+                    onPick={(list, replace) => setChecked((m) => { const n = new Map(replace ? [] : m); for (const r of list) n.set(r.id, r); return n; })} onClear={() => setChecked(new Map())} /></th>
                 {["Lead name", "Account name", "Title", "Company", "Industry", "Location", "LinkedIn", "Email", "Phone", "Status", "Owner"].map((h) => (
                   <th key={h} className="px-3 py-3 font-semibold whitespace-nowrap">{h}</th>
                 ))}

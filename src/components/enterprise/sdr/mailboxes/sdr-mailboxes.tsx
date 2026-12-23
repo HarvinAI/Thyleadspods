@@ -1,5 +1,6 @@
 "use client";
 
+import SelectBox from "@/components/enterprise/select-box";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUp, Ban, Check, Copy, Download, Link2, Loader2, Mail, MoreHorizontal, Plug, Plus, Send, ShoppingCart, Trash2,
@@ -368,8 +369,8 @@ export default function SdrMailboxes() {
           <table className="w-full text-[13px] min-w-[1100px]">
             <thead>
               <tr className="text-left text-[11.5px] font-semibold uppercase tracking-wide text-slate-500 border-y border-slate-200 bg-slate-50/50">
-                <th className="pl-5 pr-2 py-3 w-10"><input type="checkbox" className="w-4 h-4 accent-[var(--select)]" checked={rows.length > 0 && rows.every((m) => selected.has(m.id))}
-                  onChange={(e) => setSelected((prev) => { const n = new Set(prev); for (const m of rows) { if (e.target.checked) n.add(m.id); else n.delete(m.id); } return n; })} /></th>
+                <th className="pl-5 pr-2 py-3 w-10"><SelectBox noun="mailboxes" rows={rows} total={rows.length} all={rows} isPicked={(r) => selected.has(r.id)} count={selected.size}
+                    onPick={(list, replace) => setSelected((m) => { const n = new Set(replace ? [] : m); for (const r of list) n.add(r.id); return n; })} onClear={() => setSelected(new Set())} /></th>
                 <th className="px-3 py-3">Mailbox</th><th className="px-3 py-3">Provider</th><th className="px-3 py-3">Domain</th>
                 <th className="px-3 py-3">Health</th><th className="px-3 py-3">Daily limit</th><th className="px-3 py-3">Sent (7d)</th>
                 <th className="px-3 py-3">Reply rate</th><th className="px-3 py-3">Owner</th><th className="px-3 py-3 text-center">Campaigns</th>

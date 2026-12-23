@@ -1,5 +1,6 @@
 "use client";
 
+import SelectBox from "@/components/enterprise/select-box";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Ban, Download, Link2, Mail, MoreHorizontal, Plus, Send, ShoppingCart, Trash2, TriangleAlert, Users, X } from "lucide-react";
 import { Avatar, Badge, BarChart, Button, Card, ChartLegend, Donut, Legend, Page, PageHeader, Pagination, SearchBox, SelectPill, cx, type Tone } from "@/components/enterprise/head/kit";
@@ -232,8 +233,8 @@ export default function HeadMailboxes({ actorEmail }: { actorEmail: string }) {
           <table className="w-full text-[13px]">
             <thead>
               <tr className="text-left text-[11.5px] font-semibold uppercase tracking-wide text-slate-500 border-b border-slate-200">
-                <th className="px-3 py-2.5 w-8"><input type="checkbox" checked={pageRows.length > 0 && pageRows.every((m) => selected.has(m.id))}
-                  onChange={(e) => setSelected((prev) => { const n = new Set(prev); for (const m of pageRows) { if (e.target.checked) n.add(m.id); else n.delete(m.id); } return n; })} /></th>
+                <th className="px-3 py-2.5 w-8"><SelectBox noun="mailboxes" rows={pageRows} total={filtered.length} all={filtered} isPicked={(r) => selected.has(r.id)} count={selected.size}
+                    onPick={(list, replace) => setSelected((m) => { const n = new Set(replace ? [] : m); for (const r of list) n.add(r.id); return n; })} onClear={() => setSelected(new Set())} /></th>
                 <th className="px-3 py-2.5">Mailbox</th><th className="px-3 py-2.5">Provider</th><th className="px-3 py-2.5">Domain</th>
                 <th className="px-3 py-2.5">Health</th><th className="px-3 py-2.5">Daily limit</th><th className="px-3 py-2.5">Sent (7D)</th>
                 <th className="px-3 py-2.5">Reply rate</th><th className="px-3 py-2.5">Owner</th><th className="px-3 py-2.5">Campaigns</th>

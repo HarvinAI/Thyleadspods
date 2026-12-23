@@ -7,7 +7,6 @@ import { Check, ChevronRight, CircleHelp, ListChecks, LogOut, Monitor, Moon, Puz
 import { useAuth } from "@/lib/auth-context";
 import { Avatar, cx } from "@/components/enterprise/head/kit";
 import NotificationBell from "@/components/enterprise/head/notification-bell";
-import { TopThemeSwitch } from "@/components/theme-switch";
 import { CreditsPill, DATA_PAGE } from "@/components/enterprise/reveal-contact";
 import { OriginPop, useClickOrigin } from "@/components/ui/motion";
 import { useTheme, type ThemeMode } from "@/lib/theme";
@@ -75,7 +74,6 @@ function Cluster() {
   const close = () => setMenu(false);
   return (
     <div className="flex items-center gap-3 shrink-0">
-      <TopThemeSwitch />
       {DATA_PAGE.test(pathname) && <CreditsPill compact />}
       <NotificationBell />
       <div ref={menuRef} className="relative">

@@ -101,7 +101,7 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const per = Math.min(100, Math.max(5, Number(sp.get("per") || 10)));
+  const per = sp.get("all") === "1" ? Math.max(1, Math.min(10000, filtered.length)) : Math.min(100, Math.max(5, Number(sp.get("per") || 10)));
   const pages = Math.max(1, Math.ceil(filtered.length / per));
   const page = Math.min(pages, Math.max(1, Number(sp.get("page") || 1)));
 

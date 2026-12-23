@@ -28,8 +28,16 @@ export async function GET(req: NextRequest) {
   await connectDB();
   const email = req.nextUrl.searchParams.get("email") || "";
   const q = await scopeQuery(email);
-  if (!q) return NextResponse.json({ notifications: [] });
-  const docs = await Notification.find(q).sort({ createdAt: -1 }).limit(200).lean();
+  if (!q) return NextResponse.json({ notifications: [], now: new Date() });
+  if (req.nextUrl.searchParams.get("tasks") === "1") {
+    const now = new Date();
+    const since = Date.parse(req.nextUrl.searchParams.get("since") || "");
+    const rows = Number.isFinite(since)
+      ? await Notification.find({ $and: [q, { forUserEmail: email.trim().toLowerCase(), kind: "task-done", readBy: { $ne: email.trim().toLowerCase() }, createdAt: { $gt: new Date(since - 10_000) } }] }).sort({ createdAt: -1 }).limit(4).lean<Array<{ _id: unknown; message: string; actionLabel?: string; actionUrl?: string; meta?: Record<string, unknown> }>>()
+      : [];
+    return NextResponse.json({ now, notifications: rows.reverse().map((r) => ({ id: String(r._id), message: r.message, actionLabel: r.actionLabel || undefined, actionUrl: r.actionUrl || undefined, meta: r.meta })) });
+  }
+  const docs = await Notification.find({ $and: [q, { kind: { $ne: "task-waiting" } }] }).sort({ createdAt: -1 }).limit(200).lean();
   const emailLower = email.toLowerCase();
   const notifications = docs.map((d) => {
     const n = d as unknown as { _id: { toString(): string }; readBy?: string[]; resolvedBy?: string[]; createdAt: Date; forRole: string; forPodId?: string; forUserEmail?: string; message: string; important?: boolean; kind?: string; actionLabel?: string; actionUrl?: string; meta?: Record<string, unknown> };

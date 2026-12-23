@@ -1,5 +1,6 @@
 "use client";
 
+import SelectBox from "@/components/enterprise/select-box";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -178,11 +179,6 @@ export default function WatchlistAccounts({ id }: { id: string }) {
   }
 
   const pageRefs = rows.map((r) => r.ref);
-  const pageAll = pageRefs.length > 0 && pageRefs.every((r) => selected.has(r));
-  const pageSome = pageRefs.some((r) => selected.has(r));
-  function togglePage() {
-    setSelected((s) => { const n = new Set(s); for (const r of pageRefs) { if (pageAll) n.delete(r); else n.add(r); } return n; });
-  }
   function toggleOne(ref: string) {
     setSelected((s) => { const n = new Set(s); if (n.has(ref)) n.delete(ref); else n.add(ref); return n; });
   }
@@ -287,7 +283,8 @@ export default function WatchlistAccounts({ id }: { id: string }) {
           <table className="w-full text-[13.5px] min-w-[1080px]">
             <thead>
               <tr className="border-b border-slate-200">
-                <th className="pl-5 pr-2 py-3.5 w-10"><Checkbox checked={pageAll} indeterminate={!pageAll && pageSome} onChange={togglePage} label="Select page" /></th>
+                <th className="pl-5 pr-2 py-3.5 w-10"><SelectBox noun="accounts" rows={rows} total={total} load={() => fetchAll()} isPicked={(r) => selected.has(r.ref)} count={selected.size}
+                    onPick={(list, replace) => setSelected((m) => { const n = new Set(replace ? [] : m); for (const r of list) n.add(r.ref); return n; })} onClear={() => setSelected(new Set())} /></th>
                 <th className={th}><SortHead label="Account" active={sort === "name"} dir={dir} onClick={() => sortBy("name")} /></th>
                 <th className={th}><SortHead label="Domain" active={sort === "domain"} dir={dir} onClick={() => sortBy("domain")} /></th>
                 <th className={th}><SortHead label="Industry" active={sort === "industry"} dir={dir} onClick={() => sortBy("industry")} /></th>

@@ -1,5 +1,6 @@
 "use client";
 
+import SelectBox from "@/components/enterprise/select-box";
 import { peekJson, rememberJson } from "@/lib/client-swr";
 
 type IntelResp = Awaited<ReturnType<Response["json"]>>;
@@ -186,9 +187,6 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
     else { setSort(key); setDir(key === "name" ? "asc" : "desc"); }
   }
 
-  const pageAll = rows.length > 0 && rows.every((r) => selected.has(r.ref));
-  const pageSome = rows.some((r) => selected.has(r.ref));
-  const togglePage = () => setSelected((s) => { const n = new Map(s); for (const r of rows) { if (pageAll) n.delete(r.ref); else n.set(r.ref, r); } return n; });
   const toggleOne = (r: Row) => setSelected((s) => { const n = new Map(s); if (n.has(r.ref)) n.delete(r.ref); else n.set(r.ref, r); return n; });
 
   const s = stats;
@@ -430,7 +428,8 @@ export default function SdrIntelligence({ variant = "sdr", filter, onClearFilter
           <table className="w-full text-[13.5px] min-w-[1100px]">
             <thead className="sticky top-0 z-10">
               <tr className="border-y border-slate-200 bg-slate-50">
-                <th className="pl-5 pr-2 py-3 w-10"><Checkbox checked={pageAll} indeterminate={!pageAll && pageSome} onChange={togglePage} label="Select all" /></th>
+                <th className="pl-5 pr-2 py-3 w-10"><SelectBox noun="accounts" rows={rows} total={rows.length} all={rows} isPicked={(r) => selected.has(r.ref)} count={selected.size}
+                    onPick={(list, replace) => setSelected((m) => { const n = new Map(replace ? [] : m); for (const r of list) n.set(r.ref, r); return n; })} onClear={() => setSelected(new Map())} /></th>
                 <th className={th}><SortHead label="Account" active={sort === "name"} dir={dir} onClick={() => sortBy("name")} /></th>
                 <th className={th}>Industry</th>
                 <th className={th}>Location</th>

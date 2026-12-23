@@ -1,5 +1,6 @@
 "use client";
 
+import SelectBox from "@/components/enterprise/select-box";
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Loader2, Search, Users, X } from "lucide-react";
@@ -69,7 +70,6 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
   }, [items]);
   const fits = (items || []).filter((i) => i.passed).length;
   const visible = list.slice(0, shown);
-  const allVisibleOn = visible.length > 0 && visible.every((i) => picked.has(i.domain));
   const toggle = (d: string) => setPicked((s) => { const n = new Set(s); if (n.has(d)) n.delete(d); else n.add(d); return n; });
   const topN = (n: number) => setPicked(new Set((items || []).slice(0, n).map((i) => i.domain)));
 
@@ -169,8 +169,8 @@ export default function BuildPick({ ctx, runId, onDone, onPicked }: { ctx: Ctx; 
         <div className="overflow-auto max-h-[calc(100vh-280px)]">
           <table className="w-full min-w-[980px]">
             <thead><tr className="text-left text-[12.5px] font-semibold text-slate-500 [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-slate-50 [&>th]:shadow-[inset_0_-1px_0_var(--color-slate-200)]">
-              <th className="px-4 py-3 w-12 min-w-[48px] max-w-[48px] left-0 !z-20"><Checkbox label="Select all shown" checked={allVisibleOn} indeterminate={!allVisibleOn && visible.some((i) => picked.has(i.domain))}
-                onChange={() => setPicked((s) => { const n = new Set(s); if (allVisibleOn) visible.forEach((i) => n.delete(i.domain)); else visible.forEach((i) => n.add(i.domain)); return n; })} /></th>
+              <th className="px-4 py-3 w-12 min-w-[48px] max-w-[48px] left-0 !z-20"><SelectBox noun="companies" rows={visible} total={list.length} all={list} isPicked={(r) => picked.has(r.domain)} count={picked.size}
+                    onPick={(list, replace) => setPicked((m) => { const n = new Set(replace ? [] : m); for (const r of list) n.add(r.domain); return n; })} onClear={() => setPicked(new Set())} /></th>
               <th className="px-4 py-3 left-12 !z-20 !shadow-[inset_-1px_0_0_var(--color-slate-200),inset_0_-1px_0_var(--color-slate-200)]" style={cw.colStyle("company")}>Company<ColResizer {...cw.handle("company")} /></th>{scored && <th className="px-4 py-3" style={cw.colStyle("fit")}>Fit<ColResizer {...cw.handle("fit")} /></th>}<th className="px-4 py-3" style={cw.colStyle("industry")}>Industry<ColResizer {...cw.handle("industry")} /></th><th className="px-4 py-3" style={cw.colStyle("employees")}>Employees<ColResizer {...cw.handle("employees")} /></th><th className="px-4 py-3" style={cw.colStyle("revenue")}>Revenue<ColResizer {...cw.handle("revenue")} /></th><th className="px-4 py-3" style={cw.colStyle("funding")}>Funding<ColResizer {...cw.handle("funding")} /></th><th className="px-4 py-3" style={cw.colStyle("location")}>Location<ColResizer {...cw.handle("location")} /></th>{scored && <th className="px-4 py-3" style={cw.colStyle("why")}>Reason<ColResizer {...cw.handle("why")} /></th>}
             </tr></thead>
             <tbody>

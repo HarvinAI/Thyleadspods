@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyTask } from "@/lib/enterprise/task-alerts";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check, Clock, Coins, Copy, Flag, Loader2, Lock, Mail, Phone } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -73,7 +74,7 @@ export function CreditsPill({ compact }: { compact?: boolean } = {}) {
   if (compact) {
     return (
       <div title={`${w.allowanceLeft.toLocaleString()} of ${w.monthlyAllowance.toLocaleString()} monthly credits left${w.topupLeft ? `, plus ${w.topupLeft.toLocaleString()} top-up credits` : ""}. A verified email costs ${creditsLabel(CREDIT_RATES.verifiedEmail)}, a phone ${creditsLabel(CREDIT_RATES.phone)}. Nothing is charged when nothing is found.`}
-        className={cx("inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border text-[14px] whitespace-nowrap", low ? "border-amber-300 bg-amber-50 text-amber-800" : "border-slate-200 bg-white text-slate-800")}>
+        className={cx("inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border text-[12px] whitespace-nowrap", low ? "border-amber-300 bg-amber-50 text-amber-800" : "border-slate-200 bg-white text-slate-800")}>
         <span className="tabular-nums font-semibold">{w.balance.toLocaleString()}</span><span className={low ? "text-amber-700" : "text-slate-500"}>credits</span>
       </div>
     );
@@ -199,7 +200,8 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
   const wallet = useCredits();
   const freePlan = wallet?.tier === "free";
 
-  useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
+  const shown = useRef(true);
+  useEffect(() => { shown.current = true; return () => { shown.current = false; if (timer.current) clearInterval(timer.current); }; }, []);
 
 
   const poll = useCallback(() => {
@@ -244,7 +246,11 @@ export function RevealContact({ kind, value, contact, projectId, className }: {
     if (!j) { setSt({ status: "error", value: "", message: "Network error. Try again." }); return; }
     if (j.status === "locked") { setSt({ status: "idle", value: "", message: "" }); requestUpgrade(j.message); return; }
     if (typeof j.balance === "number") announceBalance(j.balance);
-    if (j.status === "pending") poll();
+    if (!shown.current && contact.name && (j.status === "revealed" || j.status === "not_found")) {
+      const what = kind === "email" ? "email" : "phone number";
+      notifyTask({ title: j.status === "revealed" ? `Found the ${what} for ${contact.name}` : `No ${what} available for ${contact.name}`, detail: j.status === "revealed" ? String(j.value || "") : "No credits used." });
+    }
+    if (j.status === "pending" && shown.current) poll();
     if (key && (j.status === "revealed" || j.status === "pending" || j.status === "not_found")) remember(key, { kind, status: j.status, value: j.value || "" });
     setSt({ status: j.status, value: j.value || "", message: j.message || "" });
   };

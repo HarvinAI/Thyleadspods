@@ -1,5 +1,6 @@
 "use client";
 
+import SelectBox from "@/components/enterprise/select-box";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -194,7 +195,12 @@ export default function SdrAccounts() {
   const head = !!data.head;
   const wsLabel = head ? "SDR workspace" : "Client";
   const keyOf = (r: Row) => `${r.projectId}|${r.domain}`;
-  const allOnPage = rows.length > 0 && rows.every((r) => checked.has(keyOf(r)));
+  const firstOf = async () => {
+    const sp = new URLSearchParams(query);
+    sp.set("all", "1"); sp.delete("page");
+    const j = await fetch(`/api/sdr/accounts?${sp.toString()}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as Resp | null;
+    return j?.items || null;
+  };
   const anyFilter = !!(debQ.trim() || card || tech || industry || size || stage || workspace);
 
   function toggleCard(c: Card) { setCard((cur) => (cur === c ? "" : c)); setPage(1); }
@@ -411,10 +417,8 @@ export default function SdrAccounts() {
           <table className="w-full min-w-[1080px] text-[13px]">
             <thead>
               <tr className="text-left text-[12.5px] font-semibold text-slate-500 border-y border-slate-200 bg-slate-50/70">
-                <th className="pl-4 pr-2 py-3 w-10">
-                  <input type="checkbox" className="w-4 h-4 accent-[var(--select)] align-middle" checked={allOnPage} aria-label="Select page"
-                    onChange={(e) => setChecked((p) => { const n = new Map(p); for (const r of rows) { if (e.target.checked) n.set(keyOf(r), r); else n.delete(keyOf(r)); } return n; })} />
-                </th>
+                <th className="pl-4 pr-2 py-3 w-10"><SelectBox noun="accounts" rows={rows} total={data.filteredTotal} max={10000} load={firstOf} isPicked={(r) => checked.has(keyOf(r))} count={checked.size}
+                    onPick={(list, replace) => setChecked((m) => { const n = new Map(replace ? [] : m); for (const r of list) n.set(keyOf(r), r); return n; })} onClear={() => setChecked(new Map())} /></th>
                 <th className="px-3 py-3 font-semibold"><SortHead label="Account" k="name" sort={sort} onSort={(v) => { setSort(v); setPage(1); }} /></th>
                 <th className="px-3 py-3 font-semibold"><SortHead label="Domain" k="domain" sort={sort} onSort={(v) => { setSort(v); setPage(1); }} /></th>
                 <th className="px-3 py-3 font-semibold">Industry</th>

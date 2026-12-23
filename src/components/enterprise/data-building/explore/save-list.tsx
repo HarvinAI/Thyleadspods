@@ -9,9 +9,9 @@ export default function SaveList({ actor, profileId, picked, onSaved }: { actor:
   const [open, setOpen] = useState(false);
   return (
     <div className="relative shrink-0">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="dialog" aria-expanded={open} data-save-list
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="dialog" aria-expanded={open} aria-label="Save to list" data-save-list
         className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-slate-200 text-[13px] font-medium text-slate-800 whitespace-nowrap hover:border-slate-300">
-        <ListPlus size={15} />Save to list
+        <ListPlus size={15} /><span data-label>Save to list</span>
       </button>
       {open && <Panel actor={actor} profileId={profileId} picked={picked} onClose={() => setOpen(false)} onSaved={(r) => { setOpen(false); onSaved(r); }} />}
     </div>

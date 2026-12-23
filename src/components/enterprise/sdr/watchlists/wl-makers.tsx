@@ -1,5 +1,6 @@
 "use client";
 
+import SelectBox from "@/components/enterprise/select-box";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -188,11 +189,6 @@ export default function WatchlistMakers({ id }: { id: string }) {
     setWithEmail(false); setWithLinkedin(false); setMinFit(0); setSignal(""); setPage(1);
   }
 
-  const pageAll = rows.length > 0 && rows.every((r) => selected.has(r.key));
-  const pageSome = rows.some((r) => selected.has(r.key));
-  function togglePage() {
-    setSelected((s) => { const n = new Map(s); for (const r of rows) { if (pageAll) n.delete(r.key); else n.set(r.key, r); } return n; });
-  }
   function toggleOne(c: Contact) {
     setSelected((s) => { const n = new Map(s); if (n.has(c.key)) n.delete(c.key); else n.set(c.key, c); return n; });
   }
@@ -303,7 +299,8 @@ export default function WatchlistMakers({ id }: { id: string }) {
           <table className="w-full text-[13.5px] min-w-[1120px]">
             <thead>
               <tr className="border-b border-slate-200">
-                <th className="pl-5 pr-2 py-3.5 w-10"><Checkbox checked={pageAll} indeterminate={!pageAll && pageSome} onChange={togglePage} label="Select page" /></th>
+                <th className="pl-5 pr-2 py-3.5 w-10"><SelectBox noun="contacts" rows={rows} total={total} load={() => fetchAll()} isPicked={(r) => selected.has(r.key)} count={selected.size}
+                    onPick={(list, replace) => setSelected((m) => { const n = new Map(replace ? [] : m); for (const r of list) n.set(r.key, r); return n; })} onClear={() => setSelected(new Map())} /></th>
                 <th className={th}><SortHead label="Name" active={sort === "name"} dir={dir} onClick={() => sortBy("name")} /></th>
                 <th className={th}><SortHead label="Title" active={sort === "title"} dir={dir} onClick={() => sortBy("title")} /></th>
                 <th className={th}><SortHead label="Company" active={sort === "company"} dir={dir} onClick={() => sortBy("company")} /></th>

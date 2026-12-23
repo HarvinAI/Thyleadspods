@@ -93,7 +93,6 @@ export default function CompanySearch({ actor, value, onPick, onClear }: { actor
         </ul>
       )}
     </div>
-      <p className="mt-1.5 text-[11.5px] text-slate-500">See its details and companies like it.</p>
     </div>
   );
 }

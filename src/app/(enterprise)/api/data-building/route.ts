@@ -962,7 +962,7 @@ async function handleGet(req: NextRequest) {
   const q = (sp.get("q") || "").trim();
   const gate = ["candidates", "dbleads", "leads", "tal"].includes(view) ? await freeGate(me.companyId) : null;
   if (gate && (Number(sp.get("page")) > 1 || sp.get("format") === "csv")) return upgradeRequired();
-  const per = gate ? gate.per : Math.min(100, Math.max(5, Number(sp.get("per")) || 10));
+  const per = gate ? gate.per : sp.get("all") === "1" && (view === "tal" || view === "leads") ? 5000 : Math.min(100, Math.max(5, Number(sp.get("per")) || 10));
   const page = Math.max(1, Number(sp.get("page")) || 1);
   const unlocked = <T,>(rows: T[], domainOf: (r: T) => string, from: number, size: number, people = false) => gate ? rows.filter((r) => gate.domains.has(normalizeDomain(domainOf(r)))).slice(0, people ? 500 : gate.per) : rows.slice(from, from + size);
 

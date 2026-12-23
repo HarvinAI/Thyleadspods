@@ -229,17 +229,19 @@ function SidebarShell({ total, loading, onReset, onClose, className, children }:
   total: number; loading?: boolean; onReset: () => void; onClose?: () => void; className?: string; children: ReactNode;
 }) {
   return (
-    <aside className={cx("w-full lg:w-[264px] shrink-0 flex flex-col bg-white border border-slate-200 rounded-lg overflow-hidden max-h-[70vh] lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)]", className)} aria-label="Filters">
+    <aside className={cx("w-full lg:w-[264px] shrink-0 flex flex-col bg-white border border-slate-200 rounded-lg overflow-clip max-h-[70vh] lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)]", className)} aria-label="Filters">
       <div className="flex items-center gap-2 h-11 px-4 border-b border-slate-200 shrink-0">
         <span className="text-[13.5px] font-semibold text-slate-900">Filters</span>
         {total > 0 && <span className="h-5 min-w-5 px-1.5 rounded bg-slate-900 text-white text-[11px] font-semibold grid place-items-center tabular-nums">{total}</span>}
         <span className="flex-1" />
-        {total > 0 && <button type="button" onClick={onReset} className="text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear all</button>}
         {onClose && (
           <button type="button" onClick={onClose} aria-label="Close filters" className="lg:hidden w-7 h-7 rounded grid place-items-center text-slate-400 hover:text-slate-700 hover:bg-slate-100"><X size={15} /></button>
         )}
       </div>
       <div aria-busy={loading || undefined} className={cx("flex-1 min-h-0 overflow-y-auto transition-opacity duration-200", loading && "opacity-70")}>{children}</div>
+      <div className="sticky bottom-0 z-20 shrink-0 flex justify-end px-4 py-2.5 border-t border-slate-200 bg-white">
+        <button type="button" onClick={onReset} disabled={total === 0} className="h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 enabled:hover:border-slate-300 enabled:hover:text-slate-900 disabled:opacity-45 transition-colors">Clear filters{total > 0 ? ` (${total})` : ""}</button>
+      </div>
     </aside>
   );
 }

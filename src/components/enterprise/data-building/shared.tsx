@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyTask } from "@/lib/enterprise/task-alerts";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Coins, Gem, Globe, Minus, Plus, Radar, Search, X, Zap } from "lucide-react";
@@ -644,22 +645,6 @@ export function PersonAvatar({ photo, name, seed, size = 32, className }: { phot
 }
 export const tdCls = "px-4 py-2.5 text-[13px] text-slate-700 border-b border-slate-100 align-middle";
 
-export function SelectAllBar({ pageCount, total, allPicked, selectedCount, busy, onSelectAll, onClear, noun = "accounts" }: {
-  pageCount: number; total: number; allPicked: boolean; selectedCount: number; busy?: boolean; onSelectAll: () => void; onClear: () => void; noun?: string;
-}) {
-  if (total <= pageCount || selectedCount < pageCount) return null;
-  return (
-    <div className="flex flex-wrap items-center justify-center gap-2 px-4 py-1.5 bg-slate-50 border-b border-slate-100 text-[12.5px] text-slate-700">
-      {selectedCount >= total ? (
-        <>All <b className="tabular-nums">{total.toLocaleString()}</b> {noun} are selected.<button type="button" onClick={onClear} className="font-semibold text-[#8B2E3A] hover:underline">Clear selection</button></>
-      ) : (
-        <>All <b className="tabular-nums">{pageCount.toLocaleString()}</b> {noun} on this page are selected.
-          <button type="button" disabled={busy || allPicked} onClick={onSelectAll} className="font-semibold text-[#8B2E3A] hover:underline disabled:opacity-60">{busy ? "Selecting…" : `Select all ${total.toLocaleString()} ${noun}`}</button></>
-      )}
-    </div>
-  );
-}
-
 type EnrichTally = { done: number; found: number; none: number; skipped: number; failed: number };
 
 export function EnrichCompanies({ actor, companies, className, label = "Enrich", title, size }: { actor: string; companies: Array<{ domain: string; name: string }>; className?: string; label?: string; title?: string; size?: "md" | "sm" }) {
@@ -670,12 +655,18 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich",
   const [stopped, setStopped] = useState("");
   const wallet = useCredits();
   const list = companies.filter((c) => c.domain);
-  const n = list.length;
+  const [running, setRunning] = useState(0);
+  const n = running || list.length;
+  const openNow = useRef(false);
+  const show = (on: boolean) => { openNow.current = on; setOpen(on); };
+  useEffect(() => () => { openNow.current = false; }, []);
 
-  const close = () => { if (phase === "running") return; setOpen(false); setPhase("setup"); setTally({ done: 0, found: 0, none: 0, skipped: 0, failed: 0 }); setStopped(""); };
+  const close = () => { show(false); if (phase === "running") return; setPhase("setup"); setRunning(0); setTally({ done: 0, found: 0, none: 0, skipped: 0, failed: 0 }); setStopped(""); };
 
   const run = async () => {
-    setPhase("running");
+    setPhase("running"); setRunning(list.length);
+    const leaving = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener("beforeunload", leaving);
     const { announceBalance } = await import("@/components/enterprise/reveal-contact");
     const { publishSignals } = await import("@/components/enterprise/reveal-signals");
     const t: EnrichTally = { done: 0, found: 0, none: 0, skipped: 0, failed: 0 };
@@ -697,23 +688,28 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich",
     };
     await Promise.all([work(), work(), work()]);
     if (halt) { t.skipped += Math.max(0, list.length - t.done); setTally({ ...t }); }
-    setStopped(halt);
-    setPhase("done");
+    window.removeEventListener("beforeunload", leaving);
+    if (openNow.current) { setStopped(halt); setPhase("done"); return; }
+    setPhase("setup"); setRunning(0); setTally({ done: 0, found: 0, none: 0, skipped: 0, failed: 0 });
+    notifyTask({
+      title: `Finished finding signals for ${list.length.toLocaleString()} ${list.length === 1 ? "company" : "companies"}`, tone: halt || t.failed ? "problem" : "done",
+      detail: [`${t.found.toLocaleString()} with news`, t.none ? `${t.none.toLocaleString()} with none yet` : "", t.failed ? `${t.failed.toLocaleString()} failed` : "", halt].filter(Boolean).join(" · "),
+    });
   };
 
   const pct = n ? Math.round((tally.done / n) * 100) : 0;
   return (
     <>
-      <Btn onClick={() => { void refreshCredits(actor); setOpen(true); }} disabled={n === 0} icon={<Radar size={14} />} size={size} className={size === "sm" ? className : className || "h-9 px-3 text-[12.5px]"}>{label}</Btn>
+      <Btn onClick={() => { void refreshCredits(actor); show(true); }} disabled={n === 0} icon={<Radar size={14} />} size={size} className={size === "sm" ? className : className || "h-9 px-3 text-[12.5px]"}>{label}</Btn>
       {open && typeof document !== "undefined" && createPortal(
         <div className="fixed inset-0 z-[90] bg-slate-900/40 backdrop-blur-[2px] grid place-items-center p-4" onClick={close}>
           <div className="w-full max-w-[520px] rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`${title || "Enrich"} ${n} companies`}>
             <header className="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-100">
               <div>
                 <h2 className="text-[17px] font-semibold text-slate-900">{title || "Enrich"} {n.toLocaleString()} {n === 1 ? "company" : "companies"}</h2>
-                <p className="text-[12.5px] text-slate-500 mt-0.5">{phase === "setup" ? "Choose what Harvin should add to the selected companies." : phase === "running" ? "Keep this window open until it finishes." : "Complete."}</p>
+                <p className="text-[12.5px] text-slate-500 mt-0.5">{phase === "setup" ? "Choose what Harvin should add to the selected companies." : phase === "running" ? "You can close this window and keep working. Harvin tells you when it's done." : "Complete."}</p>
               </div>
-              {phase !== "running" && <button type="button" onClick={close} aria-label="Close" className="w-8 h-8 grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100"><X size={16} /></button>}
+              <button type="button" onClick={close} aria-label="Close" className="w-8 h-8 grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100"><X size={16} /></button>
             </header>
             <div className="px-6 py-5">
               {phase === "setup" ? (
@@ -746,6 +742,7 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich",
             <footer className="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-100">
               {phase === "setup" && <Btn onClick={close}>Cancel</Btn>}
               {phase === "setup" && <Btn variant="primary" onClick={() => void run()} disabled={!signals || n === 0}>{title ? label : <>Enrich {n.toLocaleString()} {n === 1 ? "company" : "companies"}</>}</Btn>}
+              {phase === "running" && <Btn onClick={close}>Run in background</Btn>}
               {phase === "done" && <Btn variant="primary" onClick={close}>Close</Btn>}
             </footer>
           </div>
@@ -783,9 +780,9 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
   }
   return (
     <div className="relative">
-      <button type="button" onClick={() => { if (!open) void refreshCredits(); setOpen((o) => !o); }} aria-expanded={open}
+      <button type="button" onClick={() => { if (!open) void refreshCredits(); setOpen((o) => !o); }} aria-expanded={open} aria-label={detail ? "Premium filter" : undefined}
         className={detail ? cx("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[13px] font-medium text-slate-800 whitespace-nowrap", open ? "border-slate-300" : "border-slate-200 hover:border-slate-300") : cx("border inline-flex items-center whitespace-nowrap transition-colors", size === "sm" ? "h-8 px-2.5 rounded-md gap-1.5 text-[13px] font-medium" : "px-3.5 rounded-xl gap-2 text-[13.5px] font-semibold", open ? "border-[var(--focus)] bg-white text-slate-800" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50", size === "sm" ? className : className || "h-10")}>
-        {detail ? <><Gem size={14} className="text-slate-500" />Premium filter</> : <><Zap size={size === "sm" ? 14 : 15} className="text-[#8B2E3A]" />Enrichment</>}
+        {detail ? <><Gem size={14} className="text-slate-500" /><span data-label>Premium filter</span></> : <><Zap size={size === "sm" ? 14 : 15} className="text-[#8B2E3A]" />Enrichment</>}
         <ChevronDown size={14} className={cx("text-slate-400 transition-transform", open && "rotate-180")} />
       </button>
       {open && (

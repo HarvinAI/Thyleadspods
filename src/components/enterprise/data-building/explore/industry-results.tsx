@@ -6,7 +6,7 @@ import { cx } from "@/components/enterprise/head/kit";
 import { TableLoading, TableLoadingOverlay } from "@/components/enterprise/table-loading";
 import { requestUpgrade } from "@/lib/enterprise/upgrade-event";
 import CompanyTable from "@/components/enterprise/data-building/explore/company-table";
-import { FindPeople, FitSelect, SelectShown, SelectionBar, StartedNote, useSelection, type NoteText } from "@/components/enterprise/data-building/explore/selection";
+import { FindPeople, SelectCompanies, SelectionBar, StartedNote, useSelection, type NoteText } from "@/components/enterprise/data-building/explore/selection";
 import { EnrichColumnsButton } from "@/components/enterprise/data-building/shared";
 import { ENRICH_MENU, ENRICH_MENU_KEYS } from "@/lib/enterprise/build-fields";
 import Pages from "@/components/enterprise/data-building/explore/pages";
@@ -130,18 +130,21 @@ export default function IndustryResults({ actor, icp, scope, listId, myLists, ti
   const last = Math.max(1, Math.ceil(reach / PAGE_ROWS));
 
   const label = [icp.industries.slice(0, 2).join(" & ") + (icp.industries.length > 2 ? ` +${icp.industries.length - 2} more` : ""), q ? `“${q}”` : ""].filter(Boolean).join(" · ");
+  const subtitle = label || (scope === "saved" && fresh && !page?.error ? `${n(total)} ${total === 1 ? "company" : "companies"}` : "");
+  const hasFilters = !!listId || icp.sizeMin != null || icp.sizeMax != null || !!icp.criteria?.length || [icp.industries, icp.locations, icp.excludeLocations, icp.staffLocations, icp.excludeStaffLocations].some((l) => l.length > 0);
   const Toggle = filtersHidden ? PanelLeftOpen : PanelLeftClose;
   const toggleText = filtersHidden ? "Show filters" : "Hide filters";
 
   return (
     <section className={cx("flex flex-col bg-white min-h-[420px]", PANE_HEIGHT)} aria-busy={loading}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
+      <div className="@container relative z-30 shrink-0">
+      <div className="flex items-center gap-3 px-4 py-3 @max-[760px]:[&_[data-label]]:hidden">
         <button type="button" onClick={onToggleFilters} className="grid place-items-center w-9 h-9 shrink-0 rounded-lg border border-slate-200 text-slate-500 hover:border-slate-300 hover:text-slate-900" aria-label={toggleText} title={toggleText}><Toggle size={16} /></button>
         <div className="min-w-0">
-          <h2 className="text-[16px] leading-tight text-slate-900 whitespace-nowrap">{title || SCOPE_TITLE[scope]}</h2>
-          <p className="mt-0.5 max-w-[260px] text-[12.5px] text-slate-500 truncate" title={label || undefined}>{label || (scope === "all" ? "In the Harvin database" : scope === "new" ? "Not in your lists yet" : fresh && !page?.error ? `${n(total)} ${total === 1 ? "company" : "companies"}` : "Saved in your lists")}</p>
+          <h2 className="text-[16px] leading-tight text-slate-900 truncate" title={title || SCOPE_TITLE[scope]}>{title || SCOPE_TITLE[scope]}</h2>
+          {subtitle && <p className="mt-0.5 max-w-[220px] text-[12.5px] text-slate-500 truncate" title={subtitle}>{subtitle}</p>}
         </div>
-        <div className="flex-[1_1_170px] min-w-[170px] max-w-[420px] ml-auto">
+        <div className="flex-[1_1_120px] min-w-[96px] max-w-[420px] ml-auto">
         <label className="flex items-center gap-2 h-9 w-full px-3 rounded-lg border border-slate-200 bg-white focus-within:border-slate-400">
           <Search size={14} className="shrink-0 text-slate-400" />
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search companies by name or website" aria-label="Search companies by name or website"
@@ -149,11 +152,11 @@ export default function IndustryResults({ actor, icp, scope, listId, myLists, ti
           {text && <button type="button" onClick={() => setText("")} aria-label="Clear search" className="text-slate-400 hover:text-slate-800"><X size={14} /></button>}
         </label>
         </div>
-        <FitSelect scored={withScores} disabled={!fresh || !!page?.error || rows.length === 0} fits={res?.fits} total={total} rows={rows} picked={selection.map} onChange={selection.change} onClear={selection.clear} />
         <EnrichColumnsButton detail align="right" added={[]} accounts={selection.map.size} scope="the companies you select" onEnrich={enrich}
           disabled={selection.map.size === 0} disabledNote="Select companies in the table first." />
         {!myLists && <SaveList actor={actor} profileId={profileId} picked={selection.map} onSaved={(r) => { selection.clear(); setStarted({ id: r.id, kind: "saved", text: r.message }); onListChanged(); }} />}
         <WatchAdd actor={actor} companies={Array.from(selection.map.values())} onDone={(text, id) => { selection.clear(); setStarted({ id, kind: "watch", text: `${text}.`.replace("..", ".") }); }} />
+      </div>
       </div>
 
       {page?.error && fresh ? <Note text={page.error} onRetry={() => { setRes(null); setAttempt((a) => a + 1); }} />
@@ -166,7 +169,7 @@ export default function IndustryResults({ actor, icp, scope, listId, myLists, ti
                 columns, onHide: (k) => saveColumns(actor, columns.filter((x) => x !== k)),
                 picked: selection.map, onFindPeople: (c) => setFinder([c]),
                 onToggle: (r) => selection.change([r], !selection.map.has(r.domain)),
-                menu: <SelectShown rows={rows} picked={selection.map} onChange={selection.change} />,
+                menu: <SelectCompanies scored={withScores} disabled={!fresh || !!page?.error || rows.length === 0} fits={res?.fits} total={total} rows={rows} picked={selection.map} onChange={selection.change} onClear={selection.clear} />,
               }} />
             </div>
             <TableLoadingOverlay show={loading} />
@@ -185,7 +188,7 @@ export default function IndustryResults({ actor, icp, scope, listId, myLists, ti
           <div className="ml-auto flex items-center gap-3">
             {scored && !loading
               ? <span className="inline-flex items-center gap-1.5 text-[12.5px] text-slate-500"><Gauge size={14} />Scored for {profileName}, best first</span>
-              : <button type="button" onClick={() => { setPageError(""); setScoredFor(base); }} disabled={scored || loading} title={`Score these companies against ${profileName}'s Company Profile and show the best first`}
+              : (hasFilters || scored) && <button type="button" onClick={() => { setPageError(""); setScoredFor(base); }} disabled={scored || loading} title={`Score these companies against ${profileName}'s Company Profile and show the best first`}
                   className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[var(--primary)] text-white text-[13px] font-semibold whitespace-nowrap hover:opacity-90 disabled:opacity-60">
                   {scored ? <Loader2 size={14} className="animate-spin" /> : <Gauge size={15} />}{scored ? "Scoring companies" : "Score companies"}
                 </button>}

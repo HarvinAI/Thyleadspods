@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyTask } from "@/lib/enterprise/task-alerts";
 import { SquashSwitch } from "@/components/ui/motion";
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -113,6 +114,12 @@ async function runJob(actor: string, tasks: Task[], startBalance: number | null,
     record(t, outcome);
   }
   bump((j) => ({ ...j, status: "done" }));
+  if (job) {
+    const { found, missing, noCredits, skipped, kinds, spent } = job as Job;
+    const got = [kinds.includes("email") ? `${found.email.toLocaleString()} email${found.email === 1 ? "" : "s"}` : "", kinds.includes("phone") ? `${found.phone.toLocaleString()} phone number${found.phone === 1 ? "" : "s"}` : ""].filter(Boolean).join(" and ");
+    const rest = [missing ? `${missing.toLocaleString()} not available yet` : "", noCredits ? `${noCredits.toLocaleString()} skipped, not enough credits` : "", skipped ? `${skipped.toLocaleString()} not finished` : "", spent ? `${spent.toLocaleString()} credits used` : ""].filter(Boolean).join(" · ");
+    if (notifyTask({ title: `Finished enriching: ${got} found`, detail: rest, href: "/data-building/lists?view=people", action: "View people", tone: noCredits || skipped ? "problem" : "done" })) setJob(null);
+  }
   onDone?.();
 }
 

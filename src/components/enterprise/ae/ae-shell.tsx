@@ -1,5 +1,6 @@
 "use client";
 
+import TaskAlerts from "@/components/enterprise/task-alerts";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
@@ -174,6 +175,7 @@ export default function AeShell({ children }: { children: ReactNode }) {
           <Suspense fallback={null}>{inWorkspace && !blocked ? children : null}</Suspense>
         </div>
       </main>
+      <TaskAlerts />
     </div>
   );
 }

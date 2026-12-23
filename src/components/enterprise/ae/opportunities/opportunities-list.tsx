@@ -1,5 +1,6 @@
 "use client";
 
+import SelectBox from "@/components/enterprise/select-box";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -144,7 +145,6 @@ export default function OpportunitiesList() {
   const shown = filtered.slice((cur - 1) * PER, cur * PER);
   const closedCount = opps.filter((o) => !isOpen(o)).length;
   const s = data?.stats;
-  const allOnPage = shown.length > 0 && shown.every((o) => selected.has(o.id));
 
   const replace = (o: Opp) => setData((d) => (d ? { ...d, opportunities: d.opportunities.map((x) => (x.id === o.id ? { ...x, ...o } : x)) } : d));
 
@@ -270,7 +270,8 @@ export default function OpportunitiesList() {
               <table className="w-full text-[13px]">
                 <thead>
                   <tr className="text-left text-[12.5px] text-slate-600 border-b border-slate-100">
-                    <th className="pl-5 pr-2 py-3 w-8"><input type="checkbox" checked={allOnPage} onChange={() => setSelected((sel) => { const n = new Set(sel); if (allOnPage) shown.forEach((o) => n.delete(o.id)); else shown.forEach((o) => n.add(o.id)); return n; })} className="w-4 h-4 accent-[var(--select)]" /></th>
+                    <th className="pl-5 pr-2 py-3 w-8"><SelectBox noun="opportunities" rows={shown} total={filtered.length} all={filtered} isPicked={(r) => selected.has(r.id)} count={selected.size}
+                    onPick={(list, replace) => setSelected((m) => { const n = new Set(replace ? [] : m); for (const r of list) n.add(r.id); return n; })} onClear={() => setSelected(new Set())} /></th>
                     <th className="px-3 py-3 font-semibold">Opportunity</th>
                     <th className="px-3 py-3 font-semibold">Stage</th>
                     <th className="px-3 py-3 font-semibold">Amount</th>

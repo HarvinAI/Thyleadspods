@@ -1,5 +1,6 @@
 "use client";
 
+import SelectBox from "@/components/enterprise/select-box";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronRight, Clock, Download, MoreHorizontal, Plus, RefreshCw, Trash2, User, UserCheck, Users, X } from "lucide-react";
 import { Avatar, Badge, Button, Card, Page, PageHeader, Pagination, SearchBox, SelectPill, cx, type Tone } from "@/components/enterprise/head/kit";
@@ -352,8 +353,8 @@ export default function HeadTeamSettings({ actorEmail }: { actorEmail: string })
           <table className="w-full text-[13px]">
             <thead>
               <tr className="text-left text-[11.5px] font-semibold uppercase tracking-wide text-slate-500 border-b border-slate-200">
-                <th className="px-3 py-2.5 w-8"><input type="checkbox" checked={pageRows.length > 0 && pageRows.every((m) => selected.has(m.id))}
-                  onChange={(e) => setSelected((prev) => { const n = new Set(prev); for (const m of pageRows) { if (e.target.checked) n.add(m.id); else n.delete(m.id); } return n; })} /></th>
+                <th className="px-3 py-2.5 w-8"><SelectBox noun="members" rows={pageRows} total={filtered.length} all={filtered} isPicked={(r) => selected.has(r.id)} count={selected.size}
+                    onPick={(list, replace) => setSelected((m) => { const n = new Set(replace ? [] : m); for (const r of list) n.add(r.id); return n; })} onClear={() => setSelected(new Set())} /></th>
                 <th className="px-3 py-2.5">Name</th><th className="px-3 py-2.5">Email</th><th className="px-3 py-2.5">Role</th>
                 <th className="px-3 py-2.5">Territory / Region</th><th className="px-3 py-2.5">Reports to</th><th className="px-3 py-2.5">Status</th>
                 <th className="px-3 py-2.5 text-right">Actions</th>

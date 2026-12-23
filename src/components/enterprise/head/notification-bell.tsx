@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bell, Check } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 
-type Note = { id: string; message: string; read: boolean; timestamp: string; actionLabel?: string; actionUrl?: string };
+type Note = { id: string; message: string; read: boolean; timestamp: string; actionLabel?: string; actionUrl?: string; meta?: { detail?: string } };
 
 function ago(iso: string): string {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -37,7 +37,9 @@ export default function NotificationBell() {
 
   useEffect(() => {
     const t = setInterval(() => setTick((n) => n + 1), 60_000);
-    return () => clearInterval(t);
+    const now = () => setTick((n) => n + 1);
+    window.addEventListener("harvin:notes", now);
+    return () => { clearInterval(t); window.removeEventListener("harvin:notes", now); };
   }, []);
 
   useEffect(() => {
@@ -75,6 +77,7 @@ export default function NotificationBell() {
             ) : notes.map((n) => (
               <div key={n.id} className={`px-4 py-3 ${n.read ? "" : "bg-[#FAEFF1]/50"}`}>
                 <p className="text-[13px] text-slate-800 leading-snug">{n.message}</p>
+                {n.meta?.detail && <p className="mt-0.5 text-[12px] text-slate-500 leading-snug">{n.meta.detail}</p>}
                 <div className="mt-1 flex items-center gap-3">
                   <span className="text-[11.5px] text-slate-400">{ago(n.timestamp)}</span>
                   {n.actionUrl && (

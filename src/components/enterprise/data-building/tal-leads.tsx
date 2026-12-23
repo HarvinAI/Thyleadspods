@@ -1,5 +1,6 @@
 "use client";
 
+import SelectBox from "@/components/enterprise/select-box";
 import { useEffect, useState } from "react";
 import { ExternalLink, Search, Users, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
@@ -48,11 +49,17 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
   const [per, setPer] = useState(25);
   const [picked, setPicked] = useState<Map<string, Lead>>(new Map());
   useEffect(() => { const t = window.setTimeout(() => { setDebQ(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
-  const { data, loading, error } = useDb<Resp>(ctx.actor, { view: "leads", q: debQ, status, sort, page, per, ...lf, f: fParam }, ctx.version);
+  const query: Record<string, string | number> = { view: "leads", q: debQ, status, sort, page, per, ...lf, f: fParam };
+  const { data, loading, error } = useDb<Resp>(ctx.actor, query, ctx.version);
   const xcols = (data?.extraColumns || []).filter((c) => !mcols.some((m) => m.key === c.key));
   const rows = data?.items || [];
   const rk = (l: Lead) => `${l.projectId}:${l.id}`;
-  const allOn = rows.length > 0 && rows.every((l) => picked.has(rk(l)));
+  const firstOf = async (): Promise<Lead[] | null> => {
+    const sp = new URLSearchParams({ actor: ctx.actor, all: "1" });
+    for (const [k2, v] of Object.entries(query)) if (v !== "" && v != null && k2 !== "page" && k2 !== "per") sp.set(k2, String(v));
+    const j = await fetch(`/api/data-building?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null) as { items?: Lead[] } | null;
+    return j?.items || null;
+  };
   const toEnrich: EnrichLead[] = Array.from(picked.values()).map((l) => ({ id: rk(l), name: l.name, title: l.title, linkedin: l.linkedin, company: l.accountName, domain: l.accountDomain, employeeCount: l.employees, projectId: l.projectId, email: l.email, phone: l.phone }));
 
   const lfCount = Object.values(lf).reduce((n, v) => n + String(v).split("|").filter(Boolean).length, 0) + countActive(af);
@@ -104,8 +111,8 @@ export default function TalLeads({ ctx }: { ctx: Ctx }) {
           <TableShell>
             <table className="w-full min-w-[980px]">
               <thead><tr>
-                <th className={stickyTh(0)}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((l) => picked.has(rk(l)))}
-                  onChange={() => setPicked((m) => { const n = new Map(m); if (allOn) rows.forEach((l) => n.delete(rk(l))); else rows.forEach((l) => n.set(rk(l), l)); return n; })} /></th>
+                <th className={stickyTh(0)}><SelectBox noun="people" rows={rows} total={data?.total || 0} max={5000} load={firstOf} isPicked={(r) => picked.has(rk(r))} count={picked.size}
+                    onPick={(list, replace) => setPicked((m) => { const n = new Map(replace ? [] : m); for (const r of list) n.set(rk(r), r); return n; })} onClear={() => setPicked(new Map())} /></th>
                 <th className={stickyTh(1)} style={cw.colStyle("name")}>{head("Full name", "name")}<ColResizer {...cw.handle("name")} /></th><th className={thCls} style={cw.colStyle("first")}>First name<ColResizer {...cw.handle("first")} /></th><th className={thCls} style={cw.colStyle("last")}>Last name<ColResizer {...cw.handle("last")} /></th><th className={thCls} style={cw.colStyle("title")}>{head("Title", "title")}<ColResizer {...cw.handle("title")} /></th><th className={thCls} style={cw.colStyle("company")}>{head("Company", "company")}<ColResizer {...cw.handle("company")} /></th><th className={thCls} style={cw.colStyle("profile")}>Target Profile<ColResizer {...cw.handle("profile")} /></th>
                 {fcols.map((c) => <th key={`fc:${c.key}`} className={thCls}>{c.label}</th>)}
                 {mcols.map((c) => <th key={`mc:${c.key}`} className={thCls}>{c.label}</th>)}

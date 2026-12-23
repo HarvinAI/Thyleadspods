@@ -1,5 +1,6 @@
 "use client";
 
+import SelectBox from "@/components/enterprise/select-box";
 import { GlideIndicator, GlideTabs } from "@/components/ui/motion";
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
@@ -17,7 +18,7 @@ import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Field, GhostBtn, KebabMenu, Modal, Pager, PrimaryBtn, type Option } from "@/components/enterprise/sdr/accounts/ui";
 import {
-  Btn, Checkbox, ColResizer, CompanyLinks, PeopleStack, SortLabel, EnrichColumnsButton, EnrichCompanies, EmptyState, stickyTd, stickyTh, useColumnWidths, ScorePill, SelectAllBar, TableShell, dbPost, tdCls, thCls, useDb,
+  Btn, Checkbox, ColResizer, CompanyLinks, PeopleStack, SortLabel, EnrichColumnsButton, EnrichCompanies, EmptyState, stickyTd, stickyTh, useColumnWidths, ScorePill, TableShell, dbPost, tdCls, thCls, useDb,
   type AccountRow, type Base, type ProfileOption, type Summary,
 } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
@@ -235,7 +236,6 @@ function Accounts({ ctx }: { ctx: Ctx }) {
   const [build, setBuild] = useState(params.get("build") || "");
   const [cprofile, setCprofile] = useState(params.get("cprofile") || "");
   const companyProfiles = useCompanyContext(ctx.actor);
-  const [allBusy, setAllBusy] = useState(false);
   const cw = useColumnWidths("discover-companies");
   const show = (k: string) => !!k;
 
@@ -256,20 +256,16 @@ function Accounts({ ctx }: { ctx: Ctx }) {
   const extraShown = extraCols;
   const rows = data?.items || [];
   const key = (r: AccountRow) => `${r.projectId}|${r.domain}`;
-  const allOn = rows.length > 0 && rows.every((r) => checked.has(key(r)));
   const selected = Array.from(checked.values());
   const [assign, setAssign] = useState<AccountRow[] | null>(null);
   const setV = (k: keyof View, v: string) => { setView((x) => ({ ...x, [k]: v })); setPage(1); };
   const anyFilter = !!(debQ || view.status || build || cprofile || Object.keys(panel).length || fParam);
 
-  async function selectAll() {
-    setAllBusy(true);
+  async function firstOf(): Promise<Row[] | null> {
     const sp = new URLSearchParams({ actor: ctx.actor, all: "1" });
     for (const [k, v] of Object.entries(query)) if (v !== "" && k !== "page" && k !== "per") sp.set(k, String(v));
     const j = await fetch(`/api/data-building?${sp.toString()}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null) as { items?: Row[] } | null;
-    setAllBusy(false);
-    if (!j?.items) { ctx.say(false, "Couldn't select all accounts. Try again."); return; }
-    setChecked(new Map(j.items.map((r) => [key(r), r])));
+    return j?.items || null;
   }
 
   async function enrichColumns(keys: string[]): Promise<boolean> {
@@ -396,8 +392,6 @@ function Accounts({ ctx }: { ctx: Ctx }) {
             <button type="button" onClick={() => applyFilters({})} className="ml-1 text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear all</button>
           </div>
         )}
-        <SelectAllBar pageCount={rows.length} total={data?.total || 0} allPicked={checked.size >= (data?.total || 0)} selectedCount={rows.filter((r) => checked.has(key(r))).length === rows.length ? checked.size : 0}
-          busy={allBusy} onSelectAll={() => void selectAll()} onClear={() => setChecked(new Map())} />
         {data && data.stats.all === 0 && !anyFilter ? (
           <EmptyState icon={<Target size={26} />} title={data.summary.accounts === 0 ? "Your database is empty" : "Score your accounts"}
             body={data.summary.accounts === 0 ? "Create a list to discover accounts, or enrich a file you already have." : `${data.unscored.toLocaleString()} accounts haven't been scored against a Target Profile yet.`}
@@ -408,8 +402,8 @@ function Accounts({ ctx }: { ctx: Ctx }) {
             <table className="w-full min-w-[1900px]">
               <thead>
                 <tr>
-                  <th className={stickyTh(0)}><Checkbox label="Select all on page" checked={allOn} indeterminate={!allOn && rows.some((r) => checked.has(key(r)))}
-                    onChange={() => setChecked((m) => { const n = new Map(m); if (allOn) rows.forEach((r) => n.delete(key(r))); else rows.forEach((r) => n.set(key(r), r)); return n; })} /></th>
+                  <th className={stickyTh(0)}><SelectBox noun="companies" rows={rows} total={data?.total || 0} max={5000} load={firstOf} isPicked={(r) => checked.has(key(r))} count={checked.size}
+                    onPick={(list, replace) => setChecked((m) => { const n = new Map(replace ? [] : m); for (const r of list) n.set(key(r), r); return n; })} onClear={() => setChecked(new Map())} /></th>
                   <th className={stickyTh(1)} style={cw.colStyle("name")}><SortLabel label="Company" sortKey="name" sort={sort} onSort={sortBy} /><ColResizer {...cw.handle("name")} /></th>
                   <th className={thCls} style={cw.colStyle("fit")}><SortLabel label="Fit" sortKey="score" sort={sort} onSort={sortBy} numeric /><ColResizer {...cw.handle("fit")} /></th>
                   {show("industry") && <th className={thCls} style={cw.colStyle("industry")}><SortLabel label="Industry" sortKey="industry" sort={sort} onSort={sortBy} /><ColResizer {...cw.handle("industry")} /></th>}
