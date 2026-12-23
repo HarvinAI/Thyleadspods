@@ -1,6 +1,6 @@
 export const DEMO_COMPANY = "ent_demo";
 
-export const DEMO_LOGINS = ["akash@skymiq.com"];
+export const DEMO_LOGINS: string[] = [];
 
 export function isDemoCompanyId(companyId: string | null | undefined): boolean {
   return String(companyId || "") === DEMO_COMPANY;

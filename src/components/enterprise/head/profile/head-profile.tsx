@@ -200,7 +200,6 @@ export default function HeadProfile() {
 
   const joinedAt = self?.createdAt || (demo ? DEMO_PROFILE.joined : "");
   const joinedLong = joinedAt ? niceDate(joinedAt, { month: "long", day: "numeric", year: "numeric" }) : "—";
-  const companyName = user?.company?.name || "";
   const verified = self?.verified ?? true;
   const name = user?.name || profile.name || shown;
   const dirty = JSON.stringify(profile) !== JSON.stringify(saved);
@@ -284,7 +283,7 @@ export default function HeadProfile() {
           <Section title="Workspace" description="Your role and team in this workspace." last>
             <div className="rounded-lg border border-slate-200 px-4">
               <InfoRow label="Role">Admin</InfoRow>
-              <InfoRow label="Team">{demo ? DEMO_PROFILE.team : companyName || "—"}</InfoRow>
+              <InfoRow label="Team">{demo ? DEMO_PROFILE.team : <span className="text-slate-400">Not set</span>}</InfoRow>
               <InfoRow label="Reporting manager">{demo ? `${DEMO_PROFILE.manager.name} · ${DEMO_PROFILE.manager.title}` : <span className="text-slate-400">Not set</span>}</InfoRow>
               <InfoRow label="Employee ID">{demo ? DEMO_PROFILE.employeeId : <span className="text-slate-400">Not set</span>}</InfoRow>
               <InfoRow label="Work address">{demo ? DEMO_PROFILE.workAddress.join(", ") : <span className="text-slate-400">Not set</span>}</InfoRow>
