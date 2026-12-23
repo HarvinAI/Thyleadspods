@@ -219,7 +219,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", openDomain = "
     if (r?.ok) { ctx.refresh(); onStarted(runId); }
   }
 
-  async function submit(maxCompanies?: number, pick?: LookalikePick) {
+  async function submit(pick?: LookalikePick) {
     const target = pick ? cleanDraft(withFreeCriteria({ ...icp, name: `Companies like ${pick.name || pick.domain}`.slice(0, 120), lookalike: pick, industries: pick.industry ? [pick.industry] : [], customerProfile: pick.profile || "" })) : final;
     if (pick) {
       const e = targetingErrors(withFreeCriteria({ ...icp, lookalike: pick }));
@@ -249,7 +249,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", openDomain = "
         profileFields: { leads: collectLeads, accounts: collectAccts },
         leadCustomFields: leads?.custom || [],
       };
-    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "create", companyProfileId: forProfile?.id || "own", ...(maxCompanies ? { maxCompanies } : {}), ...(needSellsTo && pickedSellsTo ? { sellsTo: pickedSellsTo } : {}), ...body }) }).catch(() => null);
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "create", companyProfileId: forProfile?.id || "own", ...(needSellsTo && pickedSellsTo ? { sellsTo: pickedSellsTo } : {}), ...body }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
     if (!r?.ok) {
@@ -375,8 +375,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", openDomain = "
         {cur === "target" && (journey === "generate" && embedded ? (
           <Explore ctx={ctx} icp={icp} onIcp={setIcp} errors={errors}
             openDomain={openDomain} profileId={forProfile?.id || "own"}
-            onFind={(n) => void submit(n)} finding={busy}
-            onBuildLookalike={(p) => void submit(undefined, p)} lookalikeLocked={!!company.plan.free} />
+            finding={busy} onBuildLookalike={(p) => void submit(p)} lookalikeLocked={!!company.plan.free} />
         ) : (
           <IcpForm variant="targeting" value={icp} onChange={setIcp} errors={errors} actor={ctx.actor} hideModeSwitch />
         ))}

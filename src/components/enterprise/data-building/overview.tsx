@@ -80,7 +80,7 @@ function BuildStart({ ctx }: { ctx: Ctx }) {
           options={CHOICES.map((c) => ({ key: c.key, label: c.title, icon: c.icon, title: c.note }))} />
       </div>
       <BuildWizard key={`${choice}:${seed}:${saved}:${list}`} ctx={ctx} embedded pickerSlot={ctx.headerSlot} journey={choice === "upload" ? "enrich" : "generate"} openDomain={seed}
-        onExit={() => setChoice("scratch")} onStarted={(id) => ctx.go("overview", { build: id })} />
+        onExit={() => setChoice("scratch")} onStarted={(id) => ctx.go("overview", { saved: "1", list: id })} />
     </section>
   );
 }

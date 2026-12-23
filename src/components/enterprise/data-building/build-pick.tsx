@@ -7,7 +7,7 @@ import { cx } from "@/components/enterprise/head/kit";
 import { Logo } from "@/components/enterprise/head/accounts/data";
 import { Checkbox, ColResizer, CompanyLinks, ScorePill, useColumnWidths } from "@/components/enterprise/data-building/shared";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
-import { Progress, type Run } from "@/components/enterprise/data-building/build-view";
+import { Progress, type Run } from "@/components/enterprise/data-building/build-progress";
 
 type Item = { domain: string; name: string; score: number | null; passed: boolean; confidence: string; reason: string; industry: string; employees: string; location: string; searched: boolean; funding?: string; revenue?: string; linkedin?: string };
 type Bucket = "all" | "strong" | "medium" | "weak";

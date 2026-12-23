@@ -11,7 +11,7 @@ const HEAD: Place[] = [
   { label: "Inbound", href: "/inbound", what: "Website forms and webhooks. Leads are looked up, qualified against a profile and assigned to the SDR for their region." },
   { label: "Data Building", href: "/data-building/build", what: "Build lists: upload a companies or people sheet to enrich it, or generate new companies and people from a Target Profile. Tabs: Build, People, Exclusions, Activity, Customer Profile." },
   { label: "Data Building > Discover", href: "/data-building/discover", what: "Every company and person found. Net New shows what your latest build found. Filter by list, Target Profile, industry, location; export or add to the Target List." },
-  { label: "Data Building > Build > Saved", href: "/data-building/build?saved=1", what: "Every saved list. Pick one under List to see its companies, or press Open list to see its companies and people, find more people, get LinkedIn details or export." },
+  { label: "Data Building > Build > Saved", href: "/data-building/build?saved=1", what: "Every saved list. Pick one under List to see its companies, then rename, favourite, export or delete it with the buttons below the list name. Select companies to find people or signals, or to remove them from the list." },
   { label: "Create a new list", href: "/data-building/build?mode=start", what: "Enrich an uploaded company or people list (Enrich existing data), or create a new list from scratch by telling Harvin who to target." },
   { label: "Data Building > Exclusions", href: "/data-building/exclusions", what: "Customers, Active Opportunities, DNC, Competitors, Rejected and Custom Rules. Excluded companies never appear in lists." },
   { label: "Data Building > Customer Profile", href: "/data-building/company-profile", what: "What your company does, deals won and lost, the people you target and which titles reply most, current clients and Do Not Contact. Used by every list Harvin builds." },
@@ -74,7 +74,7 @@ export function placesFor(a: Audience): Place[] {
 
 export const FACTS = `
 - Credits: one shared balance for the whole team. ${CREDIT_RULES_TEXT.join(" ")} Data you already bought can be reused and re-exported free. Calling (the dialer) is billed separately from credits.
-- Creating a list from scratch finds companies that match the Target Profile, up to 1,000 per batch (click Rerun to find more for another batch), and scores each one. It stops when the team runs out of credits. Lists from the same Target Profile never repeat companies. If a list stops before it finishes it is saved as a Draft; open it and click Resume.
+- Creating a list from scratch finds companies that match the Target Profile, up to 1,000 per batch, and scores each one. It stops when the team runs out of credits. Lists from the same Target Profile never repeat companies. If a list stops before it finishes it is saved as a Draft; pick it under Build > Saved and click Resume.
 - Builds run in the background; you can leave the page. Results appear in Data Building > Build, under Saved.
 - Job titles are searched in rank order. If a company has nobody with a title, Harvin finds the closest person who handles that job (e.g. a CTO or VP Engineering for Head of Technology).
 - "Not scored" means no fit score yet; "Not available" means Harvin found nothing for that field.

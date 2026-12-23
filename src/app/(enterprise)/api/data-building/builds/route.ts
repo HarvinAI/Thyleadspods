@@ -36,7 +36,7 @@ import { splitTitles, titleMatcher, titleSuggestions } from "@/lib/enterprise/ti
 import { ensurePoolProject, ensureSdrProject } from "@/lib/enterprise/enterprise";
 import type { BuildField } from "@/lib/enterprise/build-fields";
 import { FACET_FILTER_KEYS, accountFilterQuery, placeOf, stateOf, countActive, effectiveRow, facetsExcludingSelf, matchesFilters, numericOf, onlyKeys, parseFilters, projectionFor, withoutKeys, type FieldKey, type FilterRow, type NumKind } from "@/lib/enterprise/account-filters";
-import { KIND_LABEL, LIST_EXCLUDED, entryKey } from "@/lib/enterprise/exclusions";
+import { KIND_LABEL, LIST_EXCLUDED, entryKey, loadExclusions } from "@/lib/enterprise/exclusions";
 import { fillRevealed } from "@/lib/enterprise/revealed-fill";
 import { EXCLUSION_KINDS, Exclusion, type ExclusionKind } from "@/lib/models/exclusion";
 import { editsIn, type FingerprintEdits } from "@/lib/search/lookalike-fingerprint";
@@ -945,6 +945,77 @@ async function handlePost(req: NextRequest) {
     return NextResponse.json({ ok: true, id: ids[0], ids, accounts: total, columns, message: `Enriching ${total.toLocaleString()} account${total === 1 ? "" : "s"}. Values appear in these columns as they're found; track progress in Lists.` });
   }
 
+  if (action === "saveCompanies") {
+    const picked = new Map<string, { name: string; score: number | null }>();
+    for (const it of Array.isArray(body.items) ? (body.items as Array<Record<string, unknown>>).slice(0, 2000) : []) {
+      const domain = normDomain(str(it?.domain, 300));
+      const score = num(it?.score);
+      if (domain && !picked.has(domain)) picked.set(domain, { name: cleanCompanyName(str(it?.name, 200)) || domain, score: score === null ? null : Math.max(0, Math.min(100, Math.round(score))) });
+    }
+    if (picked.size === 0) return bad("Select the companies to save.");
+    const listId = str(body.id, 60), title = str(body.name, 120).trim();
+    if (!listId && !title) return bad("Give the new list a name.");
+    const target = listId ? await BuildRun.findOne({ id: listId }).lean<(RunDoc & { actor?: string }) | null>() : null;
+    if (listId && (!target || !canSee(m, target))) return bad("That list no longer exists.", 404);
+    if (target && !m.head && String(target.actor || "").toLowerCase() !== m.email.toLowerCase()) return bad("Only the person who created this list, or an admin, can add to it.", 403);
+    if (target && target.status !== "done" && target.status !== "partial") return bad("This list isn't finished yet. Pick another list or create a new one.");
+    const projectId = target?.projectId || (m.head ? await ensurePoolProject(m.companyId) : m.projectIds[0] || await ensureSdrProject({ companyId: m.companyId, email: m.email, name: m.name }).catch(() => ""));
+    if (!projectId) return bad("Your workspace isn't set up yet.");
+    const domains = Array.from(picked.keys());
+    const known = solrConfigured() ? await searchSolr({ ...criteriaFrom({}), onlyDomains: domains }, 0, domains.length).then((o) => new Map(o.hits.map((h) => [h.domain, h]))).catch(() => null) : null;
+    const names = new Intl.DisplayNames(["en"], { type: "region" });
+    const countryOf = (c: string) => { try { return /^[A-Z]{2}$/.test(c) ? names.of(c) || c : c; } catch { return c; } };
+    const rules = await loadExclusions(m.companyId);
+    const keep = domains.filter((d) => {
+      const h = known?.get(d);
+      return !rules.reasonFor({ domain: d, name: picked.get(d)!.name, industry: h?.industry, country: h?.country ? countryOf(h.country) : "", employees: h?.employees ?? undefined, revenue: h?.revenue });
+    });
+    const skipped = domains.length - keep.length;
+    if (keep.length === 0) return bad(skipped === 1 ? "This company is on your exclusion list, so it wasn't saved." : "These companies are all on your exclusion list, so none were saved.");
+    const runId = target?.id || `bld_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const now = new Date();
+    if (!target) {
+      await BuildRun.create({
+        id: runId, companyId: m.companyId, projectId, actor: m.email, actorName: m.name, journey: "generate", name: title, saved: true, profileId: "", icp: { name: title, titles: [] }, context: {}, scoring: false, leadMode: "none",
+        fields: { accounts: defaultAccountKeys({ revenuePaid: false }), leads: [] }, customFields: [], leadCustomFields: [], profileFields: { leads: [], accounts: [] }, uploads: {}, stages: [], tasks: [], counts: {}, status: "done", startedAt: now, finishedAt: now,
+        discoverExhausted: true,
+      });
+    }
+    const before = target ? await BuildAccount.countDocuments({ runId, excluded: "" }) : 0;
+    try {
+      for (let i = 0; i < keep.length; i += 500) {
+        await BuildAccount.bulkWrite(keep.slice(i, i + 500).map((domain) => {
+          const p = picked.get(domain)!, h = known?.get(domain);
+          const country = h?.country ? countryOf(h.country) : "";
+          const enriched = Object.fromEntries(Object.entries({
+            industry: h?.industry, employee_count: h?.employees != null ? String(h.employees) : h?.size, country, location: [h?.city, country].filter(Boolean).join(", "), company_linkedin_url: h?.linkedinUrl,
+            company_type: h?.type, founded_year: h?.foundedYear ? String(h.foundedYear) : "",
+          }).filter(([, v]) => v));
+          return { updateOne: { filter: { runId, domain }, upsert: true, update: {
+            $set: { excluded: "", late: false },
+            $setOnInsert: { companyId: m.companyId, projectId, name: p.name, source: "discovered", input: { domain, company_name: p.name }, enriched, estimated: {}, ...(p.score === null ? {} : { score: p.score, passed: p.score >= 60 }) },
+          } } };
+        }) as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
+      }
+    } catch (e) {
+      if (!target) { await BuildAccount.deleteMany({ runId }); await BuildRun.deleteOne({ id: runId }); }
+      console.error("[save companies]", e instanceof Error ? e.message : e);
+      return bad("Couldn't save these companies. Try again.", 500);
+    }
+    const inList = await BuildAccount.countDocuments({ runId, excluded: "" });
+    const added = Math.min(keep.length, Math.max(0, inList - before));
+    await BuildRun.updateOne({ id: runId }, { $set: { companiesAt: new Date(), "counts.accounts": inList, "counts.resultAccounts": inList } });
+    await bumpResponses(m.companyId);
+    const listName = target?.name || title;
+    const count = (n: number) => `${n.toLocaleString("en-US")} compan${n === 1 ? "y" : "ies"}`;
+    await logActivity(m, "upload", target ? `Companies added to a list: ${listName}` : `List created: ${listName}`, count(added));
+    const already = keep.length - added;
+    return NextResponse.json({ ok: true, id: runId, name: listName, added, already, skipped, message: [
+      added ? `Saved ${count(added)} to “${listName}”.` : `Already in “${listName}”.`,
+      added && already ? `${count(already)} already there.` : "", skipped ? `${count(skipped)} skipped because of your exclusion list.` : "",
+    ].filter(Boolean).join(" ") });
+  }
+
   const id = str(body.id, 60);
   const run = await BuildRun.findOne({ id }).lean<RunDoc | null>();
   if (!run || !canSee(m, run)) return bad("Build not found", 404);
@@ -957,6 +1028,18 @@ async function handlePost(req: NextRequest) {
     await bumpResponses(m.companyId);
     await logActivity(m, "upload", `List deleted: ${run.name}`, "");
     return NextResponse.json({ ok: true, message: "List deleted." });
+  }
+
+  if (action === "removeCompanies") {
+    if (!m.head && String((run as { actor?: string }).actor || "").toLowerCase() !== m.email.toLowerCase()) return bad("Only the person who created this list, or an admin, can remove companies from it.", 403);
+    const domains = Array.from(new Set((Array.isArray(body.domains) ? body.domains : []).map((d) => normDomain(String(d || ""))).filter(Boolean))).slice(0, 5000);
+    if (domains.length === 0) return bad("Select the companies to remove.");
+    const r = await BuildAccount.updateMany({ runId: id, domain: { $in: domains }, excluded: "" }, { $set: { excluded: "Removed from list" } });
+    const inList = await BuildAccount.countDocuments({ runId: id, excluded: "" });
+    await BuildRun.updateOne({ id }, { $set: { companiesAt: new Date(), "counts.accounts": inList, "counts.resultAccounts": inList } });
+    await bumpResponses(m.companyId);
+    const n = r.modifiedCount || 0;
+    return NextResponse.json({ ok: true, removed: n, message: `Removed ${n.toLocaleString("en-US")} compan${n === 1 ? "y" : "ies"} from “${run.name}”.` });
   }
 
   if (action === "rename") {

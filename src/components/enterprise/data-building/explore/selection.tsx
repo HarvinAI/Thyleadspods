@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { ChevronDown, Gem, ListChecks, UserSearch, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, ListX, Gem, ListChecks, UserSearch, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { Btn, Checkbox, EnrichCompanies } from "@/components/enterprise/data-building/shared";
 import EnrichPeopleModal, { type PeopleRequest } from "@/components/enterprise/sdr/watchlists/enrich-people-modal";
@@ -89,13 +88,14 @@ function Mark({ on, part }: { on: boolean; part: boolean }) {
   );
 }
 
-export function SelectionBar({ actor, picked, onClear, onFindPeople }: { actor: string; picked: Map<string, Picked>; onClear: () => void; onFindPeople: () => void }) {
+export function SelectionBar({ actor, picked, onClear, onFindPeople, onRemove, removing }: { actor: string; picked: Map<string, Picked>; onClear: () => void; onFindPeople: () => void; onRemove?: () => void; removing?: boolean }) {
   const list = Array.from(picked.values());
   return (
     <div role="toolbar" aria-label="Selected companies" className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 border-t border-slate-200 bg-slate-50">
       <span className="text-[13px] text-slate-700"><strong className="font-semibold text-slate-900 tabular-nums">{n(list.length)}</strong> selected</span>
       <button type="button" onClick={onClear} className="text-[12.5px] font-medium text-slate-500 underline-offset-2 hover:text-slate-900 hover:underline">Clear</button>
       <div className="ml-auto flex flex-wrap items-center gap-2">
+        {onRemove && <Btn onClick={onRemove} busy={removing} icon={<ListX size={15} />} className="h-9 px-3.5 text-[13px]">Remove from list</Btn>}
         <EnrichCompanies actor={actor} companies={list} label="Find signals" title="Find signals for" className="h-9 px-3.5 text-[13px]" />
         <Btn variant="primary" onClick={onFindPeople} icon={<UserSearch size={15} />} className="h-9 px-3.5 text-[13px]">Find people</Btn>
       </div>
@@ -117,12 +117,15 @@ export function FindPeople({ actor, companies, onClose, onStarted }: { actor: st
   return <EnrichPeopleModal actor={actor} count={companies.length} selectedOnly companyName={companies.length === 1 ? companies[0].name : undefined} place="" error={error} busy={busy} onClose={onClose} onSubmit={(req) => void submit(req)} />;
 }
 
-export function StartedNote({ id, count, details, onClose }: { id: string; count: number; details?: string; onClose: () => void }) {
+export type NoteText = { id: string; text: string; kind: "people" | "details" | "saved" | "removed" };
+
+export function StartedNote({ note, onOpenList, onClose }: { note: NoteText; onOpenList: (id: string) => void; onClose: () => void }) {
+  const Icon = note.kind === "people" ? UserSearch : note.kind === "saved" || note.kind === "removed" ? CheckCircle2 : Gem;
   return (
     <div role="status" className="flex items-center gap-3 px-4 py-2.5 border-t border-slate-200 text-[13px] text-slate-700">
-      {details ? <Gem size={15} className="shrink-0 text-slate-400" /> : <UserSearch size={15} className="shrink-0 text-slate-400" />}
-      <span>{details ? `Adding ${details} for ${n(count)} ${count === 1 ? "company" : "companies"}. Values show in the table as they're found.` : `Started finding people at ${n(count)} ${count === 1 ? "company" : "companies"}. The People column updates as they're found.`}</span>
-      {!details && <Link href={`/data-building/lists?build=${encodeURIComponent(id)}`} className="font-semibold text-slate-900 underline underline-offset-2">Open the list</Link>}
+      <Icon size={15} className={cx("shrink-0", note.kind === "saved" ? "text-emerald-600" : "text-slate-400")} />
+      <span>{note.text}</span>
+      {note.kind === "saved" && <button type="button" onClick={() => onOpenList(note.id)} className="font-semibold text-slate-900 underline underline-offset-2">View list</button>}
       <button type="button" onClick={onClose} aria-label="Dismiss" className="ml-auto text-slate-400 hover:text-slate-800"><X size={15} /></button>
     </div>
   );

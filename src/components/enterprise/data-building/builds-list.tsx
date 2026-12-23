@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Run } from "@/components/enterprise/data-building/build-view";
+import type { Run } from "@/components/enterprise/data-building/build-progress";
 
 const RUNS_CACHE = new Map<string, Run[]>();
 const RUNS_INFLIGHT = new Map<string, Promise<Run[] | null>>();

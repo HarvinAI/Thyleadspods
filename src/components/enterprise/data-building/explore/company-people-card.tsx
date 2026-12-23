@@ -74,7 +74,7 @@ export default function CompanyPeopleCard({ actor, domain, name, employees }: { 
       {(people.length > FIRST || listId) && (
         <div className="mt-3 flex items-center gap-4 text-[12.5px] font-semibold text-[#8B2E3A]">
           {people.length > FIRST && <button type="button" onClick={() => setAll(!all)} className="hover:underline">{all ? "Show fewer" : `View all ${people.length} people`}</button>}
-          {listId && <Link href={`/data-building/lists?build=${encodeURIComponent(listId)}`} className="hover:underline">Open the list</Link>}
+          {listId && <Link href={`/data-building/build?saved=1&list=${encodeURIComponent(listId)}`} className="hover:underline">Open the list</Link>}
         </div>
       )}
       {open && <EnrichPeopleModal actor={actor} count={1} selectedOnly={false} companyName={name} error={error} busy={busy} onClose={() => setOpen(false)} onSubmit={(req) => void submit(req)} />}

@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { ArrowRight, Building2, Check, FileUp, ListPlus, Users, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
-import type { Run } from "@/components/enterprise/data-building/build-view";
+import type { Run } from "@/components/enterprise/data-building/build-progress";
 
 export type GetStartedStep = { key: string; icon: LucideIcon; title: string; body: string; time: string; action: string; done: boolean; run: () => void };
 

@@ -10,7 +10,7 @@ export type { CompanyCard, CompanyDetail, Rating };
 
 export type Row = {
   id?: string; name: string; domain: string; linkedin: string; industry: string; employees: number | null; size?: string;
-  revenue?: string; city?: string; country: string; foundedYear?: number | null; keywords?: string[]; match?: number; reason?: string;
+  type?: string; revenue?: string; city?: string; country: string; foundedYear?: number | null; keywords?: string[]; match?: number; reason?: string;
 };
 
 export type SearchHit = {
@@ -20,7 +20,7 @@ export type SearchHit = {
 
 export const rowOfHit = (h: SearchHit): Row => ({
   id: h.id, name: h.name, domain: h.domain, linkedin: h.linkedinUrl, industry: h.industry, employees: h.employees, size: h.size,
-  revenue: h.revenue, city: h.city, country: h.country, foundedYear: h.foundedYear, keywords: h.keywords,
+  type: h.type, revenue: h.revenue, city: h.city, country: h.country, foundedYear: h.foundedYear, keywords: h.keywords,
 });
 
 export type Scope = "all" | "new" | "saved";
@@ -259,6 +259,20 @@ export async function startPeopleSearch(actor: string, companies: Picked[], lead
   for (const c of companies) { const d = c.domain.toLowerCase(); peopleStore.set(d, { count: peopleStore.get(d)?.count || 0, running: true }); }
   peopleChanged();
   return { id: j.id };
+}
+
+export async function removeCompanies(actor: string, id: string, domains: string[]): Promise<{ message: string } | { error: string }> {
+  const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, action: "removeCompanies", id, domains }) }).catch(() => null);
+  const j = r ? await r.json().catch(() => ({})) as { message?: string; error?: string } : {};
+  return r?.ok ? { message: j.message || "Removed." } : { error: j.error || "Couldn't remove these companies. Try again." };
+}
+
+export async function saveCompanies(actor: string, companies: Picked[], to: { id: string } | { name: string }): Promise<{ id: string; message: string } | { error: string }> {
+  const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ actor, action: "saveCompanies", ...to, items: companies.map((c) => ({ domain: c.domain, name: c.name, score: scoreOf(c.domain)?.score })) }) }).catch(() => null);
+  const j = r ? await r.json().catch(() => ({})) as { id?: string; message?: string; error?: string } : {};
+  if (!r || !r.ok || !j.id) return { error: j.error || "Couldn't save these companies. Try again." };
+  return { id: j.id, message: j.message || "Saved." };
 }
 
 export type FoundValue = { value: string; state: "found" | "estimated" | "finding" | "none" };

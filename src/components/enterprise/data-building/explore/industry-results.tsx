@@ -6,13 +6,13 @@ import { cx } from "@/components/enterprise/head/kit";
 import { TableLoading, TableLoadingOverlay } from "@/components/enterprise/table-loading";
 import { requestUpgrade } from "@/lib/enterprise/upgrade-event";
 import CompanyTable from "@/components/enterprise/data-building/explore/company-table";
-import { FindPeople, FitSelect, SelectShown, SelectionBar, StartedNote, useSelection } from "@/components/enterprise/data-building/explore/selection";
+import { FindPeople, FitSelect, SelectShown, SelectionBar, StartedNote, useSelection, type NoteText } from "@/components/enterprise/data-building/explore/selection";
 import { EnrichColumnsButton } from "@/components/enterprise/data-building/shared";
 import { ENRICH_MENU, ENRICH_MENU_KEYS } from "@/lib/enterprise/build-fields";
 import Pages from "@/components/enterprise/data-building/explore/pages";
 import { PANE_HEIGHT } from "@/components/enterprise/data-building/dropdown";
 import SaveList from "@/components/enterprise/data-building/explore/save-list";
-import { n, rowOfHit, saveColumns, searchCompanies, seedPage, startEnrich, useColumns, type Picked, type Row, type Scope, type SearchPage } from "@/components/enterprise/data-building/explore/api";
+import { removeCompanies, n, rowOfHit, saveColumns, searchCompanies, seedPage, startEnrich, useColumns, type Picked, type Row, type Scope, type SearchPage } from "@/components/enterprise/data-building/explore/api";
 
 const PAGE_ROWS = 25;
 
@@ -37,9 +37,9 @@ function Note({ text, onReset, onRetry }: { text: string; onReset?: () => void; 
 
 const SCOPE_TITLE: Record<Scope, string> = { all: "Companies", new: "Net new companies", saved: "Saved companies" };
 
-export default function IndustryResults({ actor, icp, scope, listId, profileId, compact, onCounts, onOpen, selected, onReset, onFind, finding, filtersHidden, onToggleFilters }: {
+export default function IndustryResults({ actor, icp, scope, listId, profileId, compact, onCounts, onOpen, selected, onReset, filtersHidden, onToggleFilters, version, onOpenList, onListChanged }: {
   actor: string; icp: IcpShape; scope: Scope; listId: string; profileId: string; compact: boolean; onCounts: (c: Counts | null, loading: boolean) => void;
-  onOpen: (r: Row) => void; selected?: string; onReset: () => void; onFind: (count: number) => void; finding: boolean;
+  onOpen: (r: Row) => void; selected?: string; onReset: () => void; version: string; onOpenList: (id: string) => void; onListChanged: () => void;
   filtersHidden: boolean; onToggleFilters: () => void;
 }) {
   const [text, setText] = useState("");
@@ -53,10 +53,10 @@ export default function IndustryResults({ actor, icp, scope, listId, profileId, 
   }), [icp.industries, icp.locations, icp.excludeLocations, icp.staffLocations, icp.excludeStaffLocations, icp.staffMinPct, icp.sizeMin, icp.sizeMax, scope, listId, profileId, q]);
   const selection = useSelection(useMemo(() => JSON.stringify({ ...(JSON.parse(key) as Query), q: "" }), [key]));
   const [finder, setFinder] = useState<Picked[] | null>(null);
-  const [started, setStarted] = useState<{ id: string; count: number; details?: string } | null>(null);
+  const [started, setStarted] = useState<NoteText | null>(null);
   useEffect(() => {
     if (!started) return;
-    const t = window.setTimeout(() => setStarted(null), 6000);
+    const t = window.setTimeout(() => setStarted(null), started.kind === "saved" ? 10000 : 6000);
     return () => window.clearTimeout(t);
   }, [started]);
   const [enrichError, setEnrichError] = useState("");
@@ -84,8 +84,18 @@ export default function IndustryResults({ actor, icp, scope, listId, profileId, 
       });
     }, no > 1 ? 0 : 300);
     return () => { live = false; window.clearTimeout(t); };
-  }, [actor, key, no, attempt]);
+  }, [actor, key, no, attempt, version]);
 
+  const [removing, setRemoving] = useState(false);
+  const remove = async () => {
+    setRemoving(true); setEnrichError("");
+    const r = await removeCompanies(actor, listId, Array.from(selection.map.keys()));
+    setRemoving(false);
+    if ("error" in r) { setEnrichError(r.error); return; }
+    selection.clear();
+    setStarted({ id: "", kind: "removed", text: r.message });
+    onListChanged();
+  };
   const enrich = async (keys: string[]) => {
     const list = Array.from(selection.map.values());
     setEnrichError("");
@@ -94,7 +104,8 @@ export default function IndustryResults({ actor, icp, scope, listId, profileId, 
     if ("error" in r) { setEnrichError(r.error); return false; }
     saveColumns(actor, Array.from(new Set([...columns, ...keys])));
     const names = ENRICH_MENU.filter((c) => keys.includes(c.key)).map((c) => c.key === "mau" ? "monthly visits" : c.label.toLowerCase());
-    setStarted({ id: r.id, count: list.length, details: names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] });
+    const what = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+    setStarted({ id: r.id, kind: "details", text: `Adding ${what} for ${n(list.length)} ${list.length === 1 ? "company" : "companies"}. Values show in the table as they're found.` });
     selection.clear();
     return true;
   };
@@ -111,7 +122,6 @@ export default function IndustryResults({ actor, icp, scope, listId, profileId, 
   const ranked = Math.min(total, page?.ranked ?? total);
   const reach = Math.min(ranked, page?.limit ?? ranked);
   const last = Math.max(1, Math.ceil(reach / PAGE_ROWS));
-  const from = ((res?.no || 1) - 1) * PAGE_ROWS;
 
   const label = [icp.industries.slice(0, 2).join(" & ") + (icp.industries.length > 2 ? ` +${icp.industries.length - 2} more` : ""), q ? `“${q}”` : ""].filter(Boolean).join(" · ");
   const Toggle = filtersHidden ? PanelLeftOpen : PanelLeftClose;
@@ -135,7 +145,7 @@ export default function IndustryResults({ actor, icp, scope, listId, profileId, 
         <FitSelect disabled={!fresh || !!page?.error || rows.length === 0} fits={res?.fits} total={total} rows={rows} picked={selection.map} onChange={selection.change} onClear={selection.clear} />
         <EnrichColumnsButton detail align="right" added={[]} accounts={selection.map.size} scope="the companies you select" onEnrich={enrich}
           disabled={selection.map.size === 0} disabledNote="Select companies in the table first." />
-        {!limited && scope !== "saved" && icp.industries.length > 0 && !q && fresh && rows.length > 0 && <SaveList total={total} busy={finding} onSave={onFind} />}
+        <SaveList actor={actor} picked={selection.map} onSaved={(r) => { selection.clear(); setStarted({ id: r.id, kind: "saved", text: r.message }); onListChanged(); }} />
         <div className="text-right shrink-0">
           <p className={cx("text-[20px] leading-none text-slate-900 tabular-nums transition-opacity", !fresh && "animate-pulse opacity-40")}>{page && !page.error ? (records ? n(records) : `${page.approx ? "≈" : ""}${n(total)}`) : "–"}</p>
           <p className="mt-1 text-[12px] text-slate-500 whitespace-nowrap">{records ? "company records" : "companies match"}</p>
@@ -148,7 +158,7 @@ export default function IndustryResults({ actor, icp, scope, listId, profileId, 
         : (
           <div className="relative flex-1 min-h-0 border-t border-slate-200">
             <div ref={scroller} className="h-full overflow-auto overscroll-contain">
-              <CompanyTable actor={actor} rows={rows} offset={from} onOpen={onOpen} selected={selected} compact={compact} select={{
+              <CompanyTable actor={actor} rows={rows} onOpen={onOpen} selected={selected} compact={compact} select={{
                 columns, onHide: (k) => saveColumns(actor, columns.filter((x) => x !== k)),
                 picked: selection.map, onFindPeople: (c) => setFinder([c]),
                 onToggle: (r) => selection.change([r], !selection.map.has(r.domain)),
@@ -160,9 +170,9 @@ export default function IndustryResults({ actor, icp, scope, listId, profileId, 
         )}
 
       {enrichError && <p role="alert" className="flex items-center gap-3 px-4 py-2.5 border-t border-slate-200 text-[13px] text-rose-600">{enrichError}<button type="button" onClick={() => setEnrichError("")} aria-label="Dismiss" className="ml-auto text-slate-400 hover:text-slate-800"><X size={15} /></button></p>}
-      {started && <StartedNote id={started.id} count={started.count} details={started.details} onClose={() => setStarted(null)} />}
-      {selection.map.size > 0 && <SelectionBar actor={actor} picked={selection.map} onClear={selection.clear} onFindPeople={() => setFinder(Array.from(selection.map.values()))} />}
-      {finder && <FindPeople actor={actor} companies={finder} onClose={() => setFinder(null)} onStarted={(id, count) => { if (finder.length > 1) selection.clear(); setFinder(null); setStarted({ id, count }); }} />}
+      {started && <StartedNote note={started} onOpenList={(id) => { setStarted(null); setText(""); onOpenList(id); }} onClose={() => setStarted(null)} />}
+      {selection.map.size > 0 && <SelectionBar actor={actor} picked={selection.map} onClear={selection.clear} onRemove={listId ? () => void remove() : undefined} removing={removing} onFindPeople={() => setFinder(Array.from(selection.map.values()))} />}
+      {finder && <FindPeople actor={actor} companies={finder} onClose={() => setFinder(null)} onStarted={(id, count) => { if (finder.length > 1) selection.clear(); setFinder(null); setStarted({ id, kind: "people", text: `Started finding people at ${n(count)} ${count === 1 ? "company" : "companies"}. The People column updates as they're found.` }); }} />}
 
       {fresh && !page?.error && rows.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 min-h-[56px] pl-3 pr-16 py-2 border-t border-slate-200">

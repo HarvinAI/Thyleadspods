@@ -15,7 +15,6 @@ import TalLeads from "@/components/enterprise/data-building/tal-leads";
 import Exclusions from "@/components/enterprise/data-building/exclusions";
 import ActivityTab from "@/components/enterprise/data-building/activity";
 import BuildWizard from "@/components/enterprise/data-building/build-wizard";
-import BuildView from "@/components/enterprise/data-building/build-view";
 import { prefetchRuns } from "@/components/enterprise/data-building/builds-list";
 import JourneyPicker from "@/components/enterprise/data-building/journeys";
 import ProfileEditor from "@/components/enterprise/data-building/profile-editor";
@@ -82,7 +81,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
   const pathname = usePathname() || "/data-building";
   const params = useSearchParams();
   const tabs = section === "tal" ? TAL_TABS : BUILDING_TABS;
-  const listsHome = section === "building" && dbTabOfPath(pathname) === "builds" && !params.get("build") && !params.get("edit") && !params.get("mode");
+  const listsHome = section === "building" && (dbTabOfPath(pathname) === "builds" || !!params.get("build")) && !params.get("edit") && !params.get("mode");
   const raw = section === "tal" ? params.get("tab") || "" : listsHome ? "overview" : dbTabOfPath(pathname);
   const legacy = section === "building" && !raw;
   const tab = (tabs.some((t) => t.key === raw) ? raw : tabs[0].key) as Tab;
@@ -99,7 +98,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
 
   useEffect(() => { if (legacy) window.history.replaceState(null, "", withBase(legacyDbHref(new URLSearchParams(params.toString())))); }, [legacy, params]);
 
-  useEffect(() => { if (listsHome) window.history.replaceState(null, "", withBase(dbHref("overview", { saved: "1" }))); }, [listsHome]);
+  useEffect(() => { if (listsHome) window.history.replaceState(null, "", withBase(dbHref("overview", { saved: "1", list: buildId }))); }, [listsHome, buildId]);
 
   useEffect(() => { prefetchRuns(actor); }, [actor]);
 
@@ -148,7 +147,7 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
   const s = ov.data?.summary;
   const sec = DATA_BUILDING_ONLY && section === "building" ? DB_SECTIONS.find((x) => x.tab === tab) : undefined;
   const heading = sec ? { title: sec.label, sub: sec.sub } : TITLE[section];
-  const focused = section === "building" && (mode === "start" || mode === "enrich" || mode === "generate" || mode === "company" || !!buildId || !!editId);
+  const focused = section === "building" && (mode === "start" || mode === "enrich" || mode === "generate" || mode === "company" || !!editId);
 
   const wide = !!sec && tab === "overview" && !focused && params.get("how") !== "upload";
 
@@ -156,9 +155,8 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
     <div className={cx("pt-2 @container", wide ? "px-4" : "px-8 max-w-[1680px]", sec && tab === "overview" && !focused ? "pb-4" : "pb-10")}>
       {section === "building" && mode === "start" && <JourneyPicker onPick={start} onBack={() => go("overview")} full />}
       {section === "building" && mode === "company" && <CompanyProfile ctx={ctx} first={welcome} onDone={() => go("overview")} onBack={() => go("overview")} onSkip={welcome ? () => go("overview") : undefined} />}
-      {section === "building" && (mode === "enrich" || mode === "generate") && <BuildWizard ctx={ctx} journey={mode} fromRun={params.get("from") || ""} uploadKind={params.get("kind") === "leads" ? "leads" : "accounts"} onExit={() => go("overview")} onStarted={(id) => push(new URLSearchParams({ build: id }), dbPath("overview"))} />}
-      {section === "building" && buildId && !mode && <BuildView ctx={ctx} id={buildId} onBack={() => go("overview", { saved: "1", list: buildId })} onSaved={() => go("overview", { saved: "1" })} />}
-      {section === "building" && editId && !mode && !buildId && <ProfileEditor ctx={ctx} id={editId} onExit={() => go("overview", { saved: "1" })} />}
+      {section === "building" && (mode === "enrich" || mode === "generate") && <BuildWizard ctx={ctx} journey={mode} fromRun={params.get("from") || ""} uploadKind={params.get("kind") === "leads" ? "leads" : "accounts"} onExit={() => go("overview")} onStarted={(id) => go("overview", { saved: "1", list: id })} />}
+      {section === "building" && editId && !mode && <ProfileEditor ctx={ctx} id={editId} onExit={() => go("overview", { saved: "1" })} />}
 
       {!focused && (
         <>

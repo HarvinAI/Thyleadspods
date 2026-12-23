@@ -112,7 +112,7 @@ export const FEATURE_LABEL: Record<Feature, string> = {
 };
 
 export const CREDIT_RULES_TEXT = [
-  `Searching and previewing the top matching companies is free. Adding companies to a list uses ${creditsLabel(CREDIT_RATES.findCompanies)} per company added.`,
+  `Searching, previewing and saving the companies you select to a list is free. Asking Harvin to build a list from a Target Profile uses ${creditsLabel(CREDIT_RATES.findCompanies)} per company added.`,
   `Finding people uses ${creditsLabel(CREDIT_RATES.peoplePerCompany)} per company where Harvin finds people, however many it finds there (up to ${FREE_LEADS_PER_COMPANY} per company on the Free plan and ${MAX_LEADS_PER_COMPANY} on paid plans). Nothing is charged for a company with no one found.`,
   "Company Fit scoring is free and runs on every list.",
   `A look-alike list (companies like one you pick) uses ${creditsLabel(CREDIT_RATES.lookalikePerCompany)} per company found. Previewing look-alikes before you start the list is free.`,
