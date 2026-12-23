@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Eye, EyeOff, ExternalLink, Upload } from "lucide-react";
 import { Page, cx } from "@/components/enterprise/head/kit";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
@@ -11,8 +11,21 @@ import { isDemoCompanyUser } from "@/lib/enterprise/demo-company";
 import AccountBilling from "@/components/enterprise/billing/account-billing";
 
 type Tab = "personal" | "billing" | "security";
-type Profile = { name: string; phone: string; jobTitle: string; department: string; location: string; linkedin: string; timezone: string; about: string };
+type Profile = {
+  phone: string; jobTitle: string; department: string; location: string; linkedinUrl: string; timezone: string; about: string;
+  team: string; managerName: string; employeeId: string; workAddress: string;
+};
 type Self = { id: string; createdAt?: string; verified?: boolean };
+type Loaded = { entRole: string; createdAt: string; teammates: string[] };
+
+const EMPTY_PROFILE: Profile = { phone: "", jobTitle: "", department: "", location: "", linkedinUrl: "", timezone: "", about: "", team: "", managerName: "", employeeId: "", workAddress: "" };
+const SAMPLE_PROFILE: Profile = {
+  phone: DEMO_PROFILE.phone, jobTitle: DEMO_PROFILE.jobTitle, department: DEMO_PROFILE.department, location: DEMO_PROFILE.location,
+  linkedinUrl: DEMO_PROFILE.linkedin, timezone: DEMO_PROFILE.timezone, about: DEMO_PROFILE.about, team: DEMO_PROFILE.team,
+  managerName: `${DEMO_PROFILE.manager.name} · ${DEMO_PROFILE.manager.title}`, employeeId: DEMO_PROFILE.employeeId, workAddress: DEMO_PROFILE.workAddress.join(", "),
+};
+const KEYS = Object.keys(EMPTY_PROFILE) as Array<keyof Profile>;
+const ROLE_NAMES: Record<string, string> = { ent_admin: "Admin", sdr: "Member", ae: "Account Executive" };
 
 const TIMEZONES = [
   "(GMT+05:30) India Standard Time", "(GMT+00:00) Greenwich Mean Time", "(GMT+01:00) Central European Time",
@@ -20,6 +33,26 @@ const TIMEZONES = [
 ];
 
 function storeKey(email: string): string { return `harvin_profile_${email.toLowerCase()}`; }
+
+function guessTimezone(): string {
+  try {
+    const z = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    return /Kolkata|Calcutta/.test(z) ? TIMEZONES[0] : z;
+  } catch { return ""; }
+}
+
+function browserDraft(email: string): Partial<Profile> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(storeKey(email)) || "{}") as Record<string, unknown>;
+    const old: Record<string, unknown> = { ...raw, linkedinUrl: raw.linkedin };
+    const out: Partial<Profile> = {};
+    for (const k of KEYS) {
+      const v = old[k];
+      if (k !== "timezone" && typeof v === "string" && v.trim() && v !== SAMPLE_PROFILE[k]) out[k] = v;
+    }
+    return out;
+  } catch { return {}; }
+}
 
 function niceDate(iso: string | undefined, opts: Intl.DateTimeFormatOptions): string {
   const d = iso ? new Date(iso) : null;
@@ -64,11 +97,23 @@ function Section({ title, description, children, last }: { title: string; descri
   );
 }
 
-function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {
+function ManagerInput({ value, onChange, people, disabled }: { value: string; onChange: (v: string) => void; people: string[]; disabled: boolean }) {
+  const [open, setOpen] = useState(false);
+  const q = value.trim().toLowerCase();
+  const hits = people.filter((p) => p.toLowerCase() !== q && p.toLowerCase().includes(q)).slice(0, 8);
   return (
-    <div className="flex items-center gap-6 py-3 border-b border-slate-100 last:border-b-0">
-      <span className="w-40 shrink-0 text-[13px] text-slate-500">{label}</span>
-      <span className="min-w-0 text-[13.5px] text-slate-800">{children}</span>
+    <div className="relative">
+      <input className={inputCls} value={value} maxLength={120} disabled={disabled} placeholder="Pick a teammate or type a name" autoComplete="off"
+        onChange={(e) => { onChange(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+        onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }} />
+      {open && hits.length > 0 && (
+        <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-52 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+          {hits.map((p, i) => (
+            <button key={`${p}-${i}`} type="button" tabIndex={-1} onMouseDown={(e) => { e.preventDefault(); onChange(p); setOpen(false); }}
+              className="block w-full truncate px-3 py-2 text-left text-[13.5px] text-slate-800 hover:bg-slate-50">{p}</button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -107,24 +152,30 @@ export default function HeadProfile() {
   const [twoFaBusy, setTwoFaBusy] = useState(false);
 
   const demo = isDemoCompanyUser(user);
-  const defaults: Profile = useMemo(() => demo ? {
-    name: user?.name || "", phone: DEMO_PROFILE.phone, jobTitle: DEMO_PROFILE.jobTitle, department: DEMO_PROFILE.department,
-    location: DEMO_PROFILE.location, linkedin: DEMO_PROFILE.linkedin, timezone: DEMO_PROFILE.timezone, about: DEMO_PROFILE.about,
-  } : {
-    name: user?.name || "", phone: "", jobTitle: "", department: "", location: "", linkedin: "",
-    timezone: (() => { try { const z = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; return /Kolkata|Calcutta/.test(z) ? TIMEZONES[0] : z; } catch { return ""; } })(), about: "",
-  }, [user?.name, demo]);
-  const [profile, setProfile] = useState<Profile>(defaults);
-  const [saved, setSaved] = useState<Profile>(defaults);
+  const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE);
+  const [saved, setSaved] = useState<Profile>(EMPTY_PROFILE);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (!shown) return;
+  const loadProfile = useCallback(async () => {
+    if (!email) return;
+    setLoadFailed(false);
     try {
-      const raw = localStorage.getItem(storeKey(shown));
-      const next = raw ? { ...defaults, ...JSON.parse(raw), name: user?.name || defaults.name } : defaults;
-      setProfile(next); setSaved(next);
-    } catch { setProfile(defaults); setSaved(defaults); }
-  }, [shown, defaults, user?.name]);
+      const r = await fetch(`/api/enterprise/profile?actor=${encodeURIComponent(email)}`, { cache: "no-store" });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.profile) { setLoadFailed(true); return; }
+      const base = { ...EMPTY_PROFILE };
+      for (const k of KEYS) base[k] = String(j.profile[k] || (demo ? SAMPLE_PROFILE[k] : ""));
+      base.timezone = base.timezone || (viewing ? "" : guessTimezone());
+      const draft = viewing ? {} : browserDraft(shown);
+      const next = { ...base };
+      for (const k of KEYS) if (!base[k] && draft[k]) next[k] = draft[k] as string;
+      setSaved(base); setProfile(next);
+      setLoaded({ entRole: String(j.entRole || ""), createdAt: String(j.createdAt || ""), teammates: Array.isArray(j.teammates) ? j.teammates : [] });
+    } catch { setLoadFailed(true); }
+  }, [email, shown, viewing, demo]);
+  useEffect(() => { void loadProfile(); }, [loadProfile]);
 
   const flash = (kind: "ok" | "err", text: string) => { setMsg({ kind, text }); setTimeout(() => setMsg(null), 3500); };
 
@@ -159,10 +210,24 @@ export default function HeadProfile() {
     try { await savePhoto(await squareDataUrl(file)); } catch { flash("err", "Couldn't read this image. Try another file."); }
   }
 
-  function saveProfile() {
-    try { localStorage.setItem(storeKey(shown), JSON.stringify({ ...profile, name: undefined })); } catch { }
-    setSaved(profile);
-    flash("ok", "Profile saved.");
+  async function saveProfile() {
+    const sent = profile;
+    const changes = Object.fromEntries(KEYS.filter((k) => sent[k] !== saved[k]).map((k) => [k, sent[k]]));
+    setSaving(true);
+    try {
+      const r = await fetch("/api/enterprise/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: email, ...changes }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { flash("err", j.error || "Couldn't save your profile. Try again."); return; }
+      const next = { ...sent, ...j.profile } as Profile;
+      setSaved(next); setProfile(next);
+      try { localStorage.removeItem(storeKey(shown)); } catch { }
+      flash("ok", "Profile saved.");
+    } catch { flash("err", "Couldn't connect. Nothing was saved."); } finally { setSaving(false); }
+  }
+
+  function discard() {
+    try { localStorage.removeItem(storeKey(shown)); } catch { }
+    setProfile(saved);
   }
 
   const rules = [
@@ -198,11 +263,12 @@ export default function HeadProfile() {
     } catch { flash("err", "Couldn't connect. Try again."); } finally { setTwoFaBusy(false); }
   }
 
-  const joinedAt = self?.createdAt || (demo ? DEMO_PROFILE.joined : "");
-  const joinedLong = joinedAt ? niceDate(joinedAt, { month: "long", day: "numeric", year: "numeric" }) : "—";
+  const joinedAt = loaded?.createdAt || self?.createdAt || "";
+  const joinedLong = joinedAt ? niceDate(joinedAt, { month: "long", day: "numeric", year: "numeric" }) : "";
+  const locked = !loaded || viewing || saving;
   const verified = self?.verified ?? true;
-  const name = user?.name || profile.name || shown;
-  const dirty = JSON.stringify(profile) !== JSON.stringify(saved);
+  const name = user?.name || shown;
+  const dirty = KEYS.some((k) => profile[k] !== saved[k]);
   const set = (k: keyof Profile) => (e: { target: { value: string } }) => setProfile({ ...profile, [k]: e.target.value });
 
   const TABS: Array<{ key: Tab; label: string }> = [
@@ -250,29 +316,36 @@ export default function HeadProfile() {
             </div>
           </Section>
 
+          {loadFailed && (
+            <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-7 py-3.5 text-[13px] text-slate-700">
+              <span>Couldn&apos;t load your saved details.</span>
+              <button type="button" onClick={() => void loadProfile()} className={btnCls}>Try again</button>
+            </div>
+          )}
+
           <Section title="Personal information" description="Your name and email come from your sign-in and can't be changed here.">
             <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 gap-x-5 gap-y-4">
               <Field label="Full name"><input className={inputCls} value={name} disabled /></Field>
               <Field label="Email address"><input className={inputCls} value={shown} disabled /></Field>
-              <Field label="Phone number"><input className={inputCls} value={profile.phone} onChange={set("phone")} placeholder="+91 98765 43210" inputMode="tel" autoComplete="tel" /></Field>
-              <Field label="Job title"><input className={inputCls} value={profile.jobTitle} onChange={set("jobTitle")} placeholder="e.g. Head of Sales" /></Field>
-              <Field label="Department"><input className={inputCls} value={profile.department} onChange={set("department")} placeholder="e.g. Sales" /></Field>
-              <Field label="Location"><input className={inputCls} value={profile.location} onChange={set("location")} placeholder="e.g. Bengaluru, India" /></Field>
+              <Field label="Phone number"><input className={inputCls} value={profile.phone} onChange={set("phone")} disabled={locked} maxLength={30} placeholder="+91 98765 43210" inputMode="tel" autoComplete="tel" /></Field>
+              <Field label="Job title"><input className={inputCls} value={profile.jobTitle} onChange={set("jobTitle")} disabled={locked} maxLength={80} placeholder="e.g. Head of Sales" /></Field>
+              <Field label="Department"><input className={inputCls} value={profile.department} onChange={set("department")} disabled={locked} maxLength={80} placeholder="e.g. Sales" /></Field>
+              <Field label="Location"><input className={inputCls} value={profile.location} onChange={set("location")} disabled={locked} maxLength={80} placeholder="e.g. Bengaluru, India" /></Field>
               <Field label="LinkedIn profile">
                 <div className="relative">
-                  <input className={cx(inputCls, profile.linkedin && "pr-9")} value={profile.linkedin} onChange={set("linkedin")} placeholder="linkedin.com/in/your-name" />
-                  {/^https?:\/\//.test(profile.linkedin) && <a href={profile.linkedin} target="_blank" rel="noreferrer" aria-label="Open LinkedIn profile" className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700"><ExternalLink size={15} /></a>}
+                  <input className={cx(inputCls, profile.linkedinUrl && "pr-9")} value={profile.linkedinUrl} onChange={set("linkedinUrl")} disabled={locked} maxLength={200} placeholder="linkedin.com/in/your-name" />
+                  {/^https?:\/\//.test(profile.linkedinUrl) && <a href={profile.linkedinUrl} target="_blank" rel="noreferrer" aria-label="Open LinkedIn profile" className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700"><ExternalLink size={15} /></a>}
                 </div>
               </Field>
               <Field label="Time zone">
-                <select className={inputCls} value={profile.timezone} onChange={set("timezone")}>
+                <select className={inputCls} value={profile.timezone} onChange={set("timezone")} disabled={locked}>
                   {!TIMEZONES.includes(profile.timezone) && profile.timezone && <option value={profile.timezone}>{profile.timezone}</option>}
                   {TIMEZONES.map((t) => <option key={t}>{t}</option>)}
                 </select>
               </Field>
               <div className="@min-[620px]:col-span-2">
                 <Field label="About">
-                  <textarea value={profile.about} maxLength={300} onChange={set("about")} placeholder="A short note about you and your role"
+                  <textarea value={profile.about} maxLength={300} onChange={set("about")} disabled={locked} placeholder="A short note about you and your role"
                     className="w-full min-h-[96px] px-3 py-2.5 rounded-lg border border-slate-200 bg-white text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[var(--focus)] focus:ring-2 focus:ring-[var(--focus-ring)]" />
                 </Field>
                 <p className="text-right text-[12px] text-slate-400 mt-1 tabular-nums">{profile.about.length}/300</p>
@@ -280,22 +353,22 @@ export default function HeadProfile() {
             </div>
           </Section>
 
-          <Section title="Workspace" description="Your role and team in this workspace." last>
-            <div className="rounded-lg border border-slate-200 px-4">
-              <InfoRow label="Role">Admin</InfoRow>
-              <InfoRow label="Team">{demo ? DEMO_PROFILE.team : <span className="text-slate-400">Not set</span>}</InfoRow>
-              <InfoRow label="Reporting manager">{demo ? `${DEMO_PROFILE.manager.name} · ${DEMO_PROFILE.manager.title}` : <span className="text-slate-400">Not set</span>}</InfoRow>
-              <InfoRow label="Employee ID">{demo ? DEMO_PROFILE.employeeId : <span className="text-slate-400">Not set</span>}</InfoRow>
-              <InfoRow label="Work address">{demo ? DEMO_PROFILE.workAddress.join(", ") : <span className="text-slate-400">Not set</span>}</InfoRow>
-              <InfoRow label="Member since">{joinedAt ? joinedLong : <span className="text-slate-400">—</span>}</InfoRow>
+          <Section title="Workspace" description="Your team and where you work. Your role and join date can't be changed here." last>
+            <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 gap-x-5 gap-y-4">
+              <Field label="Team"><input className={inputCls} value={profile.team} onChange={set("team")} disabled={locked} maxLength={80} placeholder="e.g. Enterprise sales" /></Field>
+              <Field label="Reporting manager"><ManagerInput value={profile.managerName} onChange={(v) => setProfile((p) => ({ ...p, managerName: v }))} people={loaded?.teammates || []} disabled={locked} /></Field>
+              <Field label="Employee ID"><input className={inputCls} value={profile.employeeId} onChange={set("employeeId")} disabled={locked} maxLength={40} placeholder="e.g. EMP-001" /></Field>
+              <Field label="Work address"><input className={inputCls} value={profile.workAddress} onChange={set("workAddress")} disabled={locked} maxLength={200} placeholder="e.g. Office, street, city" /></Field>
+              <Field label="Role"><input className={inputCls} value={loaded ? ROLE_NAMES[loaded.entRole] || "Member" : ""} disabled /></Field>
+              <Field label="Member since"><input className={inputCls} value={joinedLong} disabled /></Field>
             </div>
           </Section>
 
           {dirty && (
             <div className="sticky bottom-0 flex items-center justify-end gap-2 rounded-b-xl border-t border-slate-200 bg-white px-7 py-3.5">
               <span className="mr-auto text-[12.5px] text-slate-500">You have unsaved changes.</span>
-              <button type="button" onClick={() => setProfile(saved)} className={btnCls}>Discard</button>
-              <button type="button" onClick={saveProfile} className={primaryCls}>Save changes</button>
+              <button type="button" onClick={discard} disabled={saving} className={btnCls}>Discard</button>
+              <button type="button" onClick={() => void saveProfile()} disabled={saving} className={primaryCls}>{saving ? "Saving…" : "Save changes"}</button>
             </div>
           )}
         </div>

@@ -43,6 +43,11 @@ const UserSchema = new Schema({
   language: { type: String, default: "" },
   dateFormat: { type: String, default: "" },
   team: { type: String, default: "" },
+  department: { type: String, default: "" },
+  linkedinUrl: { type: String, default: "" },
+  managerName: { type: String, default: "" },
+  employeeId: { type: String, default: "" },
+  workAddress: { type: String, default: "" },
   aeInactive: { type: Boolean, default: false },
 
   impersonatingCompanyId: { type: String, default: "" },
