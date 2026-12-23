@@ -11,11 +11,13 @@ import { searchMongo, type HarvestHit } from "@/lib/search/harvest-mongo";
 import { searchSolr, solrConfigured } from "@/lib/search/solr";
 import { isFreePlan } from "@/lib/enterprise/free-plan";
 import { PREVIEW_COMPANIES } from "@/lib/enterprise/pricing";
-import { companyCards, companyDetail, companyDetailByDomain, type CompanyCard } from "@/lib/enterprise/company-people";
+import { companyCards, companyDetail, companyDetailByDomain, followersById, publicTags, type CompanyCard } from "@/lib/enterprise/company-people";
 import { BuildAccount, BuildContext, BuildLead, BuildRun, ClientCompanyProfile } from "@/lib/models/build-run";
 import { cleanPersonName } from "@/lib/enterprise/normalize";
 import { fillRevealed } from "@/lib/enterprise/revealed-fill";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
+import { ENRICH_MENU_KEYS } from "@/lib/enterprise/build-fields";
+import { hashOf, sharedResult } from "@/lib/enterprise/shared-result";
 import { fitScore, rankTerms, type FitContext, type FitIcp } from "@/lib/enterprise/fit-score";
 import { RevealRecord } from "@/lib/models/reveal-credits";
 import CompanyRating, { RATINGS, type Rating } from "@/lib/models/company-rating";
@@ -34,68 +36,48 @@ async function who(actor: string) {
 
 type Scope = "all" | "new" | "saved";
 const CHUNK = 8000;
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
 
-const wideCache = new Map<string, { at: number; p: ReturnType<typeof runNow> }>();
-function run(c: HarvestCriteria, offset: number, limit: number): ReturnType<typeof runNow> {
-  if (c.industries.length || c.nameQuery || c.onlyDomains || offset > 500) return runNow(c, offset, limit);
-  const key = JSON.stringify([c, offset, limit]);
-  const hit = wideCache.get(key);
-  if (hit && Date.now() - hit.at < 900_000) return hit.p;
-  const p = runNow(c, offset, limit);
-  wideCache.set(key, { at: Date.now(), p });
-  p.catch(() => wideCache.delete(key));
-  if (wideCache.size > 200) wideCache.delete(wideCache.keys().next().value as string);
-  return p;
-}
-
-async function runNow(c: HarvestCriteria, offset: number, limit: number) {
+async function run(c: HarvestCriteria, offset: number, limit: number) {
   const mongo = () => searchMongo(c, offset, Math.max(1, limit)).then((o) => (limit > 0 ? o : { ...o, hits: [] }));
   return solrConfigured() ? searchSolr(c, offset, limit).catch(mongo) : mongo();
 }
 
-const savedBusy = new Set<string>();
-const savedCache = new Map<string, { at: number; p: Promise<string[]> }>();
 function savedDomains(companyId: string, listId: string): Promise<string[]> {
-  const key = `${companyId}:${listId}`;
-  const hit = savedCache.get(key);
-  const age = hit ? Date.now() - hit.at : Infinity;
-  if (hit && (age < 120_000 || (savedBusy.has(key) && age < 1_800_000))) return hit.p;
-  savedBusy.add(key);
-  const p = (async () => {
+  return sharedResult(`xsaved:${companyId}:${listId}`, 2 * MINUTE, DAY, async () => {
     await connectDB();
     const drafts = listId ? [] : await BuildRun.distinct("id", { companyId, status: "draft" });
     const rows = await BuildAccount.distinct("domain", { companyId, excluded: { $in: ["", null] }, ...(listId ? { runId: listId } : drafts.length ? { runId: { $nin: drafts } } : {}) });
     return rows.map((d) => String(d || "")).filter(Boolean);
-  })();
-  void p.then(() => savedCache.set(key, { at: Date.now(), p })).catch(() => { if (savedCache.get(key)?.p === p) savedCache.delete(key); }).finally(() => savedBusy.delete(key));
-  if (hit && age < 1_800_000) return hit.p;
-  savedCache.set(key, { at: Date.now(), p });
-  if (savedCache.size > 200) savedCache.delete(savedCache.keys().next().value as string);
-  return p;
+  });
 }
 
 const chunks = (list: string[]) => { const out: string[][] = []; for (let i = 0; i < list.length; i += CHUNK) out.push(list.slice(i, i + CHUNK)); return out; };
 
-const countCache = new Map<string, { at: number; n: number }>();
-async function savedCount(key: string, c: HarvestCriteria, saved: string[]): Promise<number> {
-  const hit = countCache.get(key);
-  const age = hit ? Date.now() - hit.at : Infinity;
-  if (hit && age < 120_000) return hit.n;
-  if (!saved.length) return 0;
-  if (hit && age < 1_800_000) {
-    countCache.set(key, { at: Date.now(), n: hit.n });
-    void countSaved(key, c, saved);
-    return hit.n;
-  }
-  return countSaved(key, c, saved);
+async function recordCount(c: HarvestCriteria): Promise<number | undefined> {
+  if (!solrConfigured() || JSON.stringify(c) !== JSON.stringify({ ...criteriaFrom({}), excludeJunk: true })) return undefined;
+  return sharedResult("xrecords", 60 * MINUTE, DAY, async () => {
+    const o = await searchSolr({ ...criteriaFrom({}), keepDuplicates: true }, 0, 0);
+    if (!o.total) throw new Error("No record count");
+    return o.total;
+  }).catch(() => undefined);
 }
 
-async function countSaved(key: string, c: HarvestCriteria, saved: string[]): Promise<number> {
-  const parts = await Promise.all(chunks(saved).map((d) => run({ ...c, onlyDomains: d }, 0, 0).then((o) => o.total ?? o.atLeast ?? 0).catch(() => 0)));
-  const n = parts.reduce((a, b) => a + b, 0);
-  countCache.set(key, { at: Date.now(), n });
-  if (countCache.size > 500) countCache.delete(countCache.keys().next().value as string);
-  return n;
+const COUNT_WAIT = 1500;
+async function totalOf(c: HarvestCriteria): Promise<{ n: number; approx: boolean }> {
+  const exact = sharedResult(`xtotal:${hashOf(c)}`, 6 * 60 * MINUTE, 14 * DAY, async () => { const o = await run(c, 0, 0); return { n: o.total ?? o.atLeast ?? 0, approx: o.total == null }; });
+  if (!solrConfigured()) return exact;
+  const quick = new Promise<null>((r) => setTimeout(() => r(null), COUNT_WAIT));
+  const got = await Promise.race([exact.catch(() => null), quick]);
+  if (got) return got;
+  const rough = await searchSolr({ ...c, keepDuplicates: true }, 0, 0).catch(() => null);
+  return rough?.total != null ? { n: rough.total, approx: true } : exact;
+}
+
+async function savedCount(c: HarvestCriteria, saved: string[]): Promise<number> {
+  const parts = await Promise.all(chunks(saved).map((d) => run({ ...c, onlyDomains: d }, 0, 0).then((o) => o.total ?? o.atLeast ?? 0)));
+  return parts.reduce((a, b) => a + b, 0);
 }
 
 const CTX_KEYS = ["overview", "products", "won", "lost", "clients", "leadTargets", "pitch", "sellsTo"] as const;
@@ -145,56 +127,71 @@ function scoreHits(icp: IcpLike & { customerProfile?: string }, ctx: FitContext,
 
 const POOL = 1000;
 const BY_SIZE = 200;
-
-async function cardsFor(domains: string[]): Promise<Map<string, CompanyCard>> {
-  const groups: string[][] = [];
-  for (let i = 0; i < domains.length; i += 80) groups.push(domains.slice(i, i + 80));
-  const out = new Map<string, CompanyCard>();
-  const worker = async () => {
-    for (let g = groups.pop(); g; g = groups.pop()) {
-      const part = g;
-      const m = await companyCards(part, 12_000).catch(() => companyCards(part, 20_000));
-      for (const [k, v] of m) out.set(k, v);
-    }
-  };
-  await Promise.all(Array.from({ length: 5 }, worker));
-  return out;
-}
+const SPARE = 1.2;
 
 async function candidates(c: HarvestCriteria, terms: string[], total: number, size: number): Promise<HarvestHit[]> {
   if (total <= size || !terms.length) return (await run(c, 0, size)).hits;
+  const wide = c.onlyDomains || c.nameQuery || !solrConfigured() ? c : { ...c, keepDuplicates: true };
   const bySize = Math.ceil(size * (BY_SIZE / POOL));
-  const [text, big] = await Promise.all([run({ ...c, terms }, 0, size - bySize), run(c, 0, bySize)]);
+  const [text, big] = await Promise.all([run({ ...wide, terms }, 0, Math.ceil((size - bySize) * SPARE)), run(wide, 0, Math.ceil(bySize * SPARE))]);
   return [...text.hits, ...big.hits];
 }
 
-type Ranked = Array<{ hit: HarvestHit; fit: Scored }>;
-const poolCache = new Map<string, { at: number; p: Promise<Ranked> }>();
+function onePerSite(found: HarvestHit[]): HarvestHit[] {
+  const best = new Map<string, HarvestHit>();
+  for (const h of found) {
+    if (!h.domain) continue;
+    const cur = best.get(h.domain);
+    if (!cur || (h.employees ?? -1) > (cur.employees ?? -1)) best.set(h.domain, h);
+  }
+  return Array.from(best.values());
+}
 
-function rankedPool(key: string, c: HarvestCriteria, icp: IcpLike & { customerProfile?: string }, ctx: FitContext, scope: Scope, saved: string[], total: number): Promise<Ranked> {
-  const hit = poolCache.get(key);
-  if (hit && Date.now() - hit.at < 900_000) return hit.p;
-  const p = (async () => {
-    const terms = rankTerms(fitIcpOf(icp), ctx);
-    let found: HarvestHit[] = [];
-    if (scope === "saved") {
-      const parts = chunks(saved);
-      const each = total <= POOL ? POOL : Math.ceil(POOL / Math.max(1, parts.length));
-      found = (await Promise.all(parts.map((d) => candidates({ ...c, onlyDomains: d }, terms, d.length, each)))).flat();
-    } else {
-      const all = await candidates(c, terms, total, POOL);
-      const have = scope === "new" ? new Set(saved) : null;
-      found = have ? all.filter((h) => !have.has(h.domain)) : all;
-    }
-    const seen = new Set<string>();
-    const hits = found.filter((h) => h.domain && !seen.has(h.domain) && !!seen.add(h.domain));
-    const scores = scoreHits(icp, ctx, hits, await cardsFor(hits.map((h) => h.domain)));
-    return hits.map((h) => ({ hit: h, fit: scores[h.domain] })).sort((a, b) => b.fit.score - a.fit.score || (b.hit.employees ?? -1) - (a.hit.employees ?? -1));
-  })();
-  poolCache.set(key, { at: Date.now(), p });
-  p.catch(() => poolCache.delete(key));
-  if (poolCache.size > 60) poolCache.delete(poolCache.keys().next().value as string);
-  return p;
+const cardOfHit = (h: HarvestHit, followers: number | null): CompanyCard => ({
+  name: h.name, domain: h.domain, linkedinUrl: h.linkedinUrl, industry: h.industry, categories: publicTags(h.categories).slice(0, 8), keywords: h.keywords, specialties: h.specialties || [],
+  about: h.about || "", type: h.type, size: h.size, employees: h.employees, followers, foundedYear: h.foundedYear, revenue: h.revenue, hq: { city: h.city, state: "", country: h.country },
+});
+
+type Ranked = Array<{ hit: HarvestHit; fit: Scored }>;
+
+async function rankedPool(c: HarvestCriteria, icp: IcpLike & { customerProfile?: string }, ctx: FitContext, scope: Scope, saved: string[], total: number): Promise<Ranked> {
+  const terms = rankTerms(fitIcpOf(icp), ctx);
+  let found: HarvestHit[] = [];
+  if (scope === "saved") {
+    const parts = chunks(saved);
+    const each = total <= POOL ? POOL : Math.ceil(POOL / Math.max(1, parts.length));
+    found = (await Promise.all(parts.map((d) => candidates({ ...c, onlyDomains: d }, terms, d.length, each)))).flat();
+  } else {
+    const all = await candidates(c, terms, total, POOL);
+    const have = scope === "new" ? new Set(saved) : null;
+    found = have ? all.filter((h) => !have.has(h.domain)) : all;
+  }
+  const picked = onePerSite(found);
+  const domains = picked.map((h) => h.domain);
+  const fromIndex = picked.every((h) => h.about !== undefined);
+  const [matching, main] = fromIndex && domains.length
+    ? await Promise.all([run({ ...c, onlyDomains: domains }, 0, domains.length), run({ ...criteriaFrom({}), onlyDomains: domains }, 0, domains.length)]).then((r) => r.map((o) => onePerSite(o.hits)))
+    : [[], []];
+  const best = new Map(matching.map((h) => [h.domain, h]));
+  const hits = picked.map((h) => best.get(h.domain) || h);
+  const cards = fromIndex
+    ? await followersById(main.map((h) => h.id)).then((f) => new Map(main.map((h) => [h.domain, cardOfHit(h, f.get(h.id) ?? null)])))
+    : await companyCards(domains.slice(0, 300));
+  const scores = scoreHits(icp, ctx, hits.map((h) => ({ ...h, employees: cards.get(h.domain)?.employees ?? h.employees, country: cards.get(h.domain)?.hq.country || h.country })), cards);
+  return hits.map((h) => ({ hit: { ...h, about: undefined, specialties: undefined, tech: [], categories: [] }, fit: scores[h.domain] }))
+    .sort((a, b) => b.fit.score - a.fit.score || (b.hit.employees ?? -1) - (a.hit.employees ?? -1))
+    .slice(0, POOL);
+}
+
+type Search = { counts: { all: number; saved: number; new: number }; approx: boolean; pool: Ranked };
+
+function searchFor(companyId: string, listId: string, c: HarvestCriteria, icp: IcpLike & { customerProfile?: string }, ctx: FitContext, scope: Scope): Promise<Search> {
+  return sharedResult(`xsearch:${companyId}:${hashOf([listId, c, scope, fitIcpOf(icp), ctx])}`, 2 * MINUTE, DAY / 2, async () => {
+    const [saved, all] = await Promise.all([savedDomains(companyId, listId), totalOf(c)]);
+    const savedN = await savedCount(c, saved);
+    const counts = { all: all.n, saved: savedN, new: Math.max(0, all.n - savedN) };
+    return { counts, approx: all.approx, pool: await rankedPool(c, icp, ctx, scope, saved, counts[scope]) };
+  });
 }
 
 async function ratingsFor(companyId: string, domains: string[]): Promise<Record<string, Rating>> {
@@ -206,6 +203,77 @@ async function ratingsFor(companyId: string, domains: string[]): Promise<Record<
 }
 
 type LeadRow = { projectId: string; key: string; accountDomain: string; input?: Record<string, string>; enriched?: Record<string, string> };
+
+function personIds(name: string, linkedin: string): string[] {
+  return [`n:${name.toLowerCase()}`, linkedin ? `l:${linkedin.toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "")}` : ""].filter(Boolean);
+}
+
+async function peopleCounts(base: SdrIdentity, domains: string[]) {
+  await connectDB();
+  const scope = await talScope(base);
+  const m = scope.me;
+  const want = new Set(domains);
+  const [gate, book, listed, active] = await Promise.all([
+    freeGate(m.companyId),
+    loadLeadBook(m, false, true),
+    BuildLead.find({ projectId: { $in: m.projectIds }, accountDomain: { $in: domains }, companyId: m.companyId }).limit(20_000)
+      .select("projectId accountDomain input.full_name input.first_name input.last_name input.linkedin_url enriched.full_name enriched.first_name enriched.last_name enriched.linkedin_url").lean<LeadRow[]>(),
+    BuildRun.find({ companyId: m.companyId, projectId: { $in: m.projectIds }, status: { $in: ["queued", "running"] }, name: /^People at / }).select("id").limit(50).lean<Array<{ id: string }>>(),
+  ]);
+  const counts: Record<string, number> = Object.fromEntries(domains.map((d) => [d, 0]));
+  const seen = new Map<string, Set<string>>();
+  const add = (domain: string, projectId: string, rawName: string, linkedin: string) => {
+    if (!want.has(domain) || !(m.head || inScope(scope, projectId, domain))) return;
+    const name = cleanPersonName(rawName);
+    if (!name) return;
+    const have = seen.get(domain) || new Set<string>();
+    seen.set(domain, have);
+    const ids = personIds(name, linkedin);
+    const dup = ids.some((k) => have.has(k));
+    ids.forEach((k) => have.add(k));
+    if (!dup) counts[domain] += 1;
+  };
+  for (const l of book.rows) {
+    const domain = normalizeDomain(l.accountDomain);
+    if (want.has(domain) && (!gate || gate.domains.has(domain))) add(domain, l.projectId, l.name, l.linkedin);
+  }
+  for (const l of listed) {
+    const val = (k: string) => String(l.input?.[k] || l.enriched?.[k] || "").trim();
+    add(l.accountDomain, l.projectId, val("full_name") || `${val("first_name")} ${val("last_name")}`.trim(), val("linkedin_url"));
+  }
+  const running = active.length ? await BuildAccount.distinct("domain", { runId: { $in: active.map((r) => r.id) }, domain: { $in: domains } }) as string[] : [];
+  return { counts, running };
+}
+
+type ValueRow = { runId: string; domain: string; input?: Record<string, string>; enriched?: Record<string, string>; estimated?: Record<string, string>; tried?: string[] };
+type FoundValue = { value: string; state: "found" | "estimated" | "finding" | "none" };
+
+async function foundValues(m: SdrIdentity, domains: string[]): Promise<Record<string, Record<string, FoundValue>>> {
+  await connectDB();
+  const paths = ENRICH_MENU_KEYS.flatMap((k) => [`input.${k}`, `enriched.${k}`, `estimated.${k}`]);
+  const rows = await BuildAccount.find({ companyId: m.companyId, projectId: { $in: m.projectIds }, domain: { $in: domains }, excluded: { $in: ["", null] } }).sort({ updatedAt: -1 }).limit(5_000)
+    .select(["runId", "domain", "tried", ...paths].join(" ")).lean<ValueRow[]>();
+  const runs = await BuildRun.find({ id: { $in: Array.from(new Set(rows.map((r) => r.runId))) }, companyId: m.companyId }).select("id status fields.accounts").lean<Array<{ id: string; status: string; fields?: { accounts?: string[] } }>>();
+  const byId = new Map(runs.map((r) => [r.id, r]));
+  const rank = { found: 3, estimated: 2, finding: 1, none: 0 };
+  const out: Record<string, Record<string, FoundValue>> = Object.fromEntries(domains.map((d) => [d, {}]));
+  for (const r of rows) {
+    const run = byId.get(r.runId);
+    for (const k of ENRICH_MENU_KEYS) {
+      const text = (v?: string) => String(v || "").trim();
+      const asked = !!run?.fields?.accounts?.includes(k);
+      const next: FoundValue | null = text(r.input?.[k]) ? { value: text(r.input?.[k]), state: "found" }
+        : !asked ? null
+        : text(r.enriched?.[k]) ? { value: text(r.enriched?.[k]), state: "found" }
+        : text(r.estimated?.[k]) ? { value: text(r.estimated?.[k]), state: "estimated" }
+        : (run?.status === "queued" || run?.status === "running") ? { value: "", state: "finding" }
+        : { value: "", state: "none" };
+      const cur = out[r.domain]?.[k];
+      if (next && out[r.domain] && (!cur || rank[next.state] > rank[cur.state])) out[r.domain][k] = next;
+    }
+  }
+  return out;
+}
 
 async function workspacePeople(base: SdrIdentity, domain: string) {
   await connectDB();
@@ -230,7 +298,7 @@ async function workspacePeople(base: SdrIdentity, domain: string) {
     const name = cleanPersonName(val(l, "full_name") || `${val(l, "first_name")} ${val(l, "last_name")}`.trim());
     const linkedin = val(l, "linkedin_url");
     if (!name) continue;
-    const ids = [`n:${name.toLowerCase()}`, linkedin ? `l:${linkedin.toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "")}` : ""].filter(Boolean);
+    const ids = personIds(name, linkedin);
     const dup = ids.some((k) => seen.has(k));
     ids.forEach((k) => seen.add(k));
     if (dup) continue;
@@ -294,6 +362,17 @@ export async function POST(req: NextRequest) {
   if (!m) return bad("Unauthorized", 403);
   const action = String(body.action || "");
 
+  if (action === "peopleCounts") {
+    const domains = Array.from(new Set((Array.isArray(body.domains) ? body.domains : []).map((d) => normalizeDomain(String(d || ""))).filter(Boolean))).slice(0, 200);
+    if (!domains.length || !m.projectIds.length) return NextResponse.json({ counts: Object.fromEntries(domains.map((d) => [d, 0])), running: [] });
+    return NextResponse.json(await peopleCounts(m, domains));
+  }
+
+  if (action === "values") {
+    const domains = Array.from(new Set((Array.isArray(body.domains) ? body.domains : []).map((d) => normalizeDomain(String(d || ""))).filter(Boolean))).slice(0, 200);
+    return NextResponse.json({ values: domains.length && m.projectIds.length ? await foundValues(m, domains) : {} });
+  }
+
   if (action === "search") {
     if (!harvestDbConfigured()) return bad(NO_DB, 503);
     const icp = (body.icp && typeof body.icp === "object" ? body.icp : {}) as IcpLike;
@@ -308,24 +387,23 @@ export async function POST(req: NextRequest) {
     const limit = free ? PREVIEW_COMPANIES : null;
     if (limit !== null && offset >= limit) return NextResponse.json({ total: 0, approx: false, hits: [], ratings: {}, limit, next: offset });
     const per = Math.max(1, Math.min(PER, Math.round(Number(body.per) || PER), limit === null ? PER : limit - offset));
-    const ckey = `${m.companyId}:${listId}:${JSON.stringify(criteria)}`;
     try {
-      const [saved, all, ctx] = await Promise.all([savedDomains(m.companyId, listId), run(criteria, 0, 0), contextFor(m.companyId, String(body.profileId || "own"))]);
-      const allTotal = all.total ?? all.atLeast ?? 0;
-      const savedN = await savedCount(ckey, criteria, saved);
-      const counts = { all: allTotal, saved: savedN, new: Math.max(0, allTotal - savedN) };
-      const target = icp as IcpLike & { customerProfile?: string };
-      const poolKey = `${ckey}:${scope}:${saved.length}:${JSON.stringify([fitIcpOf(target), ctx])}`;
-      const pool = await rankedPool(poolKey, criteria, target, ctx, scope, saved, counts[scope]);
+      const ctx = await contextFor(m.companyId, String(body.profileId || "own"));
+      const [{ counts: found, approx, pool }, records] = await Promise.all([searchFor(m.companyId, listId, criteria, icp as IcpLike & { customerProfile?: string }, ctx, scope), recordCount(criteria)]);
+      const counts = { ...found, ...(records ? { records } : {}) };
       const rows = pool.slice(offset, offset + per);
       const hits = rows.map((r) => r.hit);
       const next = offset + hits.length;
-      const cards = await companyCards(hits.map((h) => h.domain)).catch(() => new Map<string, CompanyCard>());
+      const [cards, ratings] = await Promise.all([
+        companyCards(hits.map((h) => h.domain), 2_000).catch(() => new Map<string, CompanyCard>()),
+        ratingsFor(m.companyId, hits.map((h) => h.domain)),
+      ]);
       return NextResponse.json({
-        total: counts[scope], approx: scope === "all" && all.total == null, counts, hits, next, limit, per: PER,
-        ratings: await ratingsFor(m.companyId, hits.map((h) => h.domain)),
+        total: found[scope], approx: scope !== "saved" && approx, counts, hits, next, limit, per: PER,
+        ratings,
         scores: Object.fromEntries(rows.map((r) => [r.hit.domain, r.fit])),
         ranked: pool.length,
+        ...(offset === 0 && per > 1 ? { fits: (limit === null ? pool : pool.slice(0, limit)).map((r) => ({ domain: r.hit.domain, name: r.hit.name, score: r.fit.score })) } : {}),
         cards: Object.fromEntries(cards),
       });
     } catch (e) {

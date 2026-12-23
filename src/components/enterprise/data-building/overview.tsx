@@ -65,6 +65,7 @@ function BuildStart({ ctx }: { ctx: Ctx }) {
   const params = useSearchParams();
   const choice = choiceOf(params.get("how"));
   const seed = params.get("lookalike") || "";
+  const saved = params.get("saved") === "1", list = params.get("list") || "";
   const setChoice = (c: Choice) => ctx.go("overview", c === "scratch" ? {} : { how: c });
   const cur = CHOICES.find((c) => c.key === choice)!;
   return (
@@ -78,7 +79,7 @@ function BuildStart({ ctx }: { ctx: Ctx }) {
         <GlideTabs label="How to build the list" size="sm" value={choice} onChange={setChoice}
           options={CHOICES.map((c) => ({ key: c.key, label: c.title, icon: c.icon, title: c.note }))} />
       </div>
-      <BuildWizard key={`${choice}:${seed}`} ctx={ctx} embedded pickerSlot={ctx.headerSlot} journey={choice === "upload" ? "enrich" : "generate"} openDomain={seed}
+      <BuildWizard key={`${choice}:${seed}:${saved}:${list}`} ctx={ctx} embedded pickerSlot={ctx.headerSlot} journey={choice === "upload" ? "enrich" : "generate"} openDomain={seed}
         onExit={() => setChoice("scratch")} onStarted={(id) => ctx.go("overview", { build: id })} />
     </section>
   );
@@ -92,7 +93,7 @@ export default function Overview({ ctx, error, onStart }: { ctx: Ctx; data: Over
     go: {
       profile: () => (company.filled ? ctx.go("company") : ctx.go("overview", { mode: "company", welcome: "1" })),
       create: () => onStart("generate"),
-      lists: () => ctx.go("builds", { view: "saved" }),
+      lists: () => ctx.go("overview", { saved: "1" }),
       enrich: () => onStart("enrich"),
     },
   });

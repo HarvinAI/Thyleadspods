@@ -1,9 +1,10 @@
 import { Types } from "mongoose";
 import { financePersona, financeTitles } from "@/lib/models/people-harvest";
 import { masterCompanies } from "@/lib/models/master-company";
+import { solrConfigured, solrIdsByDomain } from "@/lib/search/solr";
 import { blitzPeopleSearch, comparePriority, peopleFilters, priorityOf, storePeople, titleGroups, type BatchCompany } from "@/lib/enterprise/people-harvest";
 
-const publicTags = (list?: string[]) => (list || []).filter((t) => t && !/_|\(all companies\)/i.test(t));
+export const publicTags = (list?: string[]) => (list || []).filter((t) => t && !/_|\(all companies\)/i.test(t));
 
 const FALSE_TECH = new Set(["manager"]);
 
@@ -56,7 +57,8 @@ async function masterRow(id: string): Promise<MasterRow | null> {
 export async function companyDetailByDomain(domain: string): Promise<CompanyDetail | null> {
   const d = domain.trim().toLowerCase();
   if (!d) return null;
-  const c = await (await masterCompanies()).findOne({ domain: d }).sort({ employeesOnLinkedin: -1 }).lean<MasterRow | null>();
+  const [id] = solrConfigured() ? await solrIdsByDomain([d]).catch(() => []) : [];
+  const c = (id ? await masterRow(id) : null) || await (await masterCompanies()).findOne({ domain: d }).sort({ employeesOnLinkedin: -1 }).lean<MasterRow | null>();
   return c ? detailOf(c) : null;
 }
 
@@ -156,7 +158,8 @@ export async function companyCards(domains: string[], maxMs = 8_000): Promise<Ma
   const list = Array.from(new Set(domains.map((d) => d.trim().toLowerCase()).filter(Boolean))).slice(0, 300);
   const out = new Map<string, CompanyCard>();
   if (!list.length) return out;
-  const rows = await (await masterCompanies()).find({ domain: { $in: list } })
+  const ids = solrConfigured() ? await solrIdsByDomain(list).catch(() => []) : [];
+  const rows = await (await masterCompanies()).find(ids.length ? { _id: { $in: ids } } : { domain: { $in: list } })
     .select("name domain linkedinUrl industry categories about specialties type size employeesOnLinkedin followers foundedYear revenueRange hq keywords.list site.description site.ogDescription")
     .sort({ employeesOnLinkedin: -1 }).lean<MasterRow[]>().maxTimeMS(maxMs);
   for (const c of rows) {
@@ -171,4 +174,10 @@ export async function companyCards(domains: string[], maxMs = 8_000): Promise<Ma
     });
   }
   return out;
+}
+
+export async function followersById(ids: string[]): Promise<Map<string, number>> {
+  if (!ids.length) return new Map();
+  const rows = await (await masterCompanies()).find({ _id: { $in: ids } }).select("followers").lean<Array<{ _id: unknown; followers?: number | null }>>().maxTimeMS(5_000);
+  return new Map(rows.filter((r) => typeof r.followers === "number").map((r) => [String(r._id), r.followers as number]));
 }

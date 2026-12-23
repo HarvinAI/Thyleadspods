@@ -13,8 +13,8 @@ import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, creditsLabel, peopleCredits } fro
 
 export type PeopleRequest = { titles: string[]; leadLocations: string[]; leadsPerAccount: number };
 
-export default function EnrichPeopleModal({ actor, count, selectedOnly, companyName, error, busy, onClose, onSubmit }: {
-  actor: string; count: number; selectedOnly: boolean; companyName?: string; error?: string; busy: boolean; onClose: () => void; onSubmit: (req: PeopleRequest) => void;
+export default function EnrichPeopleModal({ actor, count, selectedOnly, companyName, place = " in this watchlist", error, busy, onClose, onSubmit }: {
+  actor: string; count: number; selectedOnly: boolean; companyName?: string; place?: string; error?: string; busy: boolean; onClose: () => void; onSubmit: (req: PeopleRequest) => void;
 }) {
   const company = useCompanyContext(actor);
   const free = !!company.plan.free;
@@ -34,7 +34,7 @@ export default function EnrichPeopleModal({ actor, count, selectedOnly, companyN
         <header className="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-100">
           <div>
             <h2 className="text-[17px] font-semibold text-slate-900">Enrich people</h2>
-            <p className="text-[12.5px] text-slate-500 mt-0.5">{companyName ? <>Who Harvin should find at {companyName}.</> : <>Who Harvin should find at the {count.toLocaleString()} {selectedOnly ? "selected " : ""}compan{count === 1 ? "y" : "ies"} in this watchlist.</>}</p>
+            <p className="text-[12.5px] text-slate-500 mt-0.5">{companyName ? <>Who Harvin should find at {companyName}.</> : <>Who Harvin should find at the {count.toLocaleString()} {selectedOnly ? "selected " : ""}compan{count === 1 ? "y" : "ies"}{place}.</>}</p>
           </div>
           <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="w-8 h-8 grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100"><X size={16} /></button>
         </header>

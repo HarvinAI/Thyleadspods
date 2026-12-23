@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Coins, Globe, Minus, Plus, Radar, Search, X, Zap } from "lucide-react";
-import { useFloating } from "@/components/enterprise/data-building/dropdown";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronRight, Coins, Gem, Globe, Minus, Plus, Radar, Search, X, Zap } from "lucide-react";
+import { INLINE_MENU, placeMenu, useFloating, useInlineMenu } from "@/components/enterprise/data-building/dropdown";
 import { cx } from "@/components/enterprise/head/kit";
 import type { Confidence, FitStatus, TalPriority } from "@/lib/enterprise/data-building-rules";
 import { ENRICH_MENU } from "@/lib/enterprise/build-fields";
@@ -284,7 +284,10 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
   const wrap = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const style = useFloating(open, wrap, onModes ? 360 : 260, 380);
+  const pressing = useRef(false);
+  const inline = useInlineMenu(open, menu);
+  const floating = useFloating(open && !inline, wrap, onModes ? 360 : 260, 380);
+  const style = inline ? INLINE_MENU : floating;
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => { const t = e.target as Node; if (wrap.current?.contains(t) || menu.current?.contains(t)) return; setOpen(false); setQ(""); };
@@ -333,7 +336,7 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
   const pickActive = () => { if (canAdd && active === 0) toggle(q); else { const o = list[active - (canAdd ? 1 : 0)]; if (o) toggle(o); } };
   return (
     <div ref={wrap} className="relative">
-      <div onClick={() => { setOpen(true); input.current?.focus(); }}
+      <div onMouseDown={() => { pressing.current = true; }} onClick={() => { pressing.current = false; setOpen(true); input.current?.focus(); }}
         className={cx("min-h-[40px] w-full flex flex-wrap items-center gap-1.5 pl-2 pr-9 py-1.5 rounded-lg border bg-white cursor-text transition-colors",
           open ? "border-[var(--focus)] ring-2 ring-[var(--focus-ring)]" : invalid ? "border-rose-300" : "border-slate-200 hover:border-slate-300")}>
         {shown.map((v) => (
@@ -355,7 +358,7 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
         {shownExc.length < exc.length && (
           <span className="inline-flex items-center h-6 px-2 rounded-md border border-dashed border-slate-300 text-slate-600 text-[12.5px] font-medium" title={exc.slice(shownExc.length, shownExc.length + 40).join(", ")}>+{(exc.length - shownExc.length).toLocaleString()} excluded</span>
         )}
-        <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); setOpen(true); }} onFocus={() => setOpen(true)}
+        <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); setOpen(true); }} onFocus={() => { if (!pressing.current) setOpen(true); }} onBlur={() => { pressing.current = false; }}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((i) => Math.min(rows - 1, i + 1)); }
             else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
@@ -374,7 +377,7 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
           <ChevronDown size={15} className={cx("transition-transform duration-200", open && "rotate-180")} />
         </button>
       </div>
-      {open && typeof document !== "undefined" && createPortal(
+      {open && typeof document !== "undefined" && placeMenu(inline,
         <div ref={menu} style={style} onMouseDown={(e) => e.preventDefault()}
           className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_16px_40px_rgba(15,23,42,0.18)] animate-[ddIn_120ms_ease-out]">
           <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-3 h-10 text-[12px]">
@@ -418,11 +421,11 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
                     </span>
                     <span className={cx("min-w-0 flex-1 truncate", inc && "font-medium text-slate-900", ex && "text-slate-500 line-through decoration-slate-400")} title={o}>{label}</span>
                     {counts?.[o] != null && <span className="shrink-0 text-[12px] tabular-nums text-slate-400">{counts[o].toLocaleString()}</span>}
-                    <span role="group" aria-label={`Include or exclude ${o}`}
+                    {(!inline || excludable) && <span role="group" aria-label={`Include or exclude ${o}`}
                       className={cx("flex shrink-0 items-center gap-0.5 rounded-md border p-0.5 transition-colors", reveal ? "border-slate-300 bg-white" : "border-slate-200 bg-white")}>
-                      {pick("include", inc)}
-                      {excludable && <><span aria-hidden className="mx-0.5 h-4 w-px bg-slate-300" />{pick("exclude", ex)}</>}
-                    </span>
+                      {!inline && pick("include", inc)}
+                      {excludable && <>{!inline && <span aria-hidden className="mx-0.5 h-4 w-px bg-slate-300" />}{pick("exclude", ex)}</>}
+                    </span>}
                   </div>
                 );
               }
@@ -444,7 +447,6 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
             <button type="button" onClick={close} className="shrink-0 h-7 px-3 rounded-md bg-slate-900 text-white text-[12px] font-semibold hover:bg-slate-800 transition-colors">Done</button>
           </div>
         </div>,
-        document.body,
       )}
     </div>
   );
@@ -660,7 +662,7 @@ export function SelectAllBar({ pageCount, total, allPicked, selectedCount, busy,
 
 type EnrichTally = { done: number; found: number; none: number; skipped: number; failed: number };
 
-export function EnrichCompanies({ actor, companies, className, label = "Enrich", size }: { actor: string; companies: Array<{ domain: string; name: string }>; className?: string; label?: string; size?: "md" | "sm" }) {
+export function EnrichCompanies({ actor, companies, className, label = "Enrich", title, size }: { actor: string; companies: Array<{ domain: string; name: string }>; className?: string; label?: string; title?: string; size?: "md" | "sm" }) {
   const [open, setOpen] = useState(false);
   const [signals, setSignals] = useState(true);
   const [phase, setPhase] = useState<"setup" | "running" | "done">("setup");
@@ -705,10 +707,10 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich",
       <Btn onClick={() => { void refreshCredits(actor); setOpen(true); }} disabled={n === 0} icon={<Radar size={14} />} size={size} className={size === "sm" ? className : className || "h-9 px-3 text-[12.5px]"}>{label}</Btn>
       {open && typeof document !== "undefined" && createPortal(
         <div className="fixed inset-0 z-[90] bg-slate-900/40 backdrop-blur-[2px] grid place-items-center p-4" onClick={close}>
-          <div className="w-full max-w-[520px] rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Enrich ${n} companies`}>
+          <div className="w-full max-w-[520px] rounded-2xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`${title || "Enrich"} ${n} companies`}>
             <header className="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-100">
               <div>
-                <h2 className="text-[17px] font-semibold text-slate-900">Enrich {n.toLocaleString()} {n === 1 ? "company" : "companies"}</h2>
+                <h2 className="text-[17px] font-semibold text-slate-900">{title || "Enrich"} {n.toLocaleString()} {n === 1 ? "company" : "companies"}</h2>
                 <p className="text-[12.5px] text-slate-500 mt-0.5">{phase === "setup" ? "Choose what Harvin should add to the selected companies." : phase === "running" ? "Keep this window open until it finishes." : "Complete."}</p>
               </div>
               {phase !== "running" && <button type="button" onClick={close} aria-label="Close" className="w-8 h-8 grid place-items-center rounded-lg text-slate-400 hover:bg-slate-100"><X size={16} /></button>}
@@ -743,7 +745,7 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich",
             </div>
             <footer className="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-100">
               {phase === "setup" && <Btn onClick={close}>Cancel</Btn>}
-              {phase === "setup" && <Btn variant="primary" onClick={() => void run()} disabled={!signals || n === 0}>Enrich {n.toLocaleString()} {n === 1 ? "company" : "companies"}</Btn>}
+              {phase === "setup" && <Btn variant="primary" onClick={() => void run()} disabled={!signals || n === 0}>{title ? label : <>Enrich {n.toLocaleString()} {n === 1 ? "company" : "companies"}</>}</Btn>}
               {phase === "done" && <Btn variant="primary" onClick={close}>Close</Btn>}
             </footer>
           </div>
@@ -756,13 +758,14 @@ export function EnrichCompanies({ actor, companies, className, label = "Enrich",
 
 const creditText = (n: number) => (n === 0 ? "Free" : `${n.toLocaleString()} credit${n === 1 ? "" : "s"} / account`);
 
-export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = "left", className, disabled, disabledNote, size = "md" }: {
-  added: string[]; accounts: number; scope: string; onEnrich: (keys: string[]) => Promise<boolean>; align?: "left" | "right"; className?: string; disabled?: boolean; disabledNote?: string; size?: "md" | "sm";
+export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = "left", className, disabled, disabledNote, size = "md", detail = false }: {
+  detail?: boolean; added: string[]; accounts: number; scope: string; onEnrich: (keys: string[]) => Promise<boolean>; align?: "left" | "right"; className?: string; disabled?: boolean; disabledNote?: string; size?: "md" | "sm";
 }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const count = accounts;
+  const unit = detail ? ["company", "companies"] : ["account", "accounts"];
   const perAccount = ENRICH_MENU.filter((c) => picked.includes(c.key)).reduce((n, c) => n + c.price, 0);
   const total = perAccount * count;
   const wallet = useCredits();
@@ -781,8 +784,8 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
   return (
     <div className="relative">
       <button type="button" onClick={() => { if (!open) void refreshCredits(); setOpen((o) => !o); }} aria-expanded={open}
-        className={cx("border inline-flex items-center whitespace-nowrap transition-colors", size === "sm" ? "h-8 px-2.5 rounded-md gap-1.5 text-[13px] font-medium" : "px-3.5 rounded-xl gap-2 text-[13.5px] font-semibold", open ? "border-[var(--focus)] bg-white text-slate-800" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50", size === "sm" ? className : className || "h-10")}>
-        <Zap size={size === "sm" ? 14 : 15} className="text-[#8B2E3A]" />Enrichment
+        className={detail ? cx("inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-[13px] font-medium text-slate-800 whitespace-nowrap", open ? "border-slate-300" : "border-slate-200 hover:border-slate-300") : cx("border inline-flex items-center whitespace-nowrap transition-colors", size === "sm" ? "h-8 px-2.5 rounded-md gap-1.5 text-[13px] font-medium" : "px-3.5 rounded-xl gap-2 text-[13.5px] font-semibold", open ? "border-[var(--focus)] bg-white text-slate-800" : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50", size === "sm" ? className : className || "h-10")}>
+        {detail ? <><Gem size={14} className="text-slate-500" />Premium details</> : <><Zap size={size === "sm" ? 14 : 15} className="text-[#8B2E3A]" />Enrichment</>}
         <ChevronDown size={14} className={cx("text-slate-400 transition-transform", open && "rotate-180")} />
       </button>
       {open && (
@@ -790,7 +793,7 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
           <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
           <div className={cx("absolute mt-1.5 z-30 w-[360px] max-w-[calc(100vw-32px)] bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)]", align === "right" ? "right-0" : "left-0")}>
             <div className="px-4 pt-3.5 pb-2.5 border-b border-slate-100">
-              <p className="text-[14px] font-semibold text-slate-900">Enrich more columns</p>
+              <p className="text-[14px] font-semibold text-slate-900">{detail ? "Add details to companies" : "Enrich more columns"}</p>
               <p className="text-[12.5px] text-slate-500 mt-0.5">Harvin researches these for {scope}.</p>
             </div>
             <div className="max-h-[50vh] overflow-y-auto py-1.5">
@@ -808,7 +811,7 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
                     </span>
                     {isAdded
                       ? <span className="shrink-0 mt-0.5 h-5 px-2 rounded-full bg-slate-100 text-[11px] font-semibold text-slate-500 inline-flex items-center">Added</span>
-                      : <span className={cx("shrink-0 mt-0.5 h-5 px-2 rounded-full text-[11px] font-semibold inline-flex items-center whitespace-nowrap", c.price ? "border border-[#EACACF] bg-[#F7ECEE] text-[#8B2E3A]" : "border border-emerald-200 bg-emerald-50 text-emerald-700")}>{creditText(c.price)}</span>}
+                      : <span className={cx("shrink-0 mt-0.5 h-5 px-2 rounded-full text-[11px] font-semibold inline-flex items-center whitespace-nowrap", c.price ? "border border-[#EACACF] bg-[#F7ECEE] text-[#8B2E3A]" : "border border-emerald-200 bg-emerald-50 text-emerald-700")}>{detail ? creditText(c.price).replace("account", "company") : creditText(c.price)}</span>}
                   </div>
                 );
               })}
@@ -816,19 +819,19 @@ export function EnrichColumnsButton({ added, accounts, scope, onEnrich, align = 
             <div className="px-4 py-3 border-t border-slate-100">
               <p className="text-[12.5px] text-slate-600 mb-2.5">
                 {disabled && disabledNote ? disabledNote
-                  : picked.length === 0 ? "Select columns to add."
-                    : total > 0 ? `Up to ${total.toLocaleString()} credit${total === 1 ? "" : "s"} for ${count.toLocaleString()} account${count === 1 ? "" : "s"} · charged only when a value is found`
-                      : `Free for ${count.toLocaleString()} account${count === 1 ? "" : "s"}`}
+                  : picked.length === 0 ? (detail ? "Pick the details to add." : "Select columns to add.")
+                    : total > 0 ? `Up to ${total.toLocaleString()} credit${total === 1 ? "" : "s"} for ${count.toLocaleString()} ${unit[count === 1 ? 0 : 1]} · charged only when a value is found`
+                      : `Free for ${count.toLocaleString()} ${unit[count === 1 ? 0 : 1]}`}
               </p>
               {partial && !disabled && (
                 <div className="mb-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[12.5px] text-slate-600">
-                  You have {balance!.toLocaleString()} credits, enough for at least {reach.toLocaleString()} of {count.toLocaleString()} accounts. Harvin fills as many as your credits cover and only charges for values it finds.
+                  You have {balance!.toLocaleString()} credits, enough for at least {reach.toLocaleString()} of {count.toLocaleString()} {unit[1]}. Harvin fills as many as your credits cover and only charges for values it finds.
                 </div>
               )}
               {short && !disabled && (
                 <div role="alert" className="mb-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-800">
                   <p className="flex items-center gap-1.5 font-semibold"><Coins size={13} />Not enough credits</p>
-                  <p className="mt-0.5">One account needs up to {perAccount.toLocaleString()} credit{perAccount === 1 ? "" : "s"} and you have {balance!.toLocaleString()}{wallet?.scoped === "member" ? " of the credits your admin assigned you" : ""}. <a href={withBase("/billing")} className="font-semibold underline underline-offset-2">Add credits</a></p>
+                  <p className="mt-0.5">One {unit[0]} needs up to {perAccount.toLocaleString()} credit{perAccount === 1 ? "" : "s"} and you have {balance!.toLocaleString()}{wallet?.scoped === "member" ? " of the credits your admin assigned you" : ""}. <a href={withBase("/billing")} className="font-semibold underline underline-offset-2">Add credits</a></p>
                 </div>
               )}
               <div className="flex items-center justify-end gap-2">

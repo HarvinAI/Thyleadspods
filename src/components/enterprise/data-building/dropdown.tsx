@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
@@ -23,6 +23,23 @@ function highlight(text: string, needle: string): ReactNode {
   if (i < 0) return text;
   return <>{text.slice(0, i)}<mark className="bg-transparent text-[#8B2E3A] font-semibold">{text.slice(i, i + needle.length)}</mark>{text.slice(i + needle.length)}</>;
 }
+
+export const PANE_HEIGHT = "@min-[1000px]:h-[calc(100dvh-61px)]";
+
+export const InlineMenus = createContext(false);
+
+export function useInlineMenu(open: boolean, menu: React.RefObject<HTMLElement | null>) {
+  const inline = useContext(InlineMenus);
+  useEffect(() => {
+    if (!open || !inline) return;
+    const t = window.setTimeout(() => menu.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 80);
+    return () => window.clearTimeout(t);
+  }, [open, inline, menu]);
+  return inline;
+}
+
+export const placeMenu = (inline: boolean, node: ReactNode) => (inline ? node : createPortal(node, document.body));
+export const INLINE_MENU: CSSProperties = { position: "absolute", left: 0, right: 0, top: "100%", marginTop: 4, scrollMarginBottom: 12, maxHeight: 320, zIndex: 20 };
 
 export function useFloating(open: boolean, anchor: React.RefObject<HTMLElement | null>, minWidth = 0, maxHeight = 320) {
   const [style, setStyle] = useState<CSSProperties>({ position: "fixed", visibility: "hidden" });
@@ -65,7 +82,9 @@ export function Dropdown({ value, onChange, options, placeholder = "Select…", 
   const btn = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
-  const style = useFloating(open, btn, menuWidth);
+  const inline = useInlineMenu(open, menu);
+  const floating = useFloating(open && !inline, btn, menuWidth);
+  const style = inline ? INLINE_MENU : floating;
   const canSearch = searchable ?? options.length > 8;
   const needle = q.trim().toLowerCase();
   const list = useMemo(() => options.filter((o) => !needle || o.label.toLowerCase().includes(needle)), [options, needle]);
@@ -141,7 +160,7 @@ export function Dropdown({ value, onChange, options, placeholder = "Select…", 
         {current?.count != null && variant !== "bare" && <span className="ml-2 shrink-0 text-[12px] tabular-nums text-slate-400">{current.count.toLocaleString()}</span>}
         <ChevronDown size={15} className={cx("absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none transition-transform duration-150", open && "rotate-180")} />
       </button>
-      {open && typeof document !== "undefined" && createPortal(
+      {open && typeof document !== "undefined" && placeMenu(inline,
         <div ref={menu} style={style} onKeyDown={onKey}
           className={cx("flex flex-col overflow-hidden rounded-xl bg-white animate-[ddIn_120ms_ease-out]", accent ? "border-2 border-[#8B2E3A] shadow-[0_0_0_4px_rgba(139, 46, 58,0.18),0_24px_60px_rgba(0,0,0,0.55)]" : "border border-slate-300 ring-1 ring-black/5 shadow-[0_16px_40px_rgba(15,23,42,0.28)]")}>
           {canSearch && (
@@ -177,7 +196,6 @@ export function Dropdown({ value, onChange, options, placeholder = "Select…", 
             })}
           </div>
         </div>,
-        document.body,
       )}
     </>
   );

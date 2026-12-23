@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { CompanyCard, CompanyDetail } from "@/lib/enterprise/company-people";
 import type { Rating } from "@/lib/models/company-rating";
+import { upgradeIfLocked } from "@/lib/enterprise/upgrade-event";
 import type { LookalikePick } from "@/components/enterprise/data-building/icp-form";
 
 export type { CompanyCard, CompanyDetail, Rating };
@@ -26,7 +27,7 @@ export type Scope = "all" | "new" | "saved";
 export type Fit = { score: number; reason: string; confidence: string };
 export type SearchPage = {
   total: number | null; approx: boolean; hits: SearchHit[]; ratings: Record<string, Rating>; limit: number | null; per?: number; error?: string;
-  counts?: { all: number; new: number; saved: number }; next?: number; ranked?: number; scores?: Record<string, Fit>; cards?: Record<string, CompanyCard>;
+  counts?: { all: number; new: number; saved: number; records?: number }; next?: number; ranked?: number; fits?: Array<Picked & { score: number }>; scores?: Record<string, Fit>; cards?: Record<string, CompanyCard>;
 };
 
 const cardStore = new Map<string, CompanyCard>();
@@ -196,18 +197,141 @@ export async function scanTech(actor: string, domain: string): Promise<{ items: 
 export type FoundPerson = { projectId: string; name: string; title: string; linkedin: string; email: string; phone: string; photo: string };
 export type CompanyPeople = { people: FoundPerson[]; running: { id: string; name: string } | null };
 
-export async function loadPeople(actor: string, domain: string): Promise<CompanyPeople | null> {
-  const r = await fetch(`${API}?${new URLSearchParams({ actor, view: "people", domain })}`, { cache: "no-store" }).catch(() => null);
-  return r && r.ok ? await r.json().catch(() => null) as CompanyPeople | null : null;
+export type PeopleCount = { count: number; running: boolean };
+const peopleStore = new Map<string, PeopleCount>();
+const peopleListeners = new Set<() => void>();
+const peopleAsked = new Set<string>();
+const peopleChanged = () => peopleListeners.forEach((l) => l());
+export const peopleCountOf = (domain: string) => peopleStore.get(domain.toLowerCase()) || null;
+
+async function fetchPeopleCounts(actor: string, domains: string[]): Promise<void> {
+  for (let i = 0; i < domains.length; i += 200) {
+    const part = domains.slice(i, i + 200);
+    const r = await fetch(API, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, action: "peopleCounts", domains: part }) }).catch(() => null);
+    const j = r?.ok ? await r.json().catch(() => null) as { counts?: Record<string, number>; running?: string[] } | null : null;
+    if (!j?.counts) { part.forEach((d) => peopleAsked.delete(d)); continue; }
+    const running = new Set(j.running || []);
+    for (const d of part) peopleStore.set(d, { count: j.counts[d] || 0, running: running.has(d) });
+    peopleChanged();
+  }
 }
 
-export async function startPeopleSearch(actor: string, company: { domain: string; name: string }, lead: { titles: string[]; leadLocations: string[]; leadsPerAccount: number }): Promise<{ id: string } | { error: string }> {
-  const fail = "Couldn't start the people search. Try again.";
-  const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ actor, action: "findPeople", name: company.name, lead, items: [{ domain: company.domain, name: company.name }] }) }).catch(() => null);
-  const j = r ? await r.json().catch(() => ({})) as { id?: string; error?: string } : {};
-  return r && r.ok && j.id ? { id: j.id } : { error: j.error || fail };
+export function usePeopleCounts(actor: string, domains: string[]) {
+  const [, bump] = useState(0);
+  const key = domains.filter(Boolean).map((d) => d.toLowerCase()).join(",");
+  const searching = key.split(",").filter((d) => peopleStore.get(d)?.running).join(",");
+  useEffect(() => {
+    const l = () => bump((n) => n + 1);
+    peopleListeners.add(l);
+    return () => { peopleListeners.delete(l); };
+  }, []);
+  useEffect(() => {
+    const want = key.split(",").filter((d) => d && !peopleAsked.has(d));
+    if (!want.length) return;
+    want.forEach((d) => peopleAsked.add(d));
+    void fetchPeopleCounts(actor, want);
+  }, [actor, key]);
+  useEffect(() => {
+    if (!searching) return;
+    const t = window.setInterval(() => void fetchPeopleCounts(actor, searching.split(",")), 8000);
+    return () => window.clearInterval(t);
+  }, [actor, searching]);
 }
+
+export async function loadPeople(actor: string, domain: string): Promise<CompanyPeople | null> {
+  const r = await fetch(`${API}?${new URLSearchParams({ actor, view: "people", domain })}`, { cache: "no-store" }).catch(() => null);
+  const j = r && r.ok ? await r.json().catch(() => null) as CompanyPeople | null : null;
+  if (j) { peopleStore.set(domain.toLowerCase(), { count: j.people.length, running: !!j.running }); peopleChanged(); }
+  return j;
+}
+
+export type Picked = { domain: string; name: string };
+export const MAX_PEOPLE_SEARCH = 2000;
+
+export async function startPeopleSearch(actor: string, companies: Picked[], lead: { titles: string[]; leadLocations: string[]; leadsPerAccount: number }): Promise<{ id: string } | { error: string }> {
+  const fail = "Couldn't start the people search. Try again.";
+  const first = companies[0]?.name || companies[0]?.domain || "";
+  const name = companies.length > 1 ? `${first.slice(0, 60)} and ${(companies.length - 1).toLocaleString("en-US")} more` : first;
+  const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ actor, action: "findPeople", name, lead, items: companies.map((c) => ({ domain: c.domain, name: c.name })) }) }).catch(() => null);
+  const j = r ? await r.json().catch(() => ({})) as { id?: string; error?: string } : {};
+  if (!r || !r.ok || !j.id) return { error: j.error || fail };
+  for (const c of companies) { const d = c.domain.toLowerCase(); peopleStore.set(d, { count: peopleStore.get(d)?.count || 0, running: true }); }
+  peopleChanged();
+  return { id: j.id };
+}
+
+export type FoundValue = { value: string; state: "found" | "estimated" | "finding" | "none" };
+const valueStore = new Map<string, Record<string, FoundValue>>();
+const valueListeners = new Set<() => void>();
+const valueAsked = new Set<string>();
+const valuesChanged = () => valueListeners.forEach((l) => l());
+export const valueOf = (domain: string, key: string): FoundValue | null => { const d = valueStore.get(domain.toLowerCase()); return d ? d[key] || { value: "", state: "none" } : null; };
+export const wasAsked = (domain: string, key: string) => !!valueStore.get(domain.toLowerCase())?.[key];
+
+async function fetchValues(actor: string, domains: string[]): Promise<void> {
+  const r = await fetch(API, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor, action: "values", domains }) }).catch(() => null);
+  const j = r?.ok ? await r.json().catch(() => null) as { values?: Record<string, Record<string, FoundValue>> } | null : null;
+  if (!j?.values) { domains.forEach((d) => valueAsked.delete(d)); return; }
+  for (const d of domains) valueStore.set(d, j.values[d] || {});
+  valuesChanged();
+}
+
+export function useValues(actor: string, domains: string[], columns: string[]) {
+  const [, bump] = useState(0);
+  const key = columns.length ? domains.filter(Boolean).map((d) => d.toLowerCase()).join(",") : "";
+  const finding = key.split(",").filter((d) => columns.some((k) => valueStore.get(d)?.[k]?.state === "finding")).join(",");
+  useEffect(() => {
+    const l = () => bump((x) => x + 1);
+    valueListeners.add(l);
+    return () => { valueListeners.delete(l); };
+  }, []);
+  useEffect(() => {
+    const want = key.split(",").filter((d) => d && !valueAsked.has(d));
+    if (!want.length) return;
+    want.forEach((d) => valueAsked.add(d));
+    void fetchValues(actor, want);
+  }, [actor, key]);
+  useEffect(() => {
+    if (!finding) return;
+    const t = window.setInterval(() => void fetchValues(actor, finding.split(",")), 8000);
+    return () => window.clearInterval(t);
+  }, [actor, finding]);
+}
+
+const columnListeners = new Set<() => void>();
+const columnKey = (actor: string) => `harvin:company-columns:${actor}`;
+const readColumns = (actor: string) => { try { return window.localStorage.getItem(columnKey(actor)) || ""; } catch { return ""; } };
+export function saveColumns(actor: string, keys: string[]) {
+  try { window.localStorage.setItem(columnKey(actor), keys.join(",")); } catch {}
+  columnListeners.forEach((l) => l());
+}
+export function useColumns(actor: string): string {
+  return useSyncExternalStore((l) => { columnListeners.add(l); return () => { columnListeners.delete(l); }; }, () => readColumns(actor), () => "");
+}
+
+export async function startEnrich(actor: string, companies: Picked[], columns: string[]): Promise<{ id: string } | { error: string } | null> {
+  const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ actor, action: "enrichAccounts", columns, items: companies.map((c) => ({ domain: c.domain, name: c.name })) }) }).catch(() => null);
+  if (r && await upgradeIfLocked(r)) return null;
+  const j = r ? await r.json().catch(() => ({})) as { id?: string; error?: string } : {};
+  if (!r || !r.ok || !j.id) return { error: j.error || "Couldn't start adding these details. Try again." };
+  for (const c of companies) {
+    const d = c.domain.toLowerCase();
+    const cur = valueStore.get(d) || {};
+    valueStore.set(d, { ...cur, ...Object.fromEntries(columns.filter((k) => !cur[k]?.value).map((k) => [k, { value: "", state: "finding" as const }])) });
+  }
+  valuesChanged();
+  return { id: j.id };
+}
+
+export type FitBand = "high" | "medium" | "low";
+export const bandOf = (score: number): FitBand => (score >= 80 ? "high" : score >= 60 ? "medium" : "low");
+export const FIT_BANDS: Array<{ key: FitBand; label: string; range: string; dot: string }> = [
+  { key: "high", label: "High fit", range: "80 and up", dot: "bg-emerald-500" },
+  { key: "medium", label: "Medium fit", range: "60 to 79", dot: "bg-amber-500" },
+  { key: "low", label: "Low fit", range: "Under 60", dot: "bg-rose-500" },
+];
 
 export type Reveal = { kind: "email" | "phone"; status: string; value: string; by: string; source: string; at: string | null };
 

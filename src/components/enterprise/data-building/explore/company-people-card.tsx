@@ -49,7 +49,7 @@ export default function CompanyPeopleCard({ actor, domain, name, employees }: { 
   const submit = async (req: PeopleRequest) => {
     setBusy(true);
     setError("");
-    const r = await startPeopleSearch(actor, { domain, name }, req);
+    const r = await startPeopleSearch(actor, [{ domain, name }], req);
     setBusy(false);
     if ("error" in r) { setError(r.error); return; }
     setOpen(false);

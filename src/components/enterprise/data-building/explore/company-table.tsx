@@ -2,11 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Building2, CalendarDays, Coins, Globe, Link2, MapPin, PanelRightOpen, Quote, Users } from "lucide-react";
+import { Building2, CalendarDays, Coins, Globe, Link2, Loader2, MapPin, PanelRightOpen, Quote, UserSearch, Users, X } from "lucide-react";
 import CompanyAvatar from "@/components/company-avatar";
 import { cx } from "@/components/enterprise/head/kit";
 import { Checkbox, LinkedInLink, ScorePill } from "@/components/enterprise/data-building/shared";
-import { RATING_META, RATING_ORDER, cardOf, n, scoreOf, useCompany, useRatings, type Rating, type Row } from "@/components/enterprise/data-building/explore/api";
+import { ENRICH_MENU } from "@/lib/enterprise/build-fields";
+import { RevealSignalsCell } from "@/components/enterprise/reveal-signals";
+import { RATING_META, RATING_ORDER, cardOf, n, peopleCountOf, scoreOf, useCompany, useRatings, usePeopleCounts, useValues, valueOf, wasAsked, type Picked, type Rating, type Row } from "@/components/enterprise/data-building/explore/api";
 
 export function ScoreSelect({ actor, domain, name, size = 38 }: { actor: string; domain: string; name: string; size?: number }) {
   const ratings = useRatings(actor);
@@ -167,20 +169,62 @@ function Place({ city, country }: { city?: string; country?: string }) {
   );
 }
 
-export default function CompanyTable({ actor, rows, offset = 0, onOpen, selected, picked, onPick, active, empty, compact }: {
+export type TableSelect = { picked: Map<string, Picked>; menu: React.ReactNode; onToggle: (r: Row) => void; onFindPeople: (c: Picked) => void; columns: string[]; onHide: (key: string) => void };
+
+function PeopleCell({ row, onOpen, onFind }: { row: Row; onOpen: () => void; onFind: () => void }) {
+  const p = peopleCountOf(row.domain);
+  if (!p) return <span className="skln block h-4 w-10 rounded" aria-label="Loading people" />;
+  if (p.count > 0) {
+    return (
+      <button type="button" onClick={onOpen} title={`See people at ${row.name || row.domain}`}
+        className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-slate-200 bg-white text-[12px] font-semibold tabular-nums text-slate-700 hover:border-slate-300 hover:text-slate-900">
+        {p.running ? <Loader2 size={13} className="animate-spin text-slate-400" /> : <Users size={13} className="text-slate-400" />}{n(p.count)}
+      </button>
+    );
+  }
+  if (p.running) return <span className="inline-flex items-center gap-1.5 text-[12px] text-slate-500"><Loader2 size={13} className="animate-spin" />Finding</span>;
+  return (
+    <button type="button" onClick={onFind} title={`Find people at ${row.name || row.domain}`}
+      className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border border-slate-200 text-[12px] font-semibold text-slate-700 hover:border-slate-300 hover:text-slate-900"><UserSearch size={13} />Find</button>
+  );
+}
+
+const COLUMN_LABEL = new Map(ENRICH_MENU.map((c) => [c.key, c.key === "mau" ? "Monthly visits" : c.label]));
+
+function ValueCell({ domain, column }: { domain: string; column: string }) {
+  const v = domain ? valueOf(domain, column) : null;
+  if (!domain) return <>–</>;
+  if (!v) return <span className="skln block h-4 w-14 rounded" aria-label="Loading" />;
+  if (v.state === "finding") return <span className="inline-flex items-center gap-1.5 text-[12px] text-slate-500"><Loader2 size={13} className="animate-spin" />Finding</span>;
+  if (v.value) return <span className="flex items-center gap-1.5"><span className="block truncate" title={v.value}>{v.value}</span>{v.state === "estimated" && <span className="shrink-0 text-[11px] text-slate-400">est.</span>}</span>;
+  return <span className="text-slate-400">{wasAsked(domain, column) ? "Not found" : "–"}</span>;
+}
+
+export default function CompanyTable({ actor, rows, offset = 0, onOpen, selected, select, empty, compact }: {
   actor: string; rows: Row[]; offset?: number; onOpen: (r: Row) => void; selected?: string;
-  picked?: Set<string>; onPick?: (domain: string) => void; active?: string; empty?: React.ReactNode; compact?: boolean;
+  select?: TableSelect; empty?: React.ReactNode; compact?: boolean;
 }) {
+  usePeopleCounts(actor, select ? rows.map((r) => r.domain) : []);
+  const columns = select?.columns || [];
+  useValues(actor, rows.map((r) => r.domain), columns);
   const th = "sticky top-0 z-10 px-3 h-10 text-left text-[12px] font-medium text-slate-500 whitespace-nowrap bg-white shadow-[inset_0_-1px_0_var(--color-slate-200)]";
   const td = "px-3 py-2 text-[13px] text-slate-700 border-b border-slate-100 align-middle";
   if (!rows.length) return <>{empty}</>;
   return (
-    <table className={cx("w-full", compact ? "min-w-[640px]" : "min-w-[980px]")}>
+    <table style={columns.length ? { minWidth: (compact ? 1020 : 1240) + columns.length * 150 } : undefined} className={cx("w-full", select ? (compact ? "min-w-[1020px]" : "min-w-[1240px]") : compact ? "min-w-[640px]" : "min-w-[980px]")}>
       <thead>
         <tr>
+          {select && <th className={cx(th, "w-[40px] pl-4 pr-0")}>{select.menu}</th>}
           <th className={cx(th, "w-[52px] text-center")}>#</th>
           <th className={cx(th, "w-[80px]")}>Score</th>
           <th className={th}>Company</th>
+          {select && <th className={cx(th, "w-[110px]")}>People</th>}
+          {select && <th className={cx(th, "w-[140px]")}>Signals</th>}
+          {columns.map((k) => (
+            <th key={k} className={cx(th, "w-[150px] group/col")}>
+              <span className="inline-flex items-center gap-1">{COLUMN_LABEL.get(k) || k}<button type="button" onClick={() => select?.onHide(k)} aria-label={`Hide ${COLUMN_LABEL.get(k) || k}`} title="Hide column" className="grid place-items-center w-5 h-5 rounded text-slate-400 opacity-0 group-hover/col:opacity-100 focus-visible:opacity-100 hover:text-slate-900"><X size={12} /></button></span>
+            </th>
+          ))}
           <th className={th}>Industry</th>
           <th className={cx(th, "w-[150px]")}>Location</th>
           <th className={cx(th, "text-right w-[110px]")}>Employees</th>
@@ -189,20 +233,17 @@ export default function CompanyTable({ actor, rows, offset = 0, onOpen, selected
       </thead>
       <tbody>
         {rows.map((r, i) => {
-          const on = selected === r.domain || active === r.domain;
-          const isPicked = picked?.has(r.domain);
+          const on = selected === r.domain;
+          const isPicked = !!r.domain && !!select?.picked.has(r.domain);
           return (
-            <tr key={r.domain || `${r.name}:${i}`} className={cx("group", on ? "bg-[var(--select-soft,#FCF6F7)]" : isPicked ? "bg-[#FCF6F7]" : "hover:bg-slate-50")}>
-              <td className={cx(td, "text-center text-[12px] text-slate-400 tabular-nums")}>
-                {onPick ? (
-                  <span className="relative inline-grid place-items-center w-6 h-6">
-                    <span className={cx("group-hover:hidden", isPicked && "hidden")}>{offset + i + 1}</span>
-                    <span className={cx("hidden group-hover:block", isPicked && "!block")}><Checkbox label={`Select ${r.name}`} checked={!!isPicked} onChange={() => onPick(r.domain)} /></span>
-                  </span>
-                ) : offset + i + 1}
-              </td>
+            <tr key={r.domain || `${r.name}:${i}`} className={cx("group", on ? "bg-[var(--select-soft,#FCF6F7)]" : isPicked ? "bg-slate-50" : "hover:bg-slate-50")}>
+              {select && <td className={cx(td, "pl-4 pr-0")}>{r.domain ? <Checkbox label={`Select ${r.name || r.domain}`} checked={isPicked} onChange={() => select.onToggle(r)} /> : null}</td>}
+              <td className={cx(td, "text-center text-[12px] text-slate-400 tabular-nums")}>{offset + i + 1}</td>
               <td className={td}>{r.domain ? <ScoreSelect actor={actor} domain={r.domain} name={r.name} /> : null}</td>
               <td className={cx(td, "max-w-[300px]")}><div className="min-w-0 max-w-full overflow-hidden"><CompanyName actor={actor} row={r} onOpen={() => onOpen(r)} /></div></td>
+              {select && <td className={td}>{r.domain ? <PeopleCell row={r} onOpen={() => onOpen(r)} onFind={() => select.onFindPeople({ domain: r.domain, name: r.name })} /> : "–"}</td>}
+              {select && <td className={cx(td, "whitespace-nowrap")}>{r.domain ? <RevealSignalsCell domain={r.domain} name={r.name || r.domain} /> : "–"}</td>}
+              {columns.map((k) => <td key={k} className={cx(td, "max-w-[170px]")}><ValueCell domain={r.domain} column={k} /></td>)}
               <td className={cx(td, "max-w-[220px]")}><span className="block truncate" title={r.industry}>{r.industry || "–"}</span></td>
               <td className={cx(td, "max-w-[160px]")}><Place city={r.city} country={r.country} /></td>
               <td className={cx(td, "text-right tabular-nums")}>{n(r.employees)}{r.size ? <span className="block text-[11px] text-slate-400">{r.size}</span> : null}</td>

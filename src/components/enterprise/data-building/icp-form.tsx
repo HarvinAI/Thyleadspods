@@ -1,7 +1,7 @@
 "use client";
 
 import { GlideTabs } from "@/components/ui/motion";
-import { Dropdown } from "@/components/enterprise/data-building/dropdown";
+import { InlineMenus, PANE_HEIGHT, Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Building2, Check, ChevronDown, Factory, Gem, Globe2, GripVertical, Layers, MapPin, Pencil, Plus, RotateCcw, SlidersHorizontal, ThumbsDown, Users, X } from "lucide-react";
 import CompanyAvatar from "@/components/company-avatar";
@@ -196,7 +196,7 @@ function StaffShare({ value, onChange, places, hqIn, excluded }: { value: number
 
 function RangeRow({ min, max, onMin, onMax, steps, money, unit, band }: { min: number | null; max: number | null; onMin: (v: number | null) => void; onMax: (v: number | null) => void; steps: number[]; money?: boolean; unit?: string; band?: (n: number) => string }) {
   return (
-    <div className="flex items-center gap-2 max-w-[420px]">
+    <div className="relative flex items-center gap-2 max-w-[420px]">
       <div className="flex-1"><NumSelect value={min} onChange={onMin} steps={steps} money={money} unit={unit} band={band} ceil={max} placeholder="No minimum" /></div>
       <span className="text-slate-400 text-[13px]">to</span>
       <div className="flex-1"><NumSelect value={max} onChange={onMax} steps={steps} money={money} unit={unit} band={band} floor={min} placeholder="No maximum" /></div>
@@ -873,10 +873,11 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         const resetAll = () => onChange({ ...value, industries: [], locations: [], excludeLocations: [], staffLocations: [], excludeStaffLocations: [], sizeMin: null, sizeMax: null, lookalike: mode === "lookalike" ? null : value.lookalike, criteria: value.criteria.filter((k) => !ordered.some((c) => c.key === k)) });
         const available = criteria.filter((c) => !on(c.key));
         return (
-          <div className={cx("grid grid-cols-1 gap-5", stickySide ? "items-start" : "items-stretch", !hideSide && "@min-[1000px]:grid-cols-[340px_minmax(0,1fr)]")}>
-            <aside className={cx("@container flex flex-col bg-white rounded-xl border border-slate-200", stickySide ? "@min-[1000px]:sticky @min-[1000px]:top-4 @min-[1000px]:h-[calc(100dvh-104px)] overflow-y-auto overscroll-contain" : "overflow-hidden", hideSide && "hidden")} aria-label="Filters">
+          <div className={cx("grid grid-cols-1", stickySide ? "items-start" : "items-stretch gap-5", !hideSide && "@min-[1000px]:grid-cols-[340px_minmax(0,1fr)]")}>
+            <InlineMenus.Provider value={stickySide}>
+            <aside className={cx("@container flex flex-col bg-white border-slate-200", stickySide ? cx("border-b @min-[1000px]:border-b-0 @min-[1000px]:border-r overflow-y-auto overscroll-contain", PANE_HEIGHT) : "rounded-xl border overflow-hidden", hideSide && "hidden")} aria-label="Filters">
               {sideHead ? (
-                <div className={cx("px-4 pt-3 pb-3 border-b border-slate-200 bg-white", stickySide && "sticky top-0 z-10")}>
+                <div className={cx("px-4 pt-3 pb-3 border-b border-slate-200 bg-white", stickySide && "sticky top-0 z-30")}>
                   {sideHead}
                   <button type="button" onClick={resetAll} disabled={nActive === 0} className="mt-2 inline-flex items-center gap-1.5 h-7 px-2 -ml-2 rounded-md text-[12px] font-medium text-slate-500 enabled:hover:bg-slate-100 enabled:hover:text-slate-900 disabled:opacity-40 transition-colors">
                     <RotateCcw size={12} />{nActive === 0 ? "Reset" : `Reset ${nActive} filter${nActive === 1 ? "" : "s"}`}
@@ -961,7 +962,8 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
                 )}
               </div>
             </aside>
-            <div className={cx("relative min-w-0 flex flex-col", stickySide && !main && mode === "lookalike" && "min-h-[560px] @min-[1000px]:h-[calc(100dvh-104px)]")}>
+            </InlineMenus.Provider>
+            <div className={cx("relative min-w-0 flex flex-col", stickySide && !main && mode === "lookalike" && cx("min-h-[560px]", PANE_HEIGHT))}>
               {main ? main : mode === "lookalike" && value.lookalike
                 ? <LookalikeCard key={`${value.lookalike.domain}:${(value.lookalike.similar || []).map((c) => c.domain).join(",")}`} actor={actor} value={value.lookalike} onPick={pickLookalike} filter={value} />
                 : mode === "lookalike" ? <section className="flex-1 flex flex-col rounded-xl border border-slate-200 bg-white overflow-hidden">

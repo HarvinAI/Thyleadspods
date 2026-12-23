@@ -1,16 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
 import { TableLoading, TableLoadingOverlay } from "@/components/enterprise/table-loading";
 import { requestUpgrade } from "@/lib/enterprise/upgrade-event";
 import CompanyTable from "@/components/enterprise/data-building/explore/company-table";
+import { FindPeople, FitSelect, SelectShown, SelectionBar, StartedNote, useSelection } from "@/components/enterprise/data-building/explore/selection";
+import { EnrichColumnsButton } from "@/components/enterprise/data-building/shared";
+import { ENRICH_MENU, ENRICH_MENU_KEYS } from "@/lib/enterprise/build-fields";
+import Pages from "@/components/enterprise/data-building/explore/pages";
+import { PANE_HEIGHT } from "@/components/enterprise/data-building/dropdown";
 import SaveList from "@/components/enterprise/data-building/explore/save-list";
-import { n, rowOfHit, searchCompanies, seedPage, type Row, type Scope, type SearchPage } from "@/components/enterprise/data-building/explore/api";
+import { n, rowOfHit, saveColumns, searchCompanies, seedPage, startEnrich, useColumns, type Picked, type Row, type Scope, type SearchPage } from "@/components/enterprise/data-building/explore/api";
 
-const PREVIEW_ROWS = 12;
-const PAGE_ROWS = 50;
+const PAGE_ROWS = 25;
 
 type IcpShape = {
   industries: string[]; locations: string[]; excludeLocations: string[]; staffLocations: string[]; excludeStaffLocations: string[];
@@ -18,7 +22,7 @@ type IcpShape = {
 };
 type Query = { icp: unknown; scope: Scope; listId: string; profileId: string; q: string };
 
-export type Counts = { all: number; new: number; saved: number };
+export type Counts = { all: number; new: number; saved: number; records?: number };
 
 function Note({ text, onReset, onRetry }: { text: string; onReset?: () => void; onRetry?: () => void }) {
   return (
@@ -47,35 +51,56 @@ export default function IndustryResults({ actor, icp, scope, listId, profileId, 
     },
     scope, listId, profileId, q,
   }), [icp.industries, icp.locations, icp.excludeLocations, icp.staffLocations, icp.excludeStaffLocations, icp.staffMinPct, icp.sizeMin, icp.sizeMax, scope, listId, profileId, q]);
-  const [res, setRes] = useState<{ key: string; rows: Row[]; page: SearchPage; next: number; done: boolean } | null>(null);
+  const selection = useSelection(useMemo(() => JSON.stringify({ ...(JSON.parse(key) as Query), q: "" }), [key]));
+  const [finder, setFinder] = useState<Picked[] | null>(null);
+  const [started, setStarted] = useState<{ id: string; count: number; details?: string } | null>(null);
+  useEffect(() => {
+    if (!started) return;
+    const t = window.setTimeout(() => setStarted(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [started]);
+  const [enrichError, setEnrichError] = useState("");
+  const saved = useColumns(actor);
+  const columns = useMemo(() => saved.split(",").filter((k) => ENRICH_MENU_KEYS.includes(k)), [saved]);
+  const [res, setRes] = useState<{ key: string; no: number; rows: Row[]; page: SearchPage; fits: SearchPage["fits"] } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [showAll, setShowAll] = useState(false);
-  const [more, setMore] = useState(false);
-  const [moreError, setMoreError] = useState("");
+  const [want, setWant] = useState({ key: "", no: 1 });
+  const [pageError, setPageError] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
-  const sentinel = useRef<HTMLDivElement>(null);
-  const inFlight = useRef(false);
-  const full = showAll || scope === "saved";
-  const firstPage = useRef(PREVIEW_ROWS);
-  useEffect(() => { firstPage.current = full ? PAGE_ROWS : PREVIEW_ROWS; }, [full]);
+  const shownNo = useRef(1);
+  const no = want.key === key ? want.no : 1;
 
   useEffect(() => {
     let live = true;
     const t = window.setTimeout(() => {
       const query = JSON.parse(key) as Query;
-      void searchCompanies(actor, { ...query, offset: 0, per: firstPage.current }).then((p) => {
+      void searchCompanies(actor, { ...query, offset: (no - 1) * PAGE_ROWS, per: PAGE_ROWS }).then((p) => {
         if (!live) return;
+        if (no > 1 && p.error) { setPageError(`Couldn't load page ${no}.`); setWant({ key, no: shownNo.current }); return; }
         seedPage(p);
-        setMoreError("");
-        setRes({ key, rows: p.hits.map(rowOfHit), page: p, next: p.next ?? p.hits.length, done: p.hits.length === 0 });
+        shownNo.current = no;
+        setRes((cur) => ({ key, no, rows: p.hits.map(rowOfHit), page: p, fits: p.fits || (cur?.key === key ? cur.fits : undefined) }));
         scroller.current?.scrollTo({ top: 0 });
       });
-    }, 300);
+    }, no > 1 ? 0 : 300);
     return () => { live = false; window.clearTimeout(t); };
-  }, [actor, key, attempt]);
+  }, [actor, key, no, attempt]);
 
+  const enrich = async (keys: string[]) => {
+    const list = Array.from(selection.map.values());
+    setEnrichError("");
+    const r = await startEnrich(actor, list, keys);
+    if (!r) return false;
+    if ("error" in r) { setEnrichError(r.error); return false; }
+    saveColumns(actor, Array.from(new Set([...columns, ...keys])));
+    const names = ENRICH_MENU.filter((c) => keys.includes(c.key)).map((c) => c.key === "mau" ? "monthly visits" : c.label.toLowerCase());
+    setStarted({ id: r.id, count: list.length, details: names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] });
+    selection.clear();
+    return true;
+  };
+  const goTo = (p: number) => { setPageError(""); setWant({ key, no: p }); };
   const fresh = !!res && res.key === key;
-  const loading = !fresh;
+  const loading = !fresh || res.no !== no;
   const page = res?.page;
   const counts = page?.counts || null;
   useEffect(() => { onCounts(page?.error ? null : counts, !fresh); }, [onCounts, fresh, counts, page?.error]);
@@ -84,45 +109,17 @@ export default function IndustryResults({ actor, icp, scope, listId, profileId, 
   const total = page?.total || 0;
   const limited = !!page?.limit;
   const ranked = Math.min(total, page?.ranked ?? total);
-  const capped = rows.length >= ranked && ranked < total;
-  const hasMore = fresh && !page?.error && !res.done && !capped && rows.length > 0 && rows.length < ranked;
-
-  const loadMore = useCallback(async () => {
-    if (!res || inFlight.current) return;
-    inFlight.current = true;
-    setMore(true); setMoreError("");
-    const p = await searchCompanies(actor, { ...(JSON.parse(res.key) as Query), offset: res.next, per: PAGE_ROWS });
-    inFlight.current = false;
-    setMore(false);
-    if (p.error) { setMoreError("Couldn't load more companies."); return; }
-    seedPage(p);
-    setRes((cur) => {
-      if (!cur || cur.key !== res.key) return cur;
-      const have = new Set(cur.rows.map((x) => x.domain || x.name));
-      return { ...cur, rows: [...cur.rows, ...p.hits.map(rowOfHit).filter((x) => !have.has(x.domain || x.name))], next: p.next ?? cur.next + p.hits.length, done: p.hits.length === 0 };
-    });
-  }, [actor, res]);
-
-  useEffect(() => {
-    const el = sentinel.current;
-    if (!el || !full || !hasMore || more || moreError) return;
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) void loadMore(); }, { rootMargin: "300px" });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [full, hasMore, more, moreError, loadMore]);
-
-  const findAll = () => {
-    if (limited) { requestUpgrade(`Your plan previews ${page?.limit} companies per search. Upgrade to see every match.`); return; }
-    setShowAll(true);
-    void loadMore();
-  };
+  const reach = Math.min(ranked, page?.limit ?? ranked);
+  const last = Math.max(1, Math.ceil(reach / PAGE_ROWS));
+  const from = ((res?.no || 1) - 1) * PAGE_ROWS;
 
   const label = [icp.industries.slice(0, 2).join(" & ") + (icp.industries.length > 2 ? ` +${icp.industries.length - 2} more` : ""), q ? `“${q}”` : ""].filter(Boolean).join(" · ");
   const Toggle = filtersHidden ? PanelLeftOpen : PanelLeftClose;
+  const records = scope === "all" ? counts?.records : undefined;
   const toggleText = filtersHidden ? "Show filters" : "Hide filters";
 
   return (
-    <section className="flex flex-col rounded-xl border border-slate-200 bg-white min-h-[420px] @min-[1000px]:h-[calc(100dvh-104px)]" aria-busy={loading}>
+    <section className={cx("flex flex-col bg-white min-h-[420px]", PANE_HEIGHT)} aria-busy={loading}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
         <button type="button" onClick={onToggleFilters} className="grid place-items-center w-9 h-9 shrink-0 rounded-lg border border-slate-200 text-slate-500 hover:border-slate-300 hover:text-slate-900" aria-label={toggleText} title={toggleText}><Toggle size={16} /></button>
         <div className="min-w-0">
@@ -135,10 +132,13 @@ export default function IndustryResults({ actor, icp, scope, listId, profileId, 
             className="min-w-0 flex-1 bg-transparent text-[13px] text-slate-900 placeholder:text-slate-400 focus:outline-none" />
           {text && <button type="button" onClick={() => setText("")} aria-label="Clear search" className="text-slate-400 hover:text-slate-800"><X size={14} /></button>}
         </label>
-        {full && scope !== "saved" && icp.industries.length > 0 && !q && fresh && rows.length > 0 && <SaveList total={total} busy={finding} onSave={onFind} />}
+        <FitSelect disabled={!fresh || !!page?.error || rows.length === 0} fits={res?.fits} total={total} rows={rows} picked={selection.map} onChange={selection.change} onClear={selection.clear} />
+        <EnrichColumnsButton detail align="right" added={[]} accounts={selection.map.size} scope="the companies you select" onEnrich={enrich}
+          disabled={selection.map.size === 0} disabledNote="Select companies in the table first." />
+        {!limited && scope !== "saved" && icp.industries.length > 0 && !q && fresh && rows.length > 0 && <SaveList total={total} busy={finding} onSave={onFind} />}
         <div className="text-right shrink-0">
-          <p className={cx("text-[20px] leading-none text-slate-900 tabular-nums transition-opacity", loading && "animate-pulse opacity-40")}>{page && !page.error ? `${page.approx ? "≈" : ""}${n(total)}` : "–"}</p>
-          <p className="mt-1 text-[12px] text-slate-500 whitespace-nowrap">companies match</p>
+          <p className={cx("text-[20px] leading-none text-slate-900 tabular-nums transition-opacity", !fresh && "animate-pulse opacity-40")}>{page && !page.error ? (records ? n(records) : `${page.approx ? "≈" : ""}${n(total)}`) : "–"}</p>
+          <p className="mt-1 text-[12px] text-slate-500 whitespace-nowrap">{records ? "company records" : "companies match"}</p>
         </div>
       </div>
 
@@ -148,21 +148,27 @@ export default function IndustryResults({ actor, icp, scope, listId, profileId, 
         : (
           <div className="relative flex-1 min-h-0 border-t border-slate-200">
             <div ref={scroller} className="h-full overflow-auto overscroll-contain">
-              <CompanyTable actor={actor} rows={rows} onOpen={onOpen} selected={selected} compact={compact} />
-              <div ref={sentinel} aria-hidden className="h-px" />
+              <CompanyTable actor={actor} rows={rows} offset={from} onOpen={onOpen} selected={selected} compact={compact} select={{
+                columns, onHide: (k) => saveColumns(actor, columns.filter((x) => x !== k)),
+                picked: selection.map, onFindPeople: (c) => setFinder([c]),
+                onToggle: (r) => selection.change([r], !selection.map.has(r.domain)),
+                menu: <SelectShown rows={rows} picked={selection.map} onChange={selection.change} />,
+              }} />
             </div>
             <TableLoadingOverlay show={loading} />
           </div>
         )}
 
+      {enrichError && <p role="alert" className="flex items-center gap-3 px-4 py-2.5 border-t border-slate-200 text-[13px] text-rose-600">{enrichError}<button type="button" onClick={() => setEnrichError("")} aria-label="Dismiss" className="ml-auto text-slate-400 hover:text-slate-800"><X size={15} /></button></p>}
+      {started && <StartedNote id={started.id} count={started.count} details={started.details} onClose={() => setStarted(null)} />}
+      {selection.map.size > 0 && <SelectionBar actor={actor} picked={selection.map} onClear={selection.clear} onFindPeople={() => setFinder(Array.from(selection.map.values()))} />}
+      {finder && <FindPeople actor={actor} companies={finder} onClose={() => setFinder(null)} onStarted={(id, count) => { if (finder.length > 1) selection.clear(); setFinder(null); setStarted({ id, count }); }} />}
+
       {fresh && !page?.error && rows.length > 0 && (
-        <div className="flex items-center justify-between gap-3 min-h-[56px] px-4 py-2 border-t border-slate-200">
-          <span className="text-[13px] text-slate-500 tabular-nums" aria-live="polite">Showing <strong className="font-semibold text-slate-900">{n(rows.length)}</strong> of {page?.approx ? "≈" : ""}{n(total)}{moreError && <span role="alert" className="ml-2 text-rose-600">{moreError}</span>}</span>
-          {capped && !limited ? <span className="text-[13px] text-slate-500">{`These are your ${n(ranked)} best fits. Add filters to see others.`}</span>
-            : full && more ? <span className="inline-flex items-center gap-2 text-[13px] text-slate-500"><Loader2 size={14} className="animate-spin" />Loading more</span>
-            : full && moreError ? <button type="button" onClick={() => void loadMore()} className="h-9 px-4 rounded-lg border border-slate-200 text-[13px] font-medium text-slate-800 hover:border-slate-300">Try again</button>
-            : !full && hasMore ? <button type="button" onClick={findAll} className="h-9 px-5 rounded-lg bg-[var(--primary)] text-white text-[13px] font-semibold hover:opacity-90">Find all</button>
-            : null}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 min-h-[56px] pl-3 pr-16 py-2 border-t border-slate-200">
+          <Pages page={no} last={last} busy={loading} onPage={goTo} />
+          {pageError && <span role="alert" className="text-[13px] text-rose-600">{pageError}</span>}
+          {limited && reach < total ? <button type="button" onClick={() => requestUpgrade(`Your plan previews ${page?.limit} companies per search. Upgrade to see every match.`)} className="ml-auto h-9 px-4 rounded-lg bg-[var(--primary)] text-white text-[13px] font-semibold hover:opacity-90">See all matches</button> : null}
         </div>
       )}
     </section>

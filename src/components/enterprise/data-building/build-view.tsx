@@ -926,7 +926,7 @@ export default function BuildView({ ctx, id, onBack, onSaved }: { ctx: Ctx; id: 
   return (
     <div className="max-w-[1600px]">
       <div className="flex items-center justify-between gap-4 mb-2">
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800"><ArrowLeft size={15} />Lists</button>
+        <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800"><ArrowLeft size={15} />Back to Build</button>
         <HeadCorner />
       </div>
       {error && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13.5px] text-rose-700">{error}</p>}

@@ -36,7 +36,7 @@ export default function ProfileEditor({ ctx, id, onExit }: { ctx: Ctx; id: strin
   return (
     <div className="max-w-[1180px]">
       <div className="flex items-center justify-between gap-4 mb-2">
-        <button type="button" onClick={onExit} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800"><ArrowLeft size={15} />Lists</button>
+        <button type="button" onClick={onExit} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800"><ArrowLeft size={15} />Back to Build</button>
         <HeadCorner />
       </div>
       <h1 className="text-[28px] leading-tight font-bold text-slate-900 tracking-tight mb-1">Edit Target Profile</h1>

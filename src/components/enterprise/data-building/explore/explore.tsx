@@ -1,11 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ChevronDown, ListChecks } from "lucide-react";
+import { createPortal } from "react-dom";
+import { useSearchParams } from "next/navigation";
+import { ExternalLink, ListChecks, Trash2 } from "lucide-react";
+import { Modal } from "@/components/enterprise/sdr/accounts/ui";
+import { Btn } from "@/components/enterprise/data-building/shared";
 import { cx } from "@/components/enterprise/head/kit";
 import IcpForm, { type IcpDraft, type LookalikePick } from "@/components/enterprise/data-building/icp-form";
+import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
-import { useRuns } from "@/components/enterprise/data-building/builds-list";
+import { forgetRun, useRuns } from "@/components/enterprise/data-building/builds-list";
 import CompanySearch from "@/components/enterprise/data-building/explore/company-search";
 import CompanyPanel from "@/components/enterprise/data-building/explore/company-panel";
 import IndustryResults, { type Counts } from "@/components/enterprise/data-building/explore/industry-results";
@@ -39,7 +44,7 @@ function ScopeSwitch({ value, onChange, counts, loading }: { value: Scope; onCha
             <button key={o.key} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.key)}
               className={cx("flex flex-col items-center gap-1 py-1.5 rounded-lg transition-colors", on ? "bg-[var(--select-soft,#FAEFF1)] text-slate-900" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800")}>
               <span className="text-[12.5px] font-medium">{o.label}</span>
-              <span className={cx("min-w-[42px] px-1.5 h-[18px] grid place-items-center rounded bg-slate-100 font-mono text-[11px] tabular-nums transition-opacity", loading && "animate-pulse opacity-50", on ? "text-slate-900" : "text-slate-600")}>{o.n == null ? "–" : compactN(o.n)}</span>
+              <span className={cx("min-w-[42px] px-1.5 h-[18px] grid place-items-center rounded bg-slate-100 font-mono text-[11px] tabular-nums transition-opacity", loading && "animate-pulse opacity-50", on ? "text-slate-900" : "text-slate-600")}>{o.key === "all" && counts?.records ? `${compactN(counts.records)} records` : o.n == null ? "–" : compactN(o.n)}</span>
             </button>
           );
         })}
@@ -47,20 +52,47 @@ function ScopeSwitch({ value, onChange, counts, loading }: { value: Scope; onCha
   );
 }
 
-function ListPicker({ actor, version, value, onChange }: { actor: string; version: number; value: string; onChange: (id: string) => void }) {
-  const runs = useRuns(actor, version, 50);
-  const lists = (runs || []).filter((r) => r.journey === "generate" || (r.counts?.accounts || 0) > 0);
+const isDraft = (status: string) => status === "draft" || status === "cancelled" || status === "error";
+
+function ListPicker({ ctx, value, onChange }: { ctx: Ctx; value: string; onChange: (id: string) => void }) {
+  const runs = useRuns(ctx.actor, ctx.version, 50);
+  const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const lists = [...(runs || [])].sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite));
+  const cur = lists.find((r) => r.id === value);
+  const working = cur?.status === "queued" || cur?.status === "running";
+  const draft = !!cur && isDraft(cur.status);
+  async function remove() {
+    if (!cur) return;
+    setDeleting(true);
+    const r = await fetch("/api/data-building/builds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor: ctx.actor, action: "delete", id: cur.id }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) as { message?: string; error?: string } : {};
+    setDeleting(false);
+    ctx.say(!!r?.ok, (r?.ok ? j.message || "List deleted." : j.error) || "Couldn't delete this list. Try again.");
+    if (r?.ok) { forgetRun(cur.id); setAsking(false); onChange(""); ctx.refresh(true); }
+  }
   return (
-    <label className="block">
+    <div>
       <span className="flex items-center gap-2 text-[13px] font-medium text-slate-800 mb-2.5"><span className="grid place-items-center w-6 h-6 rounded-md bg-slate-100 text-slate-600"><ListChecks size={13} /></span>List</span>
-      <span className="relative block">
-        <select value={value} onChange={(e) => onChange(e.target.value)} className="appearance-none w-full h-10 pl-3 pr-8 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-800 focus:outline-none focus:border-slate-400">
-          <option value="">All lists</option>
-          {lists.map((r) => <option key={r.id} value={r.id}>{r.name || "Untitled list"}</option>)}
-        </select>
-        <ChevronDown size={14} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-      </span>
-    </label>
+      <div className="relative">
+        <Dropdown value={value} onChange={onChange} ariaLabel="List" options={[{ value: "", label: "All lists" }, ...lists.map((r) => ({ value: r.id, label: `${r.name || "Untitled list"}${isDraft(r.status) ? " (draft)" : ""}` }))]} />
+      </div>
+      {cur && (
+        <div className="mt-2 flex items-center gap-2">
+          <button type="button" onClick={() => ctx.go("builds", { build: cur.id })} className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-lg border border-slate-200 text-[13px] font-medium text-slate-800 hover:border-slate-300">
+            <ExternalLink size={14} className="text-slate-500" />{draft ? "Resume draft" : "Open list"}
+          </button>
+          {!working && (
+            <button type="button" onClick={() => setAsking(true)} title="Delete list" aria-label={`Delete ${cur.name || "this list"}`} className="grid place-items-center w-9 h-9 rounded-lg border border-slate-200 text-slate-500 hover:border-slate-300 hover:text-rose-600"><Trash2 size={14} /></button>
+          )}
+        </div>
+      )}
+      {asking && cur && createPortal(
+        <Modal title="Delete this list?" subtitle={cur.name} onClose={() => setAsking(false)} width={480}
+          footer={<><Btn onClick={() => setAsking(false)}>Cancel</Btn><Btn variant="danger" onClick={() => void remove()} busy={deleting} icon={<Trash2 size={14} />}>Delete list</Btn></>}>
+          <p className="text-[13.5px] text-slate-700">This removes the list along with its companies and people. Companies already in your Target List aren&apos;t affected. This can&apos;t be undone.</p>
+        </Modal>, document.body)}
+    </div>
   );
 }
 
@@ -69,10 +101,11 @@ export default function Explore({ ctx, icp, onIcp, errors, openDomain = "", onBu
   openDomain?: string; onBuildLookalike: (pick: LookalikePick) => void; lookalikeLocked: boolean;
   profileId: string; onFind: (count: number) => void; finding: boolean;
 }) {
+  const params = useSearchParams();
   const [sideOpen, setSideOpen] = useState(true);
   const [company, setCompany] = useState<{ domain: string; name: string } | null>(openDomain ? { domain: openDomain, name: "" } : null);
-  const [scope, setScope] = useState<Scope>("all");
-  const [listId, setListId] = useState("");
+  const [scope, setScope] = useState<Scope>(params.get("saved") === "1" ? "saved" : "all");
+  const [listId, setListId] = useState(params.get("list") || "");
   const [counts, setCounts] = useState<Counts | null>(null);
   const [counting, setCounting] = useState(true);
   const [drawer, setDrawer] = useState<{ domain: string; name: string } | null>(null);
@@ -104,13 +137,13 @@ export default function Explore({ ctx, icp, onIcp, errors, openDomain = "", onBu
   }, [ctx.actor, countKey]);
 
   return (
-    <div className="@container">
+    <div className="@container -mx-4 -mb-4 border-t border-slate-200">
       <IcpForm variant="targeting" value={icp} onChange={changeIcp} errors={errors} actor={ctx.actor} hideModeSwitch
         hideSide={!sideOpen} hideIndustries={scope === "saved"} stickySide
         sideHead={(
           <div className="space-y-3">
             <ScopeSwitch value={scope} onChange={changeScope} counts={counts} loading={counting && !company} />
-            {scope === "saved" && <ListPicker actor={ctx.actor} version={ctx.version} value={listId} onChange={(id) => { setListId(id); setCompany(null); }} />}
+            {scope === "saved" && <ListPicker ctx={ctx} value={listId} onChange={(id) => { setListId(id); setCompany(null); }} />}
           </div>
         )}
         sideTop={scope === "saved" ? undefined : (

@@ -9,7 +9,7 @@ import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { HARVIN_LOGO } from "@/lib/base-path";
 import { CREDIT_RATES, LOOKALIKE_RATE_TEXT, PEOPLE_RATE_TEXT, PLAN_TIERS, creditsLabel } from "@/lib/enterprise/pricing";
-import { ACCOUNT_FIELDS, DEEP_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, premiumPrice } from "@/lib/enterprise/build-fields";
 
 type Group = { key: string; credits: number; name?: string };
 type Row = { at: string; feature: string; action: string; description: string; credits: number; user: string };
@@ -356,9 +356,8 @@ function About() {
     rate("Premium filters", "See the table below", "Per company, charged only when a value is found."),
     rate("Signal monitoring", `${creditsLabel(CREDIT_RATES.signalMonitorMonth)} per company per month`),
   ];
-  const premium = ACCOUNT_FIELDS.filter((f) => f.premium).map((f) => ({ label: f.label, deep: (DEEP_KEYS as readonly string[]).includes(f.key), cost: premiumPrice(f.key) }))
-    .sort((a, b) => Number(a.deep) - Number(b.deep) || a.label.localeCompare(b.label));
-  const free = ["Finding companies by industry", "Creating Target Profiles", "Exporting companies and people", "Previewing look-alike companies", "Company Fit scoring on every list"];
+  const premium = ACCOUNT_FIELDS.filter((f) => f.premium).map((f) => ({ label: f.label, cost: premiumPrice(f.key) })).filter((f) => f.cost > 0).sort((a, b) => a.label.localeCompare(b.label));
+  const free = ["Finding companies by industry", "Business model, category and technologies", "Creating Target Profiles", "Exporting companies and people", "Previewing look-alike companies", "Company Fit scoring on every list"];
   return (
     <div className="space-y-8">
       <div className="rounded-2xl bg-slate-100 px-8 py-14 text-center">
@@ -409,28 +408,15 @@ function About() {
           </Card>
         </div>
         <Card title="Premium filters" className="xl:col-span-2" right={<span className="text-[12.5px] text-slate-500">Per company, charged only when a value is found</span>}>
-          <div className="mt-3 grid grid-cols-1 md:grid-cols-2 md:divide-x divide-slate-100 border-t border-slate-100">
-            {[["Standard", premium.filter((f) => !f.deep)], ["Advanced", premium.filter((f) => f.deep)]].map(([group, rows]) => {
-              const list = rows as typeof premium;
-              return (
-                <div key={group as string} className="flex flex-col">
-                  <div className="flex items-center justify-between px-6 py-2.5 bg-slate-50 text-[12px] font-semibold uppercase tracking-wide text-slate-500">
-                    <span>{group as string}</span>
-                    <span>{list[0] ? `${creditsLabel(list[0].cost)} each` : ""}</span>
-                  </div>
-                  <ul className="flex-1 flex flex-col divide-y divide-slate-100">
-                    {list.map((f) => (
-                      <li key={f.label} className="flex-1 flex items-center justify-between px-6 py-3 text-[13.5px]">
-                        <span className="font-medium text-slate-900">{f.label}</span>
-                        <span className="tabular-nums text-slate-700">{creditsLabel(f.cost)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
-          </div>
-          <p className="px-6 py-3.5 border-t border-slate-100 text-[12.5px] text-slate-500">Industry, employee size, headquarters and country are free.</p>
+          <ul className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-px bg-slate-100 border-t border-slate-100">
+            {premium.map((f) => (
+              <li key={f.label} className="flex items-center justify-between bg-white px-6 py-3 text-[13.5px]">
+                <span className="font-medium text-slate-900">{f.label}</span>
+                <span className="tabular-nums text-slate-700">{creditsLabel(f.cost)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="px-6 py-3.5 border-t border-slate-100 text-[12.5px] text-slate-500">Business model, category, technologies, industry, employee size, headquarters and country are free.</p>
         </Card>
       </div>
     </div>

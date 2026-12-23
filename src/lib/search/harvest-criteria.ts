@@ -30,6 +30,7 @@ export type HarvestCriteria = {
   excludeTerms?: string[];
   excludeJunk?: boolean;
   onlyDomains?: string[];
+  keepDuplicates?: boolean;
   skipDomains?: string[];
   nameQuery?: string;
 };

@@ -174,7 +174,7 @@ export default function BuildWizard({ ctx, journey, fromRun = "", openDomain = "
   const findsLeads = journey === "enrich" && !noPeople && !pickMode;
   const premiumPerAccount = accounts ? fieldsFor("accounts", accounts).filter((f) => f.premium).reduce((n, f) => n + premiumPrice(f.key), 0) : 0;
   const creditCap = premiumPerAccount * allAccounts;
-  const premiumPicked = accounts ? fieldsFor("accounts", accounts).filter((f) => f.premium) : [];
+  const premiumPicked = accounts ? fieldsFor("accounts", accounts).filter((f) => f.premium && premiumPrice(f.key) > 0) : [];
   const enrichCreditNote = [
     premiumPicked.length ? `${premiumPicked.map((f) => `${f.label} ${premiumPrice(f.key)} credit${premiumPrice(f.key) === 1 ? "" : "s"}`).join(", ")} per company, only where a value is found.` : "",
     emailGaps || phoneGaps ? "Emails and phone numbers are charged only when found." : "",

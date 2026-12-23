@@ -5,7 +5,7 @@ import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CheckCircle2, CircleAlert, FileSpreadsheet, Loader2, Plus, RefreshCw, Trash2, Users, Building2, X, Zap } from "lucide-react";
 import { cx } from "@/components/enterprise/head/kit";
-import { ACCOUNT_FIELDS, LEAD_FIELDS, autoMap, normDomain, resolveColumn, type BuildField, type Mapping } from "@/lib/enterprise/build-fields";
+import { ACCOUNT_FIELDS, LEAD_FIELDS, autoMap, normDomain, premiumPrice, resolveColumn, type BuildField, type Mapping } from "@/lib/enterprise/build-fields";
 import { CREDIT_RATES, creditsLabel } from "@/lib/enterprise/pricing";
 
 export type SheetUpload = { fileName: string; headers: string[]; rows: Array<Record<string, unknown>>; mapping: Mapping; active?: string[]; custom?: Array<{ key: string; label: string }> };
@@ -283,7 +283,7 @@ function AddColumn({ kind, hidden, onAdd, onCustom }: { kind: "accounts" | "lead
         <div className="absolute left-4 bottom-full mb-1 z-30 w-80 bg-white border border-slate-200 rounded-md shadow-[0_8px_24px_rgba(15,23,42,0.12)] py-1">
           {hidden.length === 0 && <p className="px-3.5 py-2 text-[12.5px] text-slate-500">Name the column you want Harvin to fill.</p>}
           {hidden.map((f) => (
-            <button key={f.key} type="button" onClick={() => { onAdd(f.key); setOpen(false); }} className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2 text-[13.5px] text-slate-800 hover:bg-slate-50">{f.label}{f.premium && <span className="text-[11px] font-semibold text-amber-700">Premium · 1 credit per account</span>}</button>
+            <button key={f.key} type="button" onClick={() => { onAdd(f.key); setOpen(false); }} className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2 text-[13.5px] text-slate-800 hover:bg-slate-50">{f.label}{f.premium && premiumPrice(f.key) > 0 && <span className="text-[11px] font-semibold text-amber-700">Premium · {premiumPrice(f.key)} credits per account</span>}</button>
           ))}
           {(
             <form onSubmit={(e) => { e.preventDefault(); if (custom.trim()) { onCustom(custom.trim()); setCustom(""); setOpen(false); } }} className="flex gap-2 px-3 py-2 border-t border-slate-100 mt-1">

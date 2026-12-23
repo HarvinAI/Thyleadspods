@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Building, ListPlus, Lock, Cpu, FileText, Loader2, RefreshCw, Link2, MapPin, Network, PanelLeftClose, PanelLeftOpen, Tags, Users, X } from "lucide-react";
 import { TableLoading } from "@/components/enterprise/table-loading";
+import { PANE_HEIGHT } from "@/components/enterprise/data-building/dropdown";
 import CompanyAvatar from "@/components/company-avatar";
 import { Card, cx } from "@/components/enterprise/head/kit";
 import { LinkedInLink } from "@/components/enterprise/data-building/shared";
@@ -200,7 +201,7 @@ export default function CompanyPanel({ actor, domain, fallbackName, layout, icp,
   } : null;
 
   return (
-    <div className={cx("@container/panel flex flex-col min-h-0", page ? "rounded-xl border border-slate-200 bg-white" : "h-full")}>
+    <div className={cx("@container/panel flex flex-col min-h-0", page ? cx("bg-white", PANE_HEIGHT) : "h-full")}>
       <header className={cx("flex items-start gap-4 border-b border-slate-200", page ? "px-6 py-5" : "px-5 py-4")}>
         {onToggleFilters && (
           <button type="button" onClick={onToggleFilters} aria-label={filtersHidden ? "Show filters" : "Hide filters"} title={filtersHidden ? "Show filters" : "Hide filters"}

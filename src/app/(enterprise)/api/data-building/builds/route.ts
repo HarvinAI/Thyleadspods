@@ -908,10 +908,12 @@ async function handlePost(req: NextRequest) {
     const raw =Array.isArray(body.items) ? (body.items as Array<Record<string, unknown>>).slice(0, ENRICH_COLUMN_MAX_ACCOUNTS) : [];
     const byProject = new Map<string, Map<string, Record<string, string>>>();
     const scope = m.head ? null : await talScope(m);
+    const unplaced = raw.some((it) => !str(it?.projectId, 120));
+    const home = !unplaced ? "" : m.projectIds[0] || (m.head ? await ensurePoolProject(m.companyId) : await ensureSdrProject({ companyId: m.companyId, email: m.email, name: m.name }).catch(() => ""));
     for (const it of raw) {
-      const projectId = m.head && !str(it?.projectId, 120) ? m.projectIds[0] || "" : str(it?.projectId, 120);
+      const projectId = str(it?.projectId, 120) || home;
       const domain = normDomain(str(it?.domain, 300));
-      if (!domain || !(m.projectIds.includes(projectId) || (scope && inScope(scope, projectId, domain)))) continue;
+      if (!domain || !projectId || !(projectId === home || m.projectIds.includes(projectId) || (scope && inScope(scope, projectId, domain)))) continue;
       const input: Record<string, string> = { domain, company_name: cleanCompanyName(str(it.name, 200)) || domain };
       for (const k of ["industry", "country"]) { const v = str(it[k], 200); if (v) input[k] = v; }
       const group = byProject.get(projectId) || new Map<string, Record<string, string>>();

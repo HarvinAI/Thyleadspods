@@ -16,14 +16,14 @@ import Exclusions from "@/components/enterprise/data-building/exclusions";
 import ActivityTab from "@/components/enterprise/data-building/activity";
 import BuildWizard from "@/components/enterprise/data-building/build-wizard";
 import BuildView from "@/components/enterprise/data-building/build-view";
-import BuildsList, { prefetchRuns } from "@/components/enterprise/data-building/builds-list";
+import { prefetchRuns } from "@/components/enterprise/data-building/builds-list";
 import JourneyPicker from "@/components/enterprise/data-building/journeys";
 import ProfileEditor from "@/components/enterprise/data-building/profile-editor";
 import CompanyProfile, { useCompanyContext } from "@/components/enterprise/data-building/company-profile";
 import { markWelcomeSeen, welcomeSeen } from "@/components/enterprise/onboarding/get-started";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
-import { DB_SECTIONS, dbPath, dbTabOfPath, legacyDbHref } from "@/lib/enterprise/db-nav";
+import { DB_SECTIONS, dbHref, dbPath, dbTabOfPath, legacyDbHref } from "@/lib/enterprise/db-nav";
 import { softPush } from "@/lib/enterprise/soft-nav";
 import { withBase } from "@/lib/base-path";
 
@@ -35,7 +35,7 @@ const BUILDING_TABS: TabDef[] = [
   { key: "overview", label: "Build" },
   { key: "people", label: "People" },
   { key: "candidates", label: "Discover" },
-  { key: "builds", label: "Lists" },
+  { key: "builds", label: "List" },
   { key: "exclusions", label: "Exclusions" },
   { key: "activity", label: "Activity" },
   { key: "company", label: "Company Profile" },
@@ -82,7 +82,8 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
   const pathname = usePathname() || "/data-building";
   const params = useSearchParams();
   const tabs = section === "tal" ? TAL_TABS : BUILDING_TABS;
-  const raw = section === "tal" ? params.get("tab") || "" : dbTabOfPath(pathname);
+  const listsHome = section === "building" && dbTabOfPath(pathname) === "builds" && !params.get("build") && !params.get("edit") && !params.get("mode");
+  const raw = section === "tal" ? params.get("tab") || "" : listsHome ? "overview" : dbTabOfPath(pathname);
   const legacy = section === "building" && !raw;
   const tab = (tabs.some((t) => t.key === raw) ? raw : tabs[0].key) as Tab;
   const mode = params.get("mode") || "";
@@ -97,6 +98,8 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
   const ov = useDb<OverviewResp>(actor, { view: "overview" }, version);
 
   useEffect(() => { if (legacy) window.history.replaceState(null, "", withBase(legacyDbHref(new URLSearchParams(params.toString())))); }, [legacy, params]);
+
+  useEffect(() => { if (listsHome) window.history.replaceState(null, "", withBase(dbHref("overview", { saved: "1" }))); }, [listsHome]);
 
   useEffect(() => { prefetchRuns(actor); }, [actor]);
 
@@ -147,17 +150,19 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
   const heading = sec ? { title: sec.label, sub: sec.sub } : TITLE[section];
   const focused = section === "building" && (mode === "start" || mode === "enrich" || mode === "generate" || mode === "company" || !!buildId || !!editId);
 
+  const wide = !!sec && tab === "overview" && !focused && params.get("how") !== "upload";
+
   return (
-    <div className={cx("px-8 pt-2 max-w-[1680px] @container", sec && tab === "overview" && !focused ? "pb-4" : "pb-10")}>
+    <div className={cx("pt-2 @container", wide ? "px-4" : "px-8 max-w-[1680px]", sec && tab === "overview" && !focused ? "pb-4" : "pb-10")}>
       {section === "building" && mode === "start" && <JourneyPicker onPick={start} onBack={() => go("overview")} full />}
       {section === "building" && mode === "company" && <CompanyProfile ctx={ctx} first={welcome} onDone={() => go("overview")} onBack={() => go("overview")} onSkip={welcome ? () => go("overview") : undefined} />}
       {section === "building" && (mode === "enrich" || mode === "generate") && <BuildWizard ctx={ctx} journey={mode} fromRun={params.get("from") || ""} uploadKind={params.get("kind") === "leads" ? "leads" : "accounts"} onExit={() => go("overview")} onStarted={(id) => push(new URLSearchParams({ build: id }), dbPath("overview"))} />}
-      {section === "building" && buildId && !mode && <BuildView ctx={ctx} id={buildId} onBack={() => go("builds")} onSaved={() => go("builds", { view: "saved" })} />}
-      {section === "building" && editId && !mode && !buildId && <ProfileEditor ctx={ctx} id={editId} onExit={() => go("builds")} />}
+      {section === "building" && buildId && !mode && <BuildView ctx={ctx} id={buildId} onBack={() => go("overview", { saved: "1", list: buildId })} onSaved={() => go("overview", { saved: "1" })} />}
+      {section === "building" && editId && !mode && !buildId && <ProfileEditor ctx={ctx} id={editId} onExit={() => go("overview", { saved: "1" })} />}
 
       {!focused && (
         <>
-          <header className={cx("flex flex-wrap @min-[900px]:flex-nowrap justify-between gap-x-6 gap-y-3 pt-2", sec && tab === "overview" ? "items-center mb-4" : "items-start mb-5")}>
+          <header className={cx("flex flex-wrap @min-[900px]:flex-nowrap justify-between gap-x-6 gap-y-3", wide ? "items-center mb-2" : sec && tab === "overview" ? "pt-2 items-center mb-4" : "pt-2 items-start mb-5")}>
             <div className="min-w-0 flex-1">
               {sec && tab === "overview" ? <div ref={setHeaderLeft} className="flex min-h-[44px] items-center" /> : (
                 <>
@@ -194,7 +199,6 @@ export default function DataBuilding({ section = "building" }: { section?: "buil
           )}
 
           {tab === "overview" && <Overview ctx={ctx} data={ov.data} loading={ov.loading && !ov.data} error={ov.error} onStart={start} />}
-          {tab === "builds" && <BuildsList key={params.get("view") || "all"} ctx={ctx} onStart={start} initialView={params.get("view") === "saved" ? "saved" : "all"} />}
           {tab === "exclusions" && <Exclusions ctx={ctx} />}
           {tab === "activity" && <ActivityTab ctx={ctx} />}
           {tab === "company" && <CompanyProfile ctx={ctx} embedded onDone={() => ctx.refresh()} onBack={() => go("overview")} />}

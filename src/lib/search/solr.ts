@@ -226,6 +226,8 @@ const terms = (field: string, values: string[]) => `{!terms f=${field} separator
 const range = (field: string, min: number | null, max: number | null) => `${field}:[${min ?? "*"} TO ${max ?? "*"}]`;
 const phrase = (t: string) => `"${t.replace(/["\\]/g, " ").trim()}"`;
 
+const HIT_FIELDS = "id,name_s,domain_s,linkedin_s,industry_s,emp_i,size_s,rev_s,founded_i,type_s,categories_ss,hq_country_s,hq_city_s,tech_ss,keywords_ss,parent_s,staff_top_s,about_txtm,spec_txtm,site_txtm,score";
+
 export function solrParams(c: HarvestCriteria, offset: number, limit: number, legacy = false): URLSearchParams {
   const p = new URLSearchParams();
   const tx = (f: string) => (legacy ? f.replace(/_txtm$/, "_txt_en") : f);
@@ -253,7 +255,7 @@ export function solrParams(c: HarvestCriteria, offset: number, limit: number, le
   if (c.skipDomains?.length) { p.set("skipAll", "*:*"); p.set("skipDomains", terms("domain_s", c.skipDomains)); fq.push("{!bool filter=$skipAll must_not=$skipDomains}"); }
   const ex = (c.excludeTerms || []).map(phrase).filter((x) => x !== '""');
   if (ex.length) fq.push(`-(${textFields(["ind_txtm", "name_txtm", "kw_txtm", "spec_txtm"]).split(" ").map((f) => `${f}:(${ex.join(" OR ")})`).join(" OR ")})`);
-  fq.push(`{!collapse field=domain_s nullPolicy=expand sort='${EMP} desc'}`);
+  if (!c.keepDuplicates) fq.push(`{!collapse field=domain_s nullPolicy=expand sort='${EMP} desc'}`);
   for (const f of fq) p.append("fq", f);
   if (c.terms.length) {
     p.set("defType", "edismax");
@@ -270,7 +272,7 @@ export function solrParams(c: HarvestCriteria, offset: number, limit: number, le
   }
   p.set("start", String(offset));
   p.set("rows", String(limit));
-  p.set("fl", "*,score");
+  p.set("fl", HIT_FIELDS);
   p.set("wt", "json");
   return p;
 }
@@ -278,13 +280,14 @@ export function solrParams(c: HarvestCriteria, offset: number, limit: number, le
 function hitFromDoc(d: Record<string, unknown>): HarvestHit {
   const s = (k: string) => (typeof d[k] === "string" ? (d[k] as string) : "");
   const ss = (k: string) => (Array.isArray(d[k]) ? (d[k] as string[]) : []);
-  return hitFrom({
+  const hit = hitFrom({
     _id: d.id, name: s("name_s"), domain: s("domain_s"), linkedinUrl: s("linkedin_s"), industry: s("industry_s"),
     employeesOnLinkedin: typeof d.emp_i === "number" ? d.emp_i : null, size: s("size_s"), revenueRange: s("rev_s"),
     foundedYear: typeof d.founded_i === "number" ? d.founded_i : null, type: s("type_s"), categories: ss("categories_ss"),
     hq: { countryCode: s("hq_country_s"), city: s("hq_city_s") }, tech: { items: ss("tech_ss").map((name) => ({ name })) },
     keywords: { list: ss("keywords_ss") }, corp: { parent: { name: s("parent_s") } }, workforce: { topCountry: s("staff_top_s") },
   });
+  return { ...hit, about: (s("about_txtm") || s("site_txtm")).slice(0, 1200), specialties: s("spec_txtm").split(" · ").filter(Boolean).slice(0, 12) };
 }
 
 let indexMode: { at: number; legacy: boolean } | null = null;
@@ -313,6 +316,14 @@ export async function searchSolr(c: HarvestCriteria, offset: number, limit: numb
   return { engine: "solr", total: typeof res.numFound === "number" ? res.numFound : null, hits: (res.docs || []).map(hitFromDoc), tookMs: Date.now() - t0 };
 }
 
+
+export async function solrIdsByDomain(domains: string[]): Promise<string[]> {
+  const p = new URLSearchParams({ q: "*:*", fl: "id", rows: String(domains.length), wt: "json" });
+  p.append("fq", terms("domain_s", domains));
+  p.append("fq", "{!collapse field=domain_s nullPolicy=ignore sort='emp_eff_i desc'}");
+  const j = await solrFetch(`/select`, { method: "POST", body: p.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" }, timeoutMs: 5_000 });
+  return ((j.response as { docs?: Array<{ id: string }> } | undefined)?.docs || []).map((d) => d.id);
+}
 
 export type ExampleCompany = {
   domain: string; name: string; industry: string; country: string; employees: number | null; size: string; revenue: string;

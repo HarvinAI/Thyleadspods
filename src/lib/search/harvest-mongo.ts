@@ -6,7 +6,7 @@ import { escapeRegex, parseRevenue, revenueOverlaps, type HarvestCriteria } from
 export type HarvestHit = {
   id: string; name: string; domain: string; linkedinUrl: string; industry: string; employees: number | null; size: string;
   revenue: string; country: string; city: string; foundedYear: number | null; type: string;
-  tech: string[]; keywords: string[]; parent: string; staffTop: string; categories: string[];
+  tech: string[]; keywords: string[]; parent: string; staffTop: string; categories: string[]; about?: string; specialties?: string[];
 };
 export type HarvestResult = { engine: "solr" | "mongo"; total: number | null; atLeast?: number; hits: HarvestHit[]; tookMs: number };
 

@@ -488,6 +488,7 @@ export async function chargePremium(run: Run, accts: AcctDoc[]) {
     scoringSpent = scoringCredits(covered);
   }
   if (due.length === 0 && touched.size === 0) return 0;
+  due.sort((a, b) => Number(a.price > 0) - Number(b.price > 0));
   const fits = (budget: number) => { let used = 0, k = 0; for (const d of due) { if (used + d.price > budget + 1e-9) break; used += d.price; k += 1; } return { used, k }; };
   const want = due.length ? fits((await walletOf(run.companyId, run.actor || "")).balance) : { used: 0, k: 0 };
   const paidCredits = want.used > 0 ? await spendUpTo(run.companyId, want.used, run.actor || "", { feature: "Lists", action: "Premium filters", description: run.name }) : 0;
