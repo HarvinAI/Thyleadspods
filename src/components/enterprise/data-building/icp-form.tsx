@@ -875,7 +875,8 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         return (
           <div className={cx("grid grid-cols-1", stickySide ? "items-start" : "items-stretch gap-5", !hideSide && "@min-[1000px]:grid-cols-[340px_minmax(0,1fr)]")}>
             <InlineMenus.Provider value={stickySide}>
-            <aside className={cx("@container flex flex-col bg-white border-slate-200", stickySide ? cx("border-b @min-[1000px]:border-b-0 @min-[1000px]:border-r overflow-y-auto overscroll-contain", PANE_HEIGHT) : "rounded-xl border overflow-hidden", hideSide && "hidden")} aria-label="Filters">
+            <aside className={cx("@container flex flex-col bg-white border-slate-200", stickySide ? cx("border-b @min-[1000px]:border-b-0 @min-[1000px]:border-r", PANE_HEIGHT) : "rounded-xl border overflow-hidden", hideSide && "hidden")} aria-label="Filters">
+              <div className={cx("flex flex-col", stickySide && "relative flex-1 min-h-0 overflow-y-auto overscroll-contain")}>
               {sideHead ? (
                 <div className={cx("px-4 pt-3 pb-3 border-b border-slate-200 bg-white", stickySide && "sticky top-0 z-30")}>
                   {sideHead}
@@ -952,7 +953,8 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
                   </ul>
                 )}
               </div>
-              <div className={cx("flex justify-end px-4 py-2.5 border-t border-slate-200 bg-white", stickySide && "sticky bottom-0 z-20 mt-auto")}>
+              </div>
+              <div className="shrink-0 flex justify-end px-4 py-2.5 border-t border-slate-200 bg-white">
                 <button type="button" onClick={resetAll} disabled={nActive === 0} className="h-8 px-3 rounded-lg border border-slate-200 text-[12.5px] font-medium text-slate-700 enabled:hover:border-slate-300 enabled:hover:text-slate-900 disabled:opacity-45 transition-colors">
                   Clear filters{nActive > 0 ? ` (${nActive})` : ""}
                 </button>

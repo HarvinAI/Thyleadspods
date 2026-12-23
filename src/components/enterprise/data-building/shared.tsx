@@ -406,27 +406,27 @@ export function TagInput({ value, onChange, options = [], placeholder = "Add", i
                 const pick = (mode: "include" | "exclude", checked: boolean) => (
                   <button type="button" tabIndex={-1} aria-pressed={checked} aria-label={`${mode === "include" ? "Include" : "Exclude"} ${o}`}
                     onClick={(e) => { e.stopPropagation(); e.preventDefault(); setMode(o, mode); }}
-                    className={cx("inline-flex items-center gap-1 h-6 px-2 rounded-[5px] text-[11.5px] font-medium transition-colors",
+                    className={cx("inline-flex items-center gap-1 h-6 rounded-[5px] text-[11.5px] font-medium transition-colors", inline ? "px-1" : "px-2",
                       checked ? (mode === "include" ? "bg-[var(--select-fill)] text-[var(--select-ink)]" : "bg-rose-600 text-[#fff]") : "text-slate-500 hover:bg-slate-100 hover:text-slate-900")}>
-                    {mode === "include" ? <Check size={11} strokeWidth={2.75} /> : <Minus size={11} strokeWidth={2.75} />}
+                    {!inline && (mode === "include" ? <Check size={11} strokeWidth={2.75} /> : <Minus size={11} strokeWidth={2.75} />)}
                     {mode === "include" ? "Include" : "Exclude"}
                   </button>
                 );
                 const reveal = i === active;
                 return (
                   <div key={o} role="option" aria-selected={on} data-i={i} onMouseEnter={() => setActive(i)} onClick={() => toggle(o)}
-                    className={cx("flex w-full items-center gap-2.5 rounded-lg px-2.5 h-9 text-left text-[13px] cursor-pointer transition-colors", i === active ? "bg-slate-50 text-slate-900" : "text-slate-700")}>
-                    <span aria-hidden className={cx("grid h-4 w-4 shrink-0 place-items-center rounded border transition-colors",
+                    className={cx("flex w-full items-center rounded-lg h-9 text-left text-[13px] cursor-pointer transition-colors", inline ? "gap-1.5 pl-2 pr-1" : "gap-2.5 px-2.5", i === active ? "bg-slate-50 text-slate-900" : "text-slate-700")}>
+                    {!inline && <span aria-hidden className={cx("grid h-4 w-4 shrink-0 place-items-center rounded border transition-colors",
                       inc ? "border-[var(--select-border)] bg-[var(--select-fill)] text-[var(--select-ink)]" : ex ? "border-rose-600 bg-rose-600 text-[#fff]" : "border-slate-300")}>
                       {inc ? <Check size={11} strokeWidth={3} /> : ex ? <Minus size={11} strokeWidth={3} /> : null}
-                    </span>
+                    </span>}
                     <span className={cx("min-w-0 flex-1 truncate", inc && "font-medium text-slate-900", ex && "text-slate-500 line-through decoration-slate-400")} title={o}>{label}</span>
                     {counts?.[o] != null && <span className="shrink-0 text-[12px] tabular-nums text-slate-400">{counts[o].toLocaleString()}</span>}
-                    {(!inline || excludable) && <span role="group" aria-label={`Include or exclude ${o}`}
+                    <span role="group" aria-label={`Include or exclude ${o}`}
                       className={cx("flex shrink-0 items-center gap-0.5 rounded-md border p-0.5 transition-colors", reveal ? "border-slate-300 bg-white" : "border-slate-200 bg-white")}>
-                      {!inline && pick("include", inc)}
-                      {excludable && <>{!inline && <span aria-hidden className="mx-0.5 h-4 w-px bg-slate-300" />}{pick("exclude", ex)}</>}
-                    </span>}
+                      {pick("include", inc)}
+                      {excludable && <><span aria-hidden className={cx("h-4 w-px bg-slate-300", !inline && "mx-0.5")} />{pick("exclude", ex)}</>}
+                    </span>
                   </div>
                 );
               }

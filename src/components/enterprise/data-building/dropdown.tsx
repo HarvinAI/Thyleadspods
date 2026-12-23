@@ -32,8 +32,13 @@ export function useInlineMenu(open: boolean, menu: React.RefObject<HTMLElement |
   const inline = useContext(InlineMenus);
   useEffect(() => {
     if (!open || !inline) return;
-    const t = window.setTimeout(() => menu.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 80);
-    return () => window.clearTimeout(t);
+    let t = 0;
+    const show = () => { window.clearTimeout(t); t = window.setTimeout(() => menu.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 80); };
+    show();
+    const field = menu.current?.parentElement;
+    const ro = field ? new ResizeObserver(show) : null;
+    if (field) ro?.observe(field);
+    return () => { window.clearTimeout(t); ro?.disconnect(); };
   }, [open, inline, menu]);
   return inline;
 }
