@@ -116,7 +116,7 @@ export const CREDIT_RULES_TEXT = [
   `Finding people uses ${creditsLabel(CREDIT_RATES.peoplePerCompany)} per company where Harvin finds people, however many it finds there (up to ${FREE_LEADS_PER_COMPANY} per company on the Free plan and ${MAX_LEADS_PER_COMPANY} on paid plans). Nothing is charged for a company with no one found.`,
   "Company Fit scoring is free and runs on every list.",
   `A look-alike list (companies like one you pick) uses ${creditsLabel(CREDIT_RATES.lookalikePerCompany)} per company found. Previewing look-alikes before you start the list is free.`,
-  `Premium filters: annual revenue, MAU, store count and funding stage use ${creditsLabel(CREDIT_RATES.deepField)} per company, charged only when a value is found. Category, business model, technologies, industry, employee size, headquarters and country are free.`,
+  `Premium filters: annual revenue, website traffic, store count and funding stage use ${creditsLabel(CREDIT_RATES.deepField)} per company, charged only when a value is found. Category, business model, technologies, industry, employee size, headquarters and country are free.`,
   `A work email found uses ${creditsLabel(CREDIT_RATES.verifiedEmail)} and a phone number ${creditsLabel(CREDIT_RATES.phone)}, only when found. Invalid contacts are refunded automatically. Emails and phone numbers are locked on the Free plan; upgrade to Starter or above to reveal them.`,
   `Exporting companies and people is free. Signal monitoring uses ${CREDIT_RATES.signalMonitorMonth} credits per account per month.`,
   "Monthly plan credits roll over for one month, then expire. Annual plans receive all credits up front. Credit packs last 12 months.",

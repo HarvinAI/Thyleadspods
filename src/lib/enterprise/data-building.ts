@@ -88,7 +88,7 @@ async function buildUniverse(me: SdrIdentity, fresh: boolean, stale: boolean): P
     const key = keyOf(row.projectId, row.domain);
     const ex = extrasByKey.get(key)?.extras || {};
     const bm = pick(ex, [/business.?model/i, /^model$/i, /b2b|b2c/i, /^type$/i, /customer.?type/i]);
-    const mauRaw = pick(ex, [/^mau$/i, /monthly.?active/i, /\bmau\b/i, /active.?users/i]);
+    const mauRaw = pick(ex, [/^mau$/i, /monthly.?active/i, /\bmau\b/i, /active.?users/i, /website.?traffic/i, /monthly.?(website.?)?visits/i]);
     const industry = row.industry || pick(ex, [/category/i, /segment/i, /domain.?type/i, /^type$/i], /sub/i);
     const facts: AccountFacts = {
       industry,

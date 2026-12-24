@@ -1204,7 +1204,7 @@ async function handleGet(req: NextRequest) {
       if (withRev.length) traits.push({ icon: "revenue", pct: Math.round((rev10 / withRev.length) * 100), text: "have > $10M revenue" });
       if (countries[0]) traits.push({ icon: "location", pct: countries[0].pct, text: `are ${countries[0].label} headquartered` });
       if (tech[0]) traits.push({ icon: "tech", pct: tech.slice(0, 3).filter((t) => t.label !== "Others").length ? Math.min(100, tech[0].pct) : 0, text: `use ${tech.filter((t) => t.label !== "Others").slice(0, 3).map((t) => t.label).join(", ")}` });
-      if (avgMau) traits.push({ icon: "mau", pct: null, text: `Avg. MAU: ${avgMau >= 1e6 ? `${(avgMau / 1e6).toFixed(1)}M` : avgMau.toLocaleString()} (where available)` });
+      if (avgMau) traits.push({ icon: "mau", pct: null, text: `Avg. website traffic: ${avgMau >= 1e6 ? `${(avgMau / 1e6).toFixed(1)}M` : avgMau.toLocaleString()} (where available)` });
       return { count: n, traits, industries, tech, countries };
     };
     return NextResponse.json({

@@ -59,7 +59,7 @@ export const CRITERIA: Array<{ key: CriterionKey; label: string; hint: string }>
   { key: "geography", label: "Company Location", hint: "Country, state or city where the company is headquartered" },
   { key: "workforce", label: "Workforce location", hint: "Where the company's employees work" },
   { key: "revenue", label: "Annual revenue", hint: "Revenue range" },
-  { key: "mau", label: "Monthly active users (MAU)", hint: "Product usage range" },
+  { key: "mau", label: "Website traffic", hint: "Monthly visits to their website" },
   { key: "stores", label: "Store count", hint: "Number of offline stores" },
   { key: "funding", label: "Funding stage", hint: "Seed, Series A, …" },
   { key: "category", label: "Category", hint: "e.g. Skincare brand, Quick commerce" },
@@ -188,7 +188,7 @@ function StaffShare({ value, onChange, places, hqIn, excluded }: { value: number
       <input id="staff-min-pct" type="range" min={STAFF_PCT_FLOOR} max={STAFF_PCT_MAX} step={5} value={v}
         onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-[var(--select)] cursor-pointer" />
       <div className="flex justify-between text-[11px] text-slate-400 mt-0.5"><span>{STAFF_PCT_FLOOR}%</span><span>50%</span><span>{STAFF_PCT_MAX}%</span></div>
-      {places.length > 0 && <p className="text-[11.5px] text-slate-500 mt-1.5">Companies{hqIn.length ? ` headquartered in ${list(hqIn)} and` : ""} with at least {v}% of their team in {list(places)}.</p>}
+      {places.length > 0 && <p className="text-[11.5px] text-slate-500 mt-1.5">Companies{hqIn.length ? ` headquartered in ${list(hqIn)} and` : ""} with at least {v}% of their team in {list(places)}. If staff locations aren&rsquo;t known, the company&rsquo;s HQ country is used.</p>}
       {excluded.length > 0 && <p className="text-[11.5px] text-slate-500 mt-1.5">Companies with {v}% or more of their team in {list(excluded)} are left out.</p>}
     </div>
   );
@@ -994,7 +994,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         )}
         {targeting && <div className="pt-4 border-t border-slate-200"><p className="text-[13px] font-semibold text-slate-900">{noCredits ? "More criteria" : "Premium criteria"}</p>{!noCredits && <p className="text-[12px] text-slate-500 mt-0.5">Charged per account where Harvin finds a value.</p>}</div>}
         {ordered.length === 0 ? (
-          <p className={cx("text-[12.5px] text-slate-400", targeting && "pt-2")}>{targeting ? (noCredits ? "None added. Use Add criterion for annual revenue, MAU, store count or funding stage." : "None added. Use Add premium criterion for annual revenue, MAU, store count or funding stage.") : "No extra criteria. Accounts are matched on industry and your description only."}</p>
+          <p className={cx("text-[12.5px] text-slate-400", targeting && "pt-2")}>{targeting ? (noCredits ? "None added. Use Add criterion for annual revenue, website traffic, store count or funding stage." : "None added. Use Add premium criterion for annual revenue, website traffic, store count or funding stage.") : "No extra criteria. Accounts are matched on industry and your description only."}</p>
         ) : (
           <div className={cx(targeting && "pt-3")}>
             {ordered.map((c) => (

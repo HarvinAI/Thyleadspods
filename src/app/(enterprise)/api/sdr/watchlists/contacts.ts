@@ -46,7 +46,7 @@ function accountFitOf(pa: PaDoc | undefined): number {
   const ex = (pa?.extras || {}) as Record<string, unknown>;
   const s = Math.round(Number(pa?.score ?? pa?.signalScore ?? NaN));
   if (Number.isFinite(s) && s > 0) return s;
-  return accountDemoScore({ mau: pick(ex, ["mau", "monthlyactiveusers"]), category: industryOf(ex), subCategory: pick(ex, ["subcategory", "subsegment"]), leadCount: Number(pa?.leadCount || 0) });
+  return accountDemoScore({ mau: pick(ex, ["mau", "monthlyactiveusers", "websitetraffic", "monthlyvisits"]), category: industryOf(ex), subCategory: pick(ex, ["subcategory", "subsegment"]), leadCount: Number(pa?.leadCount || 0) });
 }
 
 export async function loadContactSet(me: SdrIdentity, id: string, override?: unknown): Promise<ContactSet | null> {

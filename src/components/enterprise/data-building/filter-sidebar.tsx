@@ -213,7 +213,7 @@ export function Section({ title, count, open, onToggle, onClear, children }: {
 
 const SECTION_TITLE: Record<FilterSection, string> = {
   name: "Company name / domain", industry: "Industry", location: "Location", size: "Employee size", revenue: "Annual revenue",
-  mau: "MAU / monthly visits", funding: "Funding stage", stores: "Store count", category: "Category", businessModel: "Business model",
+  mau: "Website traffic", funding: "Funding stage", stores: "Store count", category: "Category", businessModel: "Business model",
   tech: "Technologies", fit: "Fit", leads: "Has leads",
 };
 
@@ -348,7 +348,7 @@ export function FilterSidebar({ value, onChange, facets, loading, sections, clas
       case "revenue":
         return <>{buckets(REVENUE_BUCKETS, "revenue", "revenue")}<RangeInputs kind="revenue" value={draft.revenueRange} onChange={setRange("revenueRange")} hint="USD, e.g. 5M to 250M" /></>;
       case "mau":
-        return <>{buckets(bucketChoices("mau"), "mau", "mau")}<RangeInputs kind="mau" value={draft.mauRange} onChange={setRange("mauRange")} hint="Monthly users or visits, e.g. 50K to 5M" /></>;
+        return <>{buckets(bucketChoices("mau"), "mau", "mau")}<RangeInputs kind="mau" value={draft.mauRange} onChange={setRange("mauRange")} hint="Monthly website visits, e.g. 50K to 5M" /></>;
       case "funding":
         return buckets(FUNDING_STAGES, "funding", "funding");
       case "stores":
@@ -474,7 +474,7 @@ export function TitlePicker({ value, onChange, source, options, placeholder = "S
       <div className={cx("flex items-center gap-2 h-9 px-2.5 rounded-lg border bg-white", open ? "border-[var(--focus)] ring-2 ring-[var(--focus-ring)]" : "border-slate-200")}>
         <Search size={13} className="text-slate-400 shrink-0" />
         <input ref={input} value={text} placeholder={placeholder} role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list"
-          onFocus={() => setOpen(true)}
+          onFocus={() => setOpen(true)} onClick={() => setOpen(true)}
           onChange={(e) => { setText(e.target.value); setOpen(true); setActive(0); }}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((a) => Math.min(rows.length - 1, a + 1)); }
@@ -484,7 +484,9 @@ export function TitlePicker({ value, onChange, source, options, placeholder = "S
             else if (e.key === "Backspace" && !text && selected.length) onChange(selected.slice(0, -1).join("|"));
           }}
           className="flex-1 min-w-0 bg-transparent text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none" />
-        <button type="button" onClick={() => { setOpen((o) => !o); input.current?.focus(); }} aria-label={open ? "Close suggestions" : "Open suggestions"} className="text-slate-400 hover:text-slate-600">
+        <button type="button" aria-label={open ? "Close suggestions" : "Open suggestions"} aria-expanded={open} onMouseDown={(e) => e.preventDefault()}
+          onClick={() => { if (open) { setOpen(false); input.current?.blur(); } else { setOpen(true); input.current?.focus(); } }}
+          className={cx("-mr-1.5 grid h-7 w-7 shrink-0 place-items-center rounded-md transition-colors", open ? "bg-slate-100 text-slate-700" : "text-slate-400 hover:bg-slate-100 hover:text-slate-700")}>
           <ChevronDown size={14} className={cx("transition-transform", open && "rotate-180")} />
         </button>
       </div>
@@ -612,7 +614,7 @@ export function moreFilterCols(lf: LeadFilters, skip: string[] = []): Array<{ ke
 
 const COMPANY_FILTER_COLS: Array<{ key: string; label: string; on: (f: AccountFilters) => boolean }> = [
   { key: "store_count", label: "Store count", on: (f) => !!(f.stores?.length || f.storesRange) },
-  { key: "mau", label: "MAU", on: (f) => !!(f.mau?.length || f.mauRange) },
+  { key: "mau", label: "Website traffic", on: (f) => !!(f.mau?.length || f.mauRange) },
   { key: "annual_revenue", label: "Annual revenue", on: (f) => !!(f.revenue?.length || f.revenueRange) },
   { key: "employee_count", label: "Employee size", on: (f) => !!(f.size?.length || f.sizeRange) },
   { key: "funding_stage", label: "Funding stage", on: (f) => !!f.funding?.length },

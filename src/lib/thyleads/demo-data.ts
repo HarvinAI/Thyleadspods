@@ -69,7 +69,7 @@ const ACCOUNT_COLUMNS = [
   { key: "category", label: "Category", type: "text", needles: [], system: false, custom: false, sourceHeader: "Category" },
   { key: "sub_category", label: "Sub Category", type: "text", needles: [], system: false, custom: false, sourceHeader: "Sub Category" },
   { key: "geography", label: "Geography", type: "text", needles: [], system: false, custom: false, sourceHeader: "Geography" },
-  { key: "mau", label: "MAU", type: "number", needles: [], system: false, custom: false, sourceHeader: "MAU" },
+  { key: "mau", label: "Website traffic", type: "number", needles: [], system: false, custom: false, sourceHeader: "Website traffic" },
   { key: "employee_size", label: "Employee Size", type: "text", needles: [], system: false, custom: false, sourceHeader: "Employees" },
 ];
 
@@ -239,7 +239,7 @@ function genNewsItems(domain: string, company: string): DemoNews["items"] {
     { title: `${company} appoints a new ${at(ROLES, 3)}`, source: at(NEWS_SOURCES, 5), snippet: `The veteran leader joins ${company} to drive its next phase of go-to-market expansion.`, category: "hiring", days: (h % 9) + 3 },
     { title: `${company} expands operations to ${at(REGIONS, 1)}`, source: at(NEWS_SOURCES, 6), snippet: `${company} opens new offices amid strong customer demand in the region.`, category: "scaling", days: (h % 12) + 4 },
     { title: `${company} launches an enterprise tier with advanced governance`, source: at(NEWS_SOURCES, 7), snippet: `The new tier targets regulated industries with SSO, audit logs and data residency controls.`, category: "product", days: (h % 10) + 2 },
-    { title: `${company} crosses ${users}M monthly active users`, source: at(NEWS_SOURCES, 8), snippet: `A milestone for ${company} after a strong year of organic growth.`, category: "scaling", days: (h % 14) + 6 },
+    { title: `${company} crosses ${users}M monthly website visits`, source: at(NEWS_SOURCES, 8), snippet: `A milestone for ${company} after a strong year of organic growth.`, category: "scaling", days: (h % 14) + 6 },
     { title: `${company} acquires an analytics startup for $${acqAmt}M`, source: at(NEWS_SOURCES, 9), snippet: `The all-cash deal adds a real-time analytics engine and a small engineering team.`, category: "acquisition", days: (h % 20) + 7 },
     { title: `${company} ships an AI assistant across its core platform`, source: at(NEWS_SOURCES, 0), snippet: `${company} brings generative AI to everyday customer workflows.`, category: "product", days: (h % 8) + 2 },
     { title: `${company} restructures, trims ${pct}% of roles to sharpen focus`, source: at(NEWS_SOURCES, 1), snippet: `${company} cites a sharper focus on profitability heading into the next fiscal year.`, category: "layoff", days: (h % 16) + 9 },

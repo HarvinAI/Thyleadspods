@@ -101,7 +101,7 @@ export const ATTRIBUTE_LABEL: Record<RuleAttribute, string> = {
   location: "Location",
   company_size: "Company Size",
   revenue: "Annual Revenue",
-  mau: "MAU",
+  mau: "Website traffic",
   technology: "Technology",
   business_model: "Business Model",
 };
@@ -282,9 +282,9 @@ function evaluate(r: IcpRule, f: AccountFacts): RuleOutcome {
       return { ruleId: r.id, label, result: pass ? "pass" : "fail", detail: pass ? `Revenue ${fmtCompact(f.revenue, true)}` : `Revenue ${fmtCompact(f.revenue, true)}, wanted ${want}` };
     }
     case "mau": {
-      if (f.mau == null) return missing("MAU");
+      if (f.mau == null) return missing("Website traffic");
       const pass = inRange(f.mau, r);
-      return { ruleId: r.id, label, result: pass ? "pass" : "fail", detail: pass ? `MAU ${fmtCompact(f.mau)}` : `MAU ${fmtCompact(f.mau)}, wanted ${want}` };
+      return { ruleId: r.id, label, result: pass ? "pass" : "fail", detail: pass ? `Website traffic ${fmtCompact(f.mau)}` : `Website traffic ${fmtCompact(f.mau)}, wanted ${want}` };
     }
     case "technology": {
       if (f.tech.length === 0) return missing("Technology");

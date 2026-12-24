@@ -154,7 +154,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         employees: emp,
         employeesNum: employeesNum(emp),
         leads,
-        fit: Number.isFinite(fit) && fit > 0 ? fit : accountDemoScore({ mau: pick(ex, ["mau", "monthlyactiveusers"]), category: industryOf(ex), subCategory: pick(ex, ["subcategory", "subsegment"]), leadCount: leads }),
+        fit: Number.isFinite(fit) && fit > 0 ? fit : accountDemoScore({ mau: pick(ex, ["mau", "monthlyactiveusers", "websitetraffic", "monthlyvisits"]), category: industryOf(ex), subCategory: pick(ex, ["subcategory", "subsegment"]), leadCount: leads }),
         status: (pa?.campaignIds || []).length > 0 || pa?.inCampaignAt ? "In Progress" : "Not Started",
         addedAt: iso(it.addedAt || w.createdAt),
       });

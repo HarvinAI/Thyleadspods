@@ -189,7 +189,7 @@ function PeopleCell({ row, onOpen, onFind }: { row: Row; onOpen: () => void; onF
   );
 }
 
-const COLUMN_LABEL = new Map(ENRICH_MENU.map((c) => [c.key, c.key === "mau" ? "Monthly visits" : c.label]));
+const COLUMN_LABEL = new Map(ENRICH_MENU.map((c) => [c.key, c.label]));
 
 function ValueCell({ domain, column }: { domain: string; column: string }) {
   const v = domain ? valueOf(domain, column) : null;

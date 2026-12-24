@@ -107,7 +107,7 @@ export default function IndustryResults({ actor, icp, scope, listId, myLists, ti
     if (!r) return false;
     if ("error" in r) { setEnrichError(r.error); return false; }
     saveColumns(actor, Array.from(new Set([...columns, ...keys])));
-    const names = ENRICH_MENU.filter((c) => keys.includes(c.key)).map((c) => c.key === "mau" ? "monthly visits" : c.label.toLowerCase());
+    const names = ENRICH_MENU.filter((c) => keys.includes(c.key)).map((c) => c.label.toLowerCase());
     const what = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
     setStarted({ id: r.id, kind: "details", text: `Adding ${what} for ${n(list.length)} ${list.length === 1 ? "company" : "companies"}. Values show in the table as they're found.` });
     selection.clear();

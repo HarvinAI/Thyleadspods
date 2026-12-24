@@ -19,7 +19,7 @@ export const CATALOG_COLUMNS: AccountColumn[] = [
   { key: "sub_category", label: "Sub Category", type: "text", needles: ["sub category", "sub-category", "subcategory", "sub_category", "secondary category"] },
   { key: "geography", label: "Geography", type: "text", needles: ["geography", "geo", "region", "country", "location", "market"] },
   { key: "company_linkedin", label: "Company LinkedIn", type: "url", needles: ["linkedin", "li url", "company linkedin", "linkedin url"] },
-  { key: "mau", label: "MAU", type: "number", needles: ["mau", "monthly active users", "active users"] },
+  { key: "mau", label: "Website traffic", type: "number", needles: ["website traffic", "monthly visits", "mau", "monthly active users", "active users"] },
   { key: "employee_size", label: "Employee Size", type: "text", needles: ["employee size", "employees", "employee count", "headcount", "company size", "size"] },
   { key: "industry", label: "Industry", type: "text", needles: ["industry", "sector", "vertical"] },
   { key: "sub_industry", label: "Sub-Industry", type: "text", needles: ["sub industry", "sub-industry", "subindustry", "sub_industry", "sub sector"] },
@@ -34,6 +34,8 @@ export function findCatalogByKey(key: string): AccountColumn | null {
   return CATALOG_COLUMNS.find((c) => c.key === key) || null;
 }
 
+const isTraffic = (s: string): boolean => /\b(traffic|visits?)\b/.test(s);
+
 export function detectHeader(headers: string[], needles: string[]): string | null {
   const lower = headers.map((h) => h.trim().toLowerCase());
   for (const needle of needles) {
@@ -43,7 +45,7 @@ export function detectHeader(headers: string[], needles: string[]): string | nul
   }
   for (const needle of needles) {
     const n = needle.toLowerCase();
-    const idx = lower.findIndex((h) => h.includes(n));
+    const idx = lower.findIndex((h) => h.includes(n) && isTraffic(h) === isTraffic(n));
     if (idx >= 0) return headers[idx];
   }
   return null;

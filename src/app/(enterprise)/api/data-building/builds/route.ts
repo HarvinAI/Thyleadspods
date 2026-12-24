@@ -837,7 +837,7 @@ async function handlePost(req: NextRequest) {
     const id = `bld_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     const leadMode = journey === "enrich" ? (body.leadMode === "selected" && scoringOn ? "selected" : body.leadMode === "none" ? "none" : "all") : body.leadMode === "selected" ? "selected" : "";
     const scoring = scoringOn && !!context.overview;
-    if (icp.mauMin != null && icp.mauMax != null && icp.mauMin > icp.mauMax) return bad("MAU minimum is larger than the maximum.");
+    if (icp.mauMin != null && icp.mauMax != null && icp.mauMin > icp.mauMax) return bad("Website traffic minimum is larger than the maximum.");
     const linkedinGaps = leadDocs.filter((l) => !(l.input as Record<string, string>).linkedin_url).length;
     const accountsTotal = new Set([...acctDocs.map((a) => a.domain as string), ...leadDocs.map((l) => l.accountDomain as string).filter(Boolean)]).size;
     const estimate = estimateMinutes({ journey, accounts: accountsTotal, leadSearchAccounts: Math.min(400, journey === "generate" ? 400 : Math.round(accountsTotal * (scoring ? 0.4 : 1))), linkedinGaps, scoring });

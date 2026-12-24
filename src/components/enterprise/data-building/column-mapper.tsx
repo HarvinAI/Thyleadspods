@@ -278,7 +278,7 @@ function AddColumn({ kind, hidden, onAdd, onCustom }: { kind: "accounts" | "lead
       <button type="button" onClick={() => setOpen((o) => !o)} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-slate-200 bg-white text-[12.5px] font-medium text-slate-700 hover:bg-slate-50">
         <Plus size={14} />Add a column to fill
       </button>
-      <span className="text-[12px] text-slate-500">{kind === "accounts" ? "For example, MAU or funding stage. Harvin researches it for every account." : "For example, seniority or department. Harvin researches it for every lead."}</span>
+      <span className="text-[12px] text-slate-500">{kind === "accounts" ? "For example, website traffic or funding stage. Harvin researches it for every account." : "For example, seniority or department. Harvin researches it for every lead."}</span>
       {open && (
         <div className="absolute left-4 bottom-full mb-1 z-30 w-80 bg-white border border-slate-200 rounded-md shadow-[0_8px_24px_rgba(15,23,42,0.12)] py-1">
           {hidden.length === 0 && <p className="px-3.5 py-2 text-[12.5px] text-slate-500">Name the column you want Harvin to fill.</p>}

@@ -15,7 +15,7 @@ export const ACCOUNT_FIELDS: BuildField[] = [
   { key: "company_linkedin_url", label: "Company LinkedIn URL", enrichable: true, aliases: ["company linkedin", "linkedin", "company linkedin url", "linkedin url", "linkedin page"] },
   { key: "technologies", label: "Technologies", enrichable: true, optional: true, premium: true, aliases: ["technologies", "tech stack", "tech", "tools"] },
   { key: "funding_stage", label: "Funding Stage", enrichable: true, optional: true, premium: true, aliases: ["funding", "funding stage", "stage", "series"] },
-  { key: "mau", label: "MAU", enrichable: true, optional: true, premium: true, aliases: ["mau", "monthly active users", "active users", "monthly users", "monthly visits"] },
+  { key: "mau", label: "Website Traffic", enrichable: true, optional: true, premium: true, aliases: ["website traffic", "site traffic", "web traffic", "monthly traffic", "traffic", "website visits", "monthly website visits", "mau", "monthly active users", "active users", "monthly users", "monthly visits"] },
   { key: "store_count", label: "Store Count", enrichable: true, optional: true, premium: true, aliases: ["store count", "stores", "number of stores", "outlets", "offline stores"] },
   { key: "description", label: "About", enrichable: true, optional: true, profile: true, aliases: ["about", "description", "company description", "overview"] },
   { key: "company_type", label: "Company Type", enrichable: true, optional: true, profile: true, aliases: ["company type", "ownership", "organization type"] },
@@ -40,7 +40,7 @@ export const ENRICH_COLUMN_MAX_ACCOUNTS = 50_000;
 const ENRICH_COLUMN_INFO: Array<{ key: string; label: string; hint: string }> = [
   { key: "category", label: "Category", hint: "Product category or segment, e.g. Skincare brand" },
   { key: "business_type", label: "Business model", hint: "Whether they sell B2B, B2C or B2B2C" },
-  { key: "mau", label: "MAU (monthly visits)", hint: "Monthly visits to their website" },
+  { key: "mau", label: "Website traffic", hint: "Monthly visits to their website" },
   { key: "store_count", label: "Store count", hint: "Own or franchised offline stores" },
   { key: "funding_stage", label: "Funding stage", hint: "Latest round and total raised to date" },
   { key: "technologies", label: "Technologies", hint: "Tools and platforms found on their website" },

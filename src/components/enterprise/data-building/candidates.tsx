@@ -130,7 +130,7 @@ const dash = <span className="text-[12.5px] text-slate-400">Not available</span>
 
 export const METRIC_COLS: Array<{ key: string; label: string; field: keyof Metrics; numeric?: boolean }> = [
   { key: "stores", label: "Store count", field: "store_count", numeric: true },
-  { key: "mau", label: "MAU", field: "mau", numeric: true },
+  { key: "mau", label: "Website traffic", field: "mau", numeric: true },
   { key: "funding", label: "Funding stage", field: "funding_stage" },
   { key: "business_model", label: "Business model", field: "business_type" },
   { key: "category", label: "Category", field: "category" },

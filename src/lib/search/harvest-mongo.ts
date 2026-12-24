@@ -52,7 +52,7 @@ export async function mongoFilter(c: HarvestCriteria): Promise<Record<string, un
   }
   const hqIn: Array<Record<string, unknown>> = [...(c.countries.length ? [{ "hq.countryCode": { $in: c.countries } }] : []), ...(c.places || []).map((p) => ({ "hq.countryCode": p.cc, "hq.city": { $in: p.cities } }))];
   if (hqIn.length) and.push({ $or: hqIn });
-  if (c.staffIn?.length) and.push({ "workforce.distribution": { $elemMatch: { country: { $in: c.staffIn }, pct: { $gte: c.staffMinPct ?? 10 } } } });
+  if (c.staffIn?.length) and.push({ $or: [{ "workforce.distribution": { $elemMatch: { country: { $in: c.staffIn }, pct: { $gte: c.staffMinPct ?? 10 } } } }, { "workforce.distribution.0": { $exists: false }, "hq.countryCode": { $in: c.staffIn } }] });
   if (c.excludeCountries?.length) and.push({ "hq.countryCode": { $nin: c.excludeCountries } });
   if (c.excludePlaces?.length) and.push({ $nor: c.excludePlaces.map((p) => ({ "hq.countryCode": p.cc, "hq.city": { $in: p.cities } })) });
   if (c.avoidStaffIn?.length) and.push({ $nor: [{ "workforce.distribution": { $elemMatch: { country: { $in: c.avoidStaffIn }, pct: { $gte: c.avoidStaffMinPct ?? 10 } } } }, { "workforce.distribution.0": { $exists: false }, "hq.countryCode": { $in: c.avoidStaffIn } }] });

@@ -3227,7 +3227,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
       for (const k of candidates) { if (/^category$/i.test(k) || /^category$/i.test(labels.get(k) || "")) return k; }
       return undefined;
     })();
-    return { mau: find(/\bmau\b|monthly.?active|active.?users/i), subCategory: find(/sub.?categor/i), category };
+    return { mau: find(/\bmau\b|monthly.?active|active.?users|website.?traffic/i), subCategory: find(/sub.?categor/i), category };
   }, [columns, flatRows, data?.columns]);
 
   const enriched = useMemo(() => flatRows.map((r) => {
@@ -3643,7 +3643,7 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
     category: "Category", sub_category: "Sub Category", geography: "Geography",
     industry: "Industry", sub_industry: "Sub-Industry", employee_size: "Employee Size",
     employees: "Employees", location: "Location", company_linkedin: "Company LinkedIn",
-    mau: "MAU", store_count: "Store Count",
+    mau: "Website Traffic", store_count: "Store Count",
   };
   const humanizeDC = (k: string) => HUMAN_LABELS_DC[k] || k.replace(/[_-]+/g, " ").replace(/\b\w/g, (m) => m.toUpperCase()).trim();
   const SYSTEM_LIKE_DC = useMemo(() => new Set(["domain", "company", "dnc", "rootKey"]), []);
@@ -4079,8 +4079,8 @@ export function LeadAccountsSection({ projectId, clientName, actorEmail, onOpenL
                   <option value="domain_desc">Domain (Z–A)</option>
                   <option value="company_asc">Company (A–Z)</option>
                   {hasLeadCounts && <option value="leads_desc">Total Leads (High to Low)</option>}
-                  {demoKeys.mau && <option value="mau_desc">MAU (High to Low)</option>}
-                  {demoKeys.mau && <option value="mau_asc">MAU (Low to High)</option>}
+                  {demoKeys.mau && <option value="mau_desc">Website traffic (High to Low)</option>}
+                  {demoKeys.mau && <option value="mau_asc">Website traffic (Low to High)</option>}
                   <option value="added_desc">Date Imported (Newest)</option>
                   <option value="added_asc">Date Imported (Oldest)</option>
                 </select>
@@ -5271,7 +5271,7 @@ function LeadDncModal({ actor, projectId, initial, totalsOnList, totalsMatched, 
 
 const ACCOUNT_COLUMN_CATALOG: LeadAccountColumn[] = [
   { key: "company_linkedin", label: "Company LinkedIn", type: "url", needles: ["linkedin", "li url", "company linkedin"] },
-  { key: "mau", label: "MAU", type: "number", needles: ["mau", "monthly active users"] },
+  { key: "mau", label: "Website traffic", type: "number", needles: ["website traffic", "monthly visits", "mau", "monthly active users"] },
   { key: "employee_size", label: "Employee Size", type: "text", needles: ["employee size", "employees", "headcount", "company size"] },
   { key: "industry", label: "Industry", type: "text", needles: ["industry", "sector"] },
   { key: "sub_industry", label: "Sub-Industry", type: "text", needles: ["sub industry", "sub-industry", "subindustry"] },

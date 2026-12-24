@@ -200,8 +200,9 @@ export function geoExclude(countries: string[] = [], places: Array<{ cc: string;
 export const staffFilter = (codes: string[], minPct = STAFF_PCT_FLOOR) => {
   const cc = codes.filter((x) => /^[A-Z]{2}$/.test(x));
   if (!cc.length) return "";
-  if (minPct <= STAFF_PCT_FLOOR) return `staff_ss:(${cc.join(" OR ")})`;
-  return cc.map((x) => `staff_pct_${x}_i:[${Math.round(minPct)} TO *]`).join(" OR ");
+  const c = cc.join(" OR ");
+  const known = minPct <= STAFF_PCT_FLOOR ? `staff_ss:(${c})` : cc.map((x) => `staff_pct_${x}_i:[${Math.round(minPct)} TO *]`).join(" OR ");
+  return `${known} OR (hq_country_s:(${c}) AND -staff_ss:[* TO *])`;
 };
 export function locationFilters(p: URLSearchParams, countries: string[], places: Array<{ cc: string; cities: string[] }>, staffIn: string[], minPct?: number): string[] {
   return [geoFilter(p, countries, places), staffFilter(staffIn, minPct)].filter(Boolean);
@@ -219,8 +220,8 @@ export const staffAvoided = (codes: string[], f: Pick<DomainFacts, "staff" | "st
   !!codes.length && !!f && (f.staff.length
     ? codes.some((x) => f.staff.includes(x) && (minPct <= STAFF_PCT_FLOOR || f.staffPct?.[x] === undefined || f.staffPct[x] >= minPct))
     : codes.includes(f.hq));
-export const staffMatches = (codes: string[], f: Pick<DomainFacts, "staff" | "staffPct"> | undefined, minPct = STAFF_PCT_FLOOR) =>
-  !codes.length || (!!f && codes.some((x) => (minPct <= STAFF_PCT_FLOOR ? f.staff.includes(x) : (f.staffPct?.[x] ?? 0) >= minPct)));
+export const staffMatches = (codes: string[], f: Pick<DomainFacts, "staff" | "staffPct" | "hq"> | undefined, minPct = STAFF_PCT_FLOOR) =>
+  !codes.length || (!!f && !f.staff.length && codes.includes(f.hq)) || (!!f && codes.some((x) => (minPct <= STAFF_PCT_FLOOR ? f.staff.includes(x) : (f.staffPct?.[x] ?? 0) >= minPct)));
 
 const terms = (field: string, values: string[]) => `{!terms f=${field} separator="|"}${values.map((v) => v.replace(/\|/g, " ")).join("|")}`;
 const range = (field: string, min: number | null, max: number | null) => `${field}:[${min ?? "*"} TO ${max ?? "*"}]`;

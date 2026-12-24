@@ -59,7 +59,7 @@ export async function health() {
 
 export async function monthlyVisits(companies: Array<{ company_name: string; domain: string; employees?: string }>) {
   const r = await call<{ results?: Array<{ domain?: string; monthly_visits?: number | null }> }>("/layers/mau", { method: "POST", body: JSON.stringify({ companies }) }, 90_000);
-  if (!r.ok || !r.json) return { ok: false, error: r.error || "MAU lookup failed", visits: new Map<string, number>() };
+  if (!r.ok || !r.json) return { ok: false, error: r.error || "Website traffic lookup failed", visits: new Map<string, number>() };
   const visits = new Map<string, number>();
   for (const row of r.json.results || []) if (row.domain && typeof row.monthly_visits === "number") visits.set(row.domain, row.monthly_visits);
   return { ok: true, error: "", visits };

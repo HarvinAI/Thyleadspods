@@ -106,9 +106,11 @@ async function recordCount(c: HarvestCriteria): Promise<number | undefined> {
   }).catch(() => undefined);
 }
 
+const ruleKey = (c: HarvestCriteria): unknown => (c.staffIn?.length ? { ...c, staffRule: 2 } : c);
+
 const COUNT_WAIT = 1500;
 async function totalOf(c: HarvestCriteria): Promise<{ n: number; approx: boolean }> {
-  const exact = sharedResult(`xtotal2:${hashOf(c)}`, 6 * 60 * MINUTE, 14 * DAY, async () => { const o = await (solrConfigured() ? searchSolr(c, 0, 0) : run(c, 0, 0)); return { n: o.total ?? o.atLeast ?? 0, approx: o.total == null }; });
+  const exact = sharedResult(`xtotal2:${hashOf(ruleKey(c))}`, 6 * 60 * MINUTE, 14 * DAY, async () => { const o = await (solrConfigured() ? searchSolr(c, 0, 0) : run(c, 0, 0)); return { n: o.total ?? o.atLeast ?? 0, approx: o.total == null }; });
   if (!solrConfigured()) return exact;
   const quick = new Promise<null>((r) => setTimeout(() => r(null), COUNT_WAIT));
   const got = await Promise.race([exact.catch(() => null), quick]);
@@ -251,7 +253,7 @@ async function rankedPool(c: HarvestCriteria, icp: IcpLike & { customerProfile?:
 type Search = { counts: { all: number; saved: number; new: number }; approx: boolean; pool: Ranked };
 
 function searchFor(companyId: string, listId: string, lists: MyLists, version: string, c: HarvestCriteria, icp: IcpLike & { customerProfile?: string }, ctx: FitContext, scope: Scope, scored: boolean): Promise<Search> {
-  return sharedResult(`xsearch:${companyId}:${hashOf([listId, listId ? "" : lists, version, c, scope, ...(scored ? [fitIcpOf(icp), ctx] : ["plain"])])}`, 2 * MINUTE, DAY / 2, async () => {
+  return sharedResult(`xsearch:${companyId}:${hashOf([listId, listId ? "" : lists, version, ruleKey(c), scope, ...(scored ? [fitIcpOf(icp), ctx] : ["plain"])])}`, 2 * MINUTE, DAY / 2, async () => {
     const [saved, all] = await Promise.all([savedDomains(companyId, listId, lists, version), totalOf(c)]);
     const own: HarvestCriteria = { ...c, excludeJunk: undefined };
     const [inBase, extra] = await Promise.all([savedCount(own, saved), notInDatabase(companyId, listId, lists, c, saved)]);

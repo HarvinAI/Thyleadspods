@@ -23,6 +23,7 @@ function sampleFor(label: string): [string, string] {
   if (/company city/.test(s)) return p("Bengaluru", "Mumbai");
   if (/company country/.test(s)) return p("India", "USA");
   if (/company phone|secondary phone|phone/.test(s)) return p("+91 98765 43210", "+1 415 555 0134");
+  if (/website traffic|monthly visits/.test(s)) return p("1,200,000", "850,000");
   if (/website|domain/.test(s)) return p("acme.com", "zenith.io");
   if (/category or segment|^category/.test(s)) return p("SaaS", "E-commerce");
   if (/sub-?category|sub-?segment/.test(s)) return p("Analytics", "Fashion");

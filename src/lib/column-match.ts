@@ -16,11 +16,14 @@ const GROUPS: string[][] = [
   ["industry", "category", "category or segment", "segment", "vertical", "sector"],
   ["employee count", "employees", "employee size", "headcount", "company size", "no of employees", "number of employees"],
   ["annual revenue", "revenue", "turnover", "arr"],
+  ["mau monthly active users", "mau", "monthly active users", "website traffic", "monthly visits", "monthly website visits"],
 ];
 
 export function normHeader(s: string): string {
   return String(s || "").toLowerCase().replace(/\(optional\)/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 }
+
+const isTraffic = (s: string) => /\b(traffic|visits?)\b/.test(s);
 
 function groupOf(n: string): number {
   return GROUPS.findIndex((g) => g.includes(n));
@@ -53,7 +56,7 @@ export function autoMatch(allTargets: string[], headers: string[], required: str
     if (out[t]) continue;
     const n = normHeader(t);
     if (n.length < 4) continue;
-    pick(t, (x) => x.length >= 4 && (x.includes(n) || n.includes(x)));
+    pick(t, (x) => x.length >= 4 && isTraffic(x) === isTraffic(n) && (x.includes(n) || n.includes(x)));
   }
   }
 }

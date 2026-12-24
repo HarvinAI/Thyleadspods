@@ -99,7 +99,7 @@ export async function syncFromGoogleSheet(args: {
     throw err;
   }
   const companyCol = overrideOf("company", detectColumn(headers, COMPANY_NEEDLES) || detectColumn(headers, COMPANY_NAME_ONLY_NEEDLES));
-  const websiteCol = headers.find((h) => h !== domainCol && /website|^url$|web\s*site|company.?site/i.test(h)) || "";
+  const websiteCol = headers.find((h) => h !== domainCol && /website|^url$|web\s*site|company.?site/i.test(h) && !/traffic|visits/i.test(h)) || "";
 
   let userCols: AccountColumn[];
   if (args.userColumns && args.userColumns.length > 0) {

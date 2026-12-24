@@ -84,7 +84,7 @@ export function criteriaFrom(icp: IcpLike): HarvestCriteria {
   const staffIn = countryCodesOf(on("workforce") ? icp.staffLocations : [], unknownLocations);
   const staffOut = countryCodesOf(on("workforce") ? icp.excludeStaffLocations : [], unknownLocations);
   const ignored: string[] = [];
-  if (on("mau") && (num(icp.mauMin) !== null || num(icp.mauMax) !== null)) ignored.push("Monthly active users");
+  if (on("mau") && (num(icp.mauMin) !== null || num(icp.mauMax) !== null)) ignored.push("Website traffic");
   if (on("stores") && (num(icp.storesMin) !== null || num(icp.storesMax) !== null)) ignored.push("Store count");
   if (on("funding") && clean(icp.fundingStages).length) ignored.push("Funding stage");
   if (on("business") && icp.businessModel && !isAny(icp.businessModel)) ignored.push("Business model");

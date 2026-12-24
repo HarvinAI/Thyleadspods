@@ -26,7 +26,7 @@ function detectScoreKeys(columns: ColumnConfig[], sampleExtras: Record<string, s
   };
   return {
     finalScore: find([/^final.?score$/i, /^total.?score$/i, /^score$/i]),
-    mau: find([/\bmau\b/i, /monthly.?active/i, /active.?users/i]),
+    mau: find([/\bmau\b/i, /monthly.?active/i, /active.?users/i, /website.?traffic/i, /monthly.?(website.?)?visits/i]),
     category: find([/^category$/i]),
     subCategory: find([/sub.?categor/i]),
     addedOn: find([/added.?on/i, /added.?date/i, /^added$/i, /created.?at/i]),

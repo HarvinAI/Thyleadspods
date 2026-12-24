@@ -64,7 +64,7 @@ function detectKeys(columns: ColumnConfig[], extras: Record<string, string>) {
     owner: find([/account.?owner/i, /^owner$/i, /^rep$/i, /assigned.?to/i]),
     enrichSource: find([/enrich.*source/i, /data.?source/i, /^source$/i]),
     revenue: find([/revenue/i, /^arr$/i, /turnover/i]),
-    mau: find([/\bmau\b/i, /monthly.?active/i, /active.?users/i]),
+    mau: find([/\bmau\b/i, /monthly.?active/i, /active.?users/i, /website.?traffic/i, /monthly.?(website.?)?visits/i]),
     category: find([/^category$/i]),
     subCategory: find([/sub.?categor/i]),
   };
@@ -123,7 +123,7 @@ function buildDemoDetail(domain: string): DetailPayload | null {
       const leads = d.leadList || [];
       const final = accountDemoScore({ mau: extras.mau, category: extras.category, subCategory: extras.sub_category, leadCount: leads.length });
       const reasons: Array<{ label: string; detail: string }> = [];
-      if (Number(String(extras.mau || "").replace(/[^0-9.]/g, "")) > 0) reasons.push({ label: "Large user base", detail: `${extras.mau} monthly active users` });
+      if (Number(String(extras.mau || "").replace(/[^0-9.]/g, "")) > 0) reasons.push({ label: "High website traffic", detail: `${extras.mau} monthly website visits` });
       if (leads.length > 0) reasons.push({ label: "Contacts mapped", detail: `${leads.length} decision-makers identified` });
       if (isMeaningfulValue(extras.category)) reasons.push({ label: "Clear category fit", detail: extras.category });
       if (isMeaningfulValue(extras.sub_category)) reasons.push({ label: "Sub-segment match", detail: extras.sub_category });
@@ -278,7 +278,7 @@ export async function GET(req: NextRequest) {
 
   const scoreReasons: Array<{ label: string; detail: string }> = [];
   if (isDemo) {
-    if (parseScore(keys.mau ? extras[keys.mau] : undefined)) scoreReasons.push({ label: "Large user base", detail: `${extras[keys.mau!]} monthly active users` });
+    if (parseScore(keys.mau ? extras[keys.mau] : undefined)) scoreReasons.push({ label: "High website traffic", detail: `${extras[keys.mau!]} monthly website visits` });
     if (leads.length > 0) scoreReasons.push({ label: "Contacts mapped", detail: "" });
     if (keys.category && isMeaningfulValue(extras[keys.category])) scoreReasons.push({ label: "Clear category fit", detail: extras[keys.category] });
     if (keys.subCategory && isMeaningfulValue(extras[keys.subCategory])) scoreReasons.push({ label: "Sub-segment match", detail: extras[keys.subCategory] });

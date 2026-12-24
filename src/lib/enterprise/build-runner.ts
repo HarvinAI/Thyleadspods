@@ -317,7 +317,7 @@ function icpBody(run: Run, companyName: string) {
     icp.categories?.length ? `Category: ${icp.categories.join(" or ")}` : "",
     icp.storesMin || icp.storesMax ? `Offline stores between ${icp.storesMin ?? "any"} and ${icp.storesMax ?? "any"}` : "",
     icp.revenueMin || icp.revenueMax ? `Annual revenue between ${icp.revenueMin ? `$${icp.revenueMin.toLocaleString()}` : "any"} and ${icp.revenueMax ? `$${icp.revenueMax.toLocaleString()}` : "any"}` : "",
-    icp.mauMin || icp.mauMax ? `Monthly active users between ${icp.mauMin ? icp.mauMin.toLocaleString() : "any"} and ${icp.mauMax ? icp.mauMax.toLocaleString() : "any"}` : "",
+    icp.mauMin || icp.mauMax ? `Monthly website visits between ${icp.mauMin ? icp.mauMin.toLocaleString() : "any"} and ${icp.mauMax ? icp.mauMax.toLocaleString() : "any"}` : "",
   ].filter(Boolean).join(". ");
   const body: Record<string, unknown> = {
     company_name: clientCompanyName(companyName),
@@ -884,7 +884,7 @@ async function taskBody(run: Run, t: Task, companyName: string): Promise<{ flow:
     return { flow: "score-and-leads", body: { ...icpBody(run, companyName), companies: companies.map(({ company_name, domain }) => ({ company_name, domain })), min_score: MIN_SCORE, find_leads: !run.leadMode, enrich: true, limits: { max_companies_for_leads: 15, max_people_per_company: leadsPerAccount(run.icp) } } };
   }
   if (t.kind === "mau") {
-    return { flow: "mau", body: { label: `${run.name || "Data Builder"} MAU`, companies: accts.map((a) => ({ company_name: a.name || a.input.company_name || a.domain, domain: a.domain, employees: a.input.employee_count || a.enriched.employee_count || a.estimated.employee_count || "" })) } };
+    return { flow: "mau", body: { label: `${run.name || "Data Builder"} website traffic`, companies: accts.map((a) => ({ company_name: a.name || a.input.company_name || a.domain, domain: a.domain, employees: a.input.employee_count || a.enriched.employee_count || a.estimated.employee_count || "" })) } };
   }
   if (t.kind === "leads" && t.relaxed) {
     return { flow: "leads", body: { label: `${run.name || "Data Builder"} wider`, companies, personas: relaxedPersonas(run), ...(run.icp.leadLocations?.length ? { region: run.icp.leadLocations.join(", ") } : {}), limits: { max_people_per_company: leadsPerAccount(run.icp) } } };
@@ -1067,7 +1067,7 @@ export async function guardSellsTo(run: Run, accts: AcctDoc[]): Promise<string[]
 const RANGE_CRITERIA: Array<{ key: string; kind: NumKind; label: string; min: (i: Icp) => number | null | undefined; max: (i: Icp) => number | null | undefined; money?: boolean; unit?: string }> = [
   { key: "annual_revenue", kind: "revenue", label: "Annual revenue", min: (i) => i.revenueMin, max: (i) => i.revenueMax, money: true },
   { key: "employee_count", kind: "employees", label: "Employee size", min: (i) => i.sizeMin, max: (i) => i.sizeMax, unit: " employees" },
-  { key: "mau", kind: "mau", label: "MAU", min: (i) => i.mauMin, max: (i) => i.mauMax },
+  { key: "mau", kind: "mau", label: "Website traffic", min: (i) => i.mauMin, max: (i) => i.mauMax },
   { key: "store_count", kind: "stores", label: "Store count", min: (i) => i.storesMin, max: (i) => i.storesMax, unit: " stores" },
 ];
 
@@ -1259,7 +1259,7 @@ function gateWorkforce(run: Run, accts: AcctDoc[], facts: Map<string, DomainFact
       out.push(a.domain);
       continue;
     }
-    if (staffMatches(codes, f, min)) continue;
+    if (staffMatches(codes, known, min)) continue;
     a.excluded = `Fewer than ${min}% of the workforce is known to be in ${names.join(" or ")}`;
     a.passed = false;
     out.push(a.domain);

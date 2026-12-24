@@ -649,7 +649,7 @@ export type FilterChip = { id: string; label: string; remove: () => AccountFilte
 const RANGE_KIND: Record<"sizeRange" | "revenueRange" | "mauRange" | "storesRange", { kind: NumKind; name: string }> = {
   sizeRange: { kind: "employees", name: "Employees" },
   revenueRange: { kind: "revenue", name: "Revenue" },
-  mauRange: { kind: "mau", name: "MAU" },
+  mauRange: { kind: "mau", name: "Website traffic" },
   storesRange: { kind: "stores", name: "Stores" },
 };
 
@@ -680,7 +680,7 @@ export function chipsFor(input: AccountFilters): FilterChip[] {
   if (f.location) chips.push({ id: "location", label: `Location: ${f.location}`, remove: without("location") });
   for (const v of f.size || []) chips.push({ id: `size:${v}`, label: `Employees: ${label(SIZE_BUCKETS, v)}`, remove: dropOne("size", v) });
   for (const v of f.revenue || []) chips.push({ id: `revenue:${v}`, label: `Revenue: ${label(REVENUE_BUCKETS, v)}`, remove: dropOne("revenue", v) });
-  for (const v of f.mau || []) chips.push({ id: `mau:${v}`, label: `MAU: ${label(bucketChoices("mau"), v)}`, remove: dropOne("mau", v) });
+  for (const v of f.mau || []) chips.push({ id: `mau:${v}`, label: `Website traffic: ${label(bucketChoices("mau"), v)}`, remove: dropOne("mau", v) });
   for (const v of f.funding || []) chips.push({ id: `funding:${v}`, label: `Funding: ${label(FUNDING_STAGES, v)}`, remove: dropOne("funding", v) });
   for (const v of f.stores || []) chips.push({ id: `stores:${v}`, label: `Stores: ${label(bucketChoices("stores"), v)}`, remove: dropOne("stores", v) });
   for (const k of ["sizeRange", "revenueRange", "mauRange", "storesRange"] as const) {
