@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ChevronRight, ChevronDown, Building2, Users, Megaphone, RefreshCw, UserSearch, Zap, Download, StickyNote, ExternalLink, Loader2, Trash2, Plus, MapPin, Calendar, Briefcase, ShieldCheck, Globe, Target, Radar, FileText, CheckCircle2, XCircle } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useCachedFetch } from "@/lib/use-cached-fetch";
@@ -242,6 +242,9 @@ function SignalsTable({ items }: { items: NewsItem[] }) {
 
 export default function AccountDetailPage({ params }: { params: Promise<{ id: string; domain: string }> }) {
   const { id, domain: rawDomain } = use(params);
+  const searchParams = useSearchParams();
+  // ?db=1&name=… (from a meeting with no account in this project): the API builds the page from the Harvin database.
+  const dbQuery = searchParams.get("db") === "1" ? `&db=1&name=${encodeURIComponent(searchParams.get("name") || "")}` : "";
   const domain = decodeURIComponent(rawDomain);
   const router = useRouter();
   const { user } = useAuth();
@@ -260,7 +263,7 @@ export default function AccountDetailPage({ params }: { params: Promise<{ id: st
     return () => document.removeEventListener("mousedown", onClick);
   }, []);
 
-  const detailKey = actor ? `/api/accounts/detail?actor=${encodeURIComponent(actor)}&projectId=${encodeURIComponent(id)}&domain=${encodeURIComponent(domain)}` : null;
+  const detailKey = actor ? `/api/accounts/detail?actor=${encodeURIComponent(actor)}&projectId=${encodeURIComponent(id)}&domain=${encodeURIComponent(domain)}${dbQuery}` : null;
   const { data, loading, error, refresh } = useCachedFetch<Detail>(detailKey);
 
   const notesKey = actor ? `/api/accounts/notes?actor=${encodeURIComponent(actor)}&projectId=${encodeURIComponent(id)}&domain=${encodeURIComponent(domain)}` : null;

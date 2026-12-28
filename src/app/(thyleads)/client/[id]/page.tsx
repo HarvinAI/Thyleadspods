@@ -337,6 +337,8 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
     }
   }, [activeTab, leadBuildingView]);
   const [acctByMeeting, setAcctByMeeting] = useState<Record<string, string>>({});
+  // Meetings with no account in this project but a company in the Harvin database (master_companies).
+  const [dbAcctByMeeting, setDbAcctByMeeting] = useState<Record<string, string>>({});
   useEffect(() => {
     if (!id || records.length === 0) return;
     const meetings = records.map((r) => ({ email: r.contactEmail || "", companyName: r.companyName || "" }));
@@ -352,6 +354,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         const json = await res.json();
         if (!cancelled && res.ok && json.resolved && typeof json.resolved === "object") {
           setAcctByMeeting(json.resolved as Record<string, string>);
+          setDbAcctByMeeting(json.harvest && typeof json.harvest === "object" ? json.harvest as Record<string, string> : {});
         }
       } catch {}
     })();
@@ -1439,14 +1442,20 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
                     )}
                     <td className="px-4 py-3 overflow-hidden">
                       {(() => {
-                        const acctDomain = acctByMeeting[meetingAccountKey({ email: r.contactEmail || "", companyName: r.companyName || "" })] || "";
+                        const mKey = meetingAccountKey({ email: r.contactEmail || "", companyName: r.companyName || "" });
+                        const projectDomain = acctByMeeting[mKey] || "";
+                        const dbDomain = projectDomain ? "" : dbAcctByMeeting[mKey] || "";
+                        const acctDomain = projectDomain || dbDomain;
                         const hasDetail = !!acctDomain;
+                        const href = dbDomain
+                          ? `/client/${id}/accounts/${encodeURIComponent(dbDomain)}?db=1&name=${encodeURIComponent(r.companyName || "")}`
+                          : `/client/${id}/accounts/${encodeURIComponent(acctDomain)}`;
                         return (
                           <div className="flex items-center gap-2 min-w-0">
                             <CompanyAvatar domain={acctDomain} company={r.companyName} size={22} />
                             <div className="min-w-0">
                               {hasDetail ? (
-                                <button onClick={() => router.push(`/client/${id}/accounts/${encodeURIComponent(acctDomain)}`)} className="text-[#8B2E3A] hover:text-indigo-800 hover:underline font-semibold transition-colors text-left truncate block max-w-full" title={`Open ${r.companyName || acctDomain} account`}>
+                                <button onClick={() => router.push(href)} className="text-[#8B2E3A] hover:text-indigo-800 hover:underline font-semibold transition-colors text-left truncate block max-w-full" title={dbDomain ? `Open ${r.companyName || dbDomain} (from the Harvin database)` : `Open ${r.companyName || acctDomain} account`}>
                                   {r.companyName || acctDomain}
                                 </button>
                               ) : (

@@ -3,6 +3,8 @@ import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
 import Project from "@/lib/models/project";
 import ProjectAccount from "@/lib/models/project-account";
+import { masterCompanies } from "@/lib/models/master-company";
+import { harvestDbConfigured } from "@/lib/harvest-db";
 import AccountsSheet from "@/lib/models/accounts-sheet";
 import AccountNews from "@/lib/models/account-news";
 import AccountNote from "@/lib/models/account-note";
@@ -172,29 +174,47 @@ function capturedExtras(cap: Record<string, unknown> | null): Record<string, str
   return out;
 }
 
+type HarvestCompany = {
+  name?: string; industry?: string; size?: string; employeesOnLinkedin?: number | null; foundedYear?: number | null;
+  type?: string; revenueRange?: string; hq?: { city?: string; countryName?: string };
+};
+
+// The company's record in the Harvest DB (master_companies), read directly so the page still fills when Solr is behind or off.
+async function harvestCompany(d: string): Promise<HarvestCompany | null> {
+  if (!harvestDbConfigured()) return null;
+  const MC = await masterCompanies();
+  return MC.findOne({ domain: d }).sort({ employeesOnLinkedin: -1 })
+    .select("name industry size employeesOnLinkedin foundedYear type revenueRange hq.city hq.countryName")
+    .lean<HarvestCompany | null>();
+}
+
 async function databaseAccount(domain: string, name: string, projectId: string) {
   const d = normalizeDomain(domain);
   if (!d) return null;
-  const [solr, factsMap, cap] = await Promise.all([
+  const [solr, factsMap, cap, mc] = await Promise.all([
     solrConfigured() ? solrCompaniesByDomain([d]).catch(() => []) : Promise.resolve([]),
     solrConfigured() ? solrFactsByDomain([d]).catch(() => new Map<string, DomainFacts>()) : Promise.resolve(new Map<string, DomainFacts>()),
     capturedFacts(projectId, d).catch(() => null),
+    harvestCompany(d).catch(() => null),
   ]);
   const c = solr[0];
   const facts = factsMap.get(d);
   const extras: Record<string, string> = {};
   const fromCap = capturedExtras(cap);
-  const industry = c?.industry || facts?.industry || fromCap.Industry || "";
-  const employees = c?.employees || facts?.employees || 0;
-  const location = [facts?.city, c?.country || facts?.hq].filter(Boolean).join(", ") || fromCap.Location || "";
+  const industry = c?.industry || facts?.industry || mc?.industry || fromCap.Industry || "";
+  const employees = c?.employees || facts?.employees || mc?.employeesOnLinkedin || 0;
+  const location = [facts?.city, c?.country || facts?.hq].filter(Boolean).join(", ")
+    || [mc?.hq?.city, mc?.hq?.countryName].filter(Boolean).join(", ") || fromCap.Location || "";
   if (industry) extras.Industry = industry;
   if (employees) extras.Employees = employees.toLocaleString("en-US");
-  else if (c?.size) extras.Employees = c.size;
+  else if (c?.size || mc?.size) extras.Employees = c?.size || mc?.size || "";
   if (location) extras.Location = location;
-  if (c?.revenue || facts?.revenue) extras["Annual Revenue"] = c?.revenue || facts?.revenue || "";
+  if (c?.revenue || facts?.revenue || mc?.revenueRange) extras["Annual Revenue"] = c?.revenue || facts?.revenue || mc?.revenueRange || "";
+  if (mc?.foundedYear) extras.Founded = String(mc.foundedYear);
+  if (mc?.type) extras.Ownership = mc.type;
   for (const [k, v] of Object.entries(fromCap)) if (!extras[k]) extras[k] = v;
   extras["Data Source"] = "Harvin database";
-  return { domain: d, company: c?.name || textOf(cap?.name) || name.trim() || d, tags: [], leadCount: 0, leadList: [], score: null, extras };
+  return { domain: d, company: c?.name || mc?.name || textOf(cap?.name) || name.trim() || d, tags: [], leadCount: 0, leadList: [], score: null, extras };
 }
 
 export async function GET(req: NextRequest) {

@@ -5,7 +5,8 @@ import ProjectAccount from "@/lib/models/project-account";
 import { SUPERADMIN_EMAIL } from "@/lib/user-approval";
 import { clientOwnsProject } from "@/lib/agencies/portal-access";
 import { isDemoProject } from "@/lib/thyleads/demo-data";
-import { resolveMeetingAccounts, type MeetingKey } from "@/lib/meeting-account-link";
+import { resolveMeetingAccounts, meetingAccountKey, type MeetingKey } from "@/lib/meeting-account-link";
+import { resolveMeetingHarvest } from "@/lib/meeting-harvest-link";
 
 async function actorRole(email: string): Promise<string> {
   const e = (email || "").toLowerCase().trim();
@@ -39,16 +40,19 @@ export async function POST(req: NextRequest) {
       }))
     : [];
 
-  if (isDemoProject(projectId)) return NextResponse.json({ domains: [], resolved: {} });
-  if (domains.length === 0 && meetings.length === 0) return NextResponse.json({ domains: [], resolved: {} });
+  if (isDemoProject(projectId)) return NextResponse.json({ domains: [], resolved: {}, harvest: {} });
+  if (domains.length === 0 && meetings.length === 0) return NextResponse.json({ domains: [], resolved: {}, harvest: {} });
 
   await connectDB();
 
   const resolved = meetings.length ? await resolveMeetingAccounts(projectId, meetings) : {};
+  // Meetings with no account in the project: their company from the Harvest DB, so the row can still open a page.
+  const unmatched = meetings.filter((m) => !resolved[meetingAccountKey(m)]);
+  const harvest = unmatched.length ? await resolveMeetingHarvest(unmatched).catch(() => ({})) : {};
 
   const rows = domains.length
     ? await ProjectAccount.find({ projectId, domain: { $in: domains } }).select("domain").lean<{ domain?: string }[]>()
     : [];
   const found = Array.from(new Set(rows.map((r) => (r.domain || "").toLowerCase()).filter(Boolean)));
-  return NextResponse.json({ domains: found, resolved });
+  return NextResponse.json({ domains: found, resolved, harvest });
 }
