@@ -86,7 +86,7 @@ export default function ApiAccess({ actor }: { actor: string }) {
         <h1 className="text-[22px] leading-tight font-semibold tracking-tight text-slate-900">API & MCP</h1>
         <HeadCorner />
       </div>
-      <p className="text-[14px] text-slate-600 max-w-[760px]">Connect Harvin to an AI assistant such as Claude, ChatGPT or Cursor. It can find companies, build lists, pull people and reveal contacts for you, using your Harvin credits. Anything that spends credits shows the cost first and waits for your OK.</p>
+      <p className="text-[14px] text-slate-600 max-w-[760px]">Connect Harvin to an AI assistant such as Claude, ChatGPT or Cursor. Ask for the leads you want and it goes through the same choices as the website: industry, size, location, job titles and more. It can then save lists, find people, reveal contacts and export them, using your Harvin credits. Anything that spends credits shows the cost first and waits for your OK.</p>
 
       <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
         <div className="flex items-center gap-2 text-[15px] font-semibold text-slate-900"><Plug size={16} />MCP server address</div>
@@ -174,7 +174,7 @@ export default function ApiAccess({ actor }: { actor: string }) {
         <p className="text-[15px] font-semibold text-slate-900">Set it up</p>
         <CodeBlock title="Claude Code" text={`claude mcp add --transport http harvin ${url} --header "Authorization: Bearer ${keyText}"`} />
         <CodeBlock title="Cursor, Windsurf, Claude Desktop and other MCP clients (JSON config)" text={JSON.stringify({ mcpServers: { harvin: { url, headers: { Authorization: `Bearer ${keyText}` } } } }, null, 2)} />
-        <CodeBlock title="Try asking" text={"Find 200 fintech companies in India with 50–500 employees, get their Heads of Finance, and show me the cost first."} />
+        <CodeBlock title="Try asking" text={"Find me leads with Harvin. I want fintech companies in India with 50–500 employees and their Heads of Finance. Ask me for anything you need, and show me the cost first."} />
       </section>
     </div>
   );

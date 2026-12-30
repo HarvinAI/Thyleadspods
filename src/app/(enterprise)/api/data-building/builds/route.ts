@@ -26,7 +26,7 @@ import { ACCOUNT_CORE, ACCOUNT_ENRICH, PERSON_CONTACT, PERSON_CORE, PERSON_PROFI
 import { walletOf } from "@/lib/enterprise/reveal";
 import { freeGate, isFreePlan, requireFeature, tierFor, upgradeRequired } from "@/lib/enterprise/free-plan";
 import { UPGRADE_CODE } from "@/lib/enterprise/upgrade-event";
-import { FREE_LEADS_PER_COMPANY, FREE_PLAN, MAX_FIND_COMPANIES, MAX_LEADS_PER_COMPANY, PREVIEW_COMPANIES, companyCredits, tierOfKey } from "@/lib/enterprise/pricing";
+import { FREE_LEADS_PER_COMPANY, FREE_PLAN, MAX_FIND_COMPANIES, MAX_LEADS_PER_COMPANY, PREVIEW_COMPANIES, companyCredits, lookalikeCredits, tierOfKey } from "@/lib/enterprise/pricing";
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import { seniorityOf } from "@/lib/enterprise/inbound/fields";
 import { moreMatcher, moreOptions } from "@/lib/enterprise/lead-more-filters";
@@ -352,7 +352,7 @@ export async function GET(req: NextRequest) {
   if (view === "leads") {
     const q = (sp.get("q") || "").trim();
     const gate = await freeGate(m.companyId);
-    const per = Math.min(100, Math.max(10, Number(sp.get("per")) || 25));
+    const per = Math.min(100, Math.max(5, Number(sp.get("per")) || 25));
     const page = Math.max(1, Number(sp.get("page")) || 1);
     if (gate && sp.get("format") === "csv") return upgradeRequired();
     const base: Record<string, unknown> = { runId: id };
@@ -720,7 +720,7 @@ async function handlePost(req: NextRequest) {
       mauMin: num(icpIn.mauMin), mauMax: num(icpIn.mauMax), storesMin: num(icpIn.storesMin), storesMax: num(icpIn.storesMax), leadLocations: list(icpIn.leadLocations, 30), leadsPerAccount: leadsPerAccount({ leadsPerAccount: num(icpIn.leadsPerAccount) ?? undefined }, peopleCap),
       businessModel: "", titles: list(icpIn.titles, 25), categories: list(icpIn.categories, 20),
       ...(lookalikeIn(icpIn.lookalike) ? { lookalike: lookalikeIn(icpIn.lookalike)! } : {}),
-      ...(journey === "generate" && !lookalikeIn(icpIn.lookalike) && num(body.maxCompanies) ? { maxCompanies: Math.max(1, Math.min(MAX_FIND_COMPANIES, Math.round(num(body.maxCompanies) || 0))) } : {}),
+      ...(journey === "generate" && num(body.maxCompanies) ? { maxCompanies: Math.max(1, Math.min(MAX_FIND_COMPANIES, Math.round(num(body.maxCompanies) || 0))) } : {}),
     };
     const fieldsIn = (body.fields || {}) as Record<string, unknown>;
     const customFields = (Array.isArray(body.customFields) ? (body.customFields as Array<Record<string, unknown>>) : []).map((f) => ({ label: str(f.label, 60) })).filter((f) => f.label).slice(0, 10).map((f) => ({ key: customKey(f.label), label: f.label }));
@@ -757,7 +757,7 @@ async function handlePost(req: NextRequest) {
       if (icp.lookalike && (await isFreePlan(m.companyId))) return NextResponse.json({ error: "Look-alike search isn't included on the free plan. Upgrade your plan to find companies like your best customers.", code: UPGRADE_CODE }, { status: 402 });
       if (icp.maxCompanies) {
         if (await isFreePlan(m.companyId)) icp.maxCompanies = Math.min(icp.maxCompanies, FREE_PLAN.discoverAccounts);
-        const cost = companyCredits(icp.maxCompanies);
+        const cost = !icp.lookalike ? companyCredits(icp.maxCompanies) : (await hasUnlimitedLookalikes(m.companyId)) ? 0 : lookalikeCredits(icp.maxCompanies);
         const { balance } = await walletOf(m.companyId, m.email);
         if (balance < cost) return NextResponse.json({ error: `Adding ${icp.maxCompanies.toLocaleString()} companies uses ${cost.toLocaleString()} credits and you have ${Math.floor(balance).toLocaleString()}. Pick fewer companies or add credits.`, code: "insufficient_credits", need: cost, balance: Math.floor(balance) }, { status: 402 });
       }
@@ -1099,7 +1099,7 @@ async function handlePost(req: NextRequest) {
 
   if (action === "findMore") {
     if (await isFreePlan(m.companyId)) return upgradeRequired(`The free plan previews ${PREVIEW_COMPANIES} companies per search. Upgrade your plan to find more accounts.`);
-    const r = await requestMoreAccounts(id);
+    const r = await requestMoreAccounts(id, num(body.maxCompanies));
     if (!r.ok) return bad(r.error || "Could not start the search.");
     runOnce(`build:${id}`, 3000, () => advance(id));
     return NextResponse.json({ ok: true, batch: r.batch, message: `Finding up to ${DISCOVER_BATCH.toLocaleString()} more accounts (batch ${r.batch}). They appear here as they're scored.` });

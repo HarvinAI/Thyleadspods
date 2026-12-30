@@ -1,54 +1,46 @@
 import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { EnterpriseActor } from "@/lib/enterprise/enterprise";
 import { GET as buildsGet, POST as buildsPost } from "@/app/(enterprise)/api/data-building/builds/route";
 import { GET as lookalikeGet, POST as lookalikePost } from "@/app/(enterprise)/api/data-building/lookalike/route";
 import { GET as revealGet, POST as revealPost } from "@/app/(enterprise)/api/enterprise/reveal/route";
 import { GET as dataGet, POST as dataPost } from "@/app/(enterprise)/api/data-building/route";
 import { GET as watchlistsGet } from "@/app/(enterprise)/api/sdr/watchlists/route";
 import { GET as signalsGet, POST as signalsPost } from "@/app/(enterprise)/api/enterprise/signals/route";
-import { walletOf } from "@/lib/enterprise/reveal";
 import { costOf } from "@/lib/enterprise/reveal-rules";
-import { CREDIT_RATES, CREDIT_RULES_TEXT, LOOKALIKE_RATE_TEXT, PEOPLE_RATE_TEXT, lookalikeCredits, peopleCredits } from "@/lib/enterprise/pricing";
+import { COMPANY_RATE_TEXT, CREDIT_RATES, CREDIT_RULES_TEXT, LOOKALIKE_RATE_TEXT, MAX_FIND_COMPANIES, companyCredits, lookalikeCredits } from "@/lib/enterprise/pricing";
 import { DISCOVER_BATCH } from "@/lib/enterprise/build-runner";
-import { callGet, callPost, type Called } from "@/lib/mcp/call";
-
-type Ctx = { me: EnterpriseActor; origin: string };
-type Out = { content: Array<{ type: "text"; text: string }>; structuredContent?: Record<string, unknown>; isError?: boolean };
+import { POST as explorePost } from "@/app/(enterprise)/api/data-building/explore/route";
+import { hasUnlimitedLookalikes } from "@/lib/enterprise/unlimited-lookalike";
+import { callGet, callPost } from "@/lib/mcp/call";
+import { FILTERS, bandOf, icpFrom } from "@/lib/mcp/filters";
+import { balanceOf, cell, fail, failed, fmt, needsConfirm, recOf, reply, rowsOf, str, type Ctx } from "@/lib/mcp/reply";
+import { registerWorkflowTools } from "@/lib/mcp/workflow";
 
 const BUILDS = "/api/data-building/builds";
 const LOOKALIKE = "/api/data-building/lookalike";
+const EXPLORE = "/api/data-building/explore";
 const REVEAL = "/api/enterprise/reveal";
 const DATA = "/api/data-building";
 const EXCLUSION_TABS = { customers: "customer", existing: "existing", opportunities: "opportunity", dnc: "dnc", competitors: "competitor", rejected: "rejected" } as const;
 
-const reply = (data: Record<string, unknown>, summary?: string): Out => ({
-  content: [{ type: "text", text: summary ? `${summary}\n\n${JSON.stringify(data, null, 2)}` : JSON.stringify(data, null, 2) }],
-  structuredContent: data,
+const words = (about: string) => z.array(z.string().max(120)).max(20).optional().describe(about);
+const LOOKALIKE_EDITS = {
+  sells: words("Look-alikes only: replaces what the company sells"),
+  sells_to: words("Look-alikes only: replaces the kinds of customers it sells to"),
+  search_terms: words("Look-alikes only: words its competitors use"),
+  not_a_match: words("Look-alikes only: kinds of companies that look similar but aren't"),
+  remove: z.array(z.string().max(200)).max(500).optional().describe("Look-alikes only: websites the user said aren't alike"),
+};
+const editsOf = (a: { sells?: string[]; sells_to?: string[]; search_terms?: string[]; not_a_match?: string[] }) => ({
+  ...(a.sells ? { offerings: a.sells } : {}), ...(a.sells_to ? { buyers: a.sells_to } : {}), ...(a.search_terms ? { terms: a.search_terms } : {}), ...(a.not_a_match ? { avoid: a.not_a_match } : {}),
 });
-const fail = (message: string): Out => ({ content: [{ type: "text", text: message }], isError: true });
-const failed = (r: Called, fallback: string): Out => fail(String(r.data.error || r.data.message || fallback));
-
-async function balanceOf(ctx: Ctx) {
-  const w = await walletOf(ctx.me.companyId, ctx.me.email);
-  return { balance: Math.floor(w.balance), freeReveals: w.freeReveals || 0 };
-}
-
-async function needsConfirm(ctx: Ctx, credits: number, what: string, extra: Record<string, unknown> = {}): Promise<Out> {
-  const { balance, freeReveals } = await balanceOf(ctx);
-  return reply(
-    { confirmation_required: true, estimated_credits: credits, balance, free_reveals_left: freeReveals, ...extra },
-    `${what} Estimated cost: up to ${credits.toLocaleString("en-US")} credit${credits === 1 ? "" : "s"} (balance ${balance.toLocaleString("en-US")}). Show this to the user, and only if they agree, call this tool again with the same arguments and confirm: true.`,
-  );
-}
-
-const str = (v: unknown) => String(v ?? "").trim();
-const cell = (f: unknown) => str((f as { value?: unknown } | undefined)?.value);
 
 export function registerHarvinTools(server: McpServer, ctx: Ctx) {
   const actor = ctx.me.email;
   const get = (path: string, params: Record<string, string | number | undefined>, h = buildsGet) => callGet(h, ctx.origin, path, actor, params);
   const post = (path: string, body: Record<string, unknown>, h = buildsPost) => callPost(h, ctx.origin, path, actor, body);
+
+  registerWorkflowTools(server, ctx);
 
   server.registerTool("harvin_whoami", {
     title: "Who am I",
@@ -90,81 +82,114 @@ export function registerHarvinTools(server: McpServer, ctx: Ctx) {
     return reply({ companies: hits.slice(0, 10).map((h) => ({ name: h.name, domain: h.domain, industry: h.industry, country: h.country, employees: h.employees ?? h.size })) });
   });
 
-  server.registerTool("harvin_preview_companies", {
-    title: "Preview a company search",
-    description: "Counts how many companies match industry, location and size filters and shows a few examples, without building a list. Free. Use it to refine filters before harvin_create_list.",
-    inputSchema: {
-      industries: z.array(z.string()).min(1).max(20).describe("LinkedIn-style industries, e.g. 'Software Development', 'Financial Services'"),
-      locations: z.array(z.string()).max(30).optional().describe("Countries, states or cities where the company is based"),
-      exclude_locations: z.array(z.string()).max(30).optional(),
-      size_min: z.number().int().min(0).optional().describe("Minimum employees"),
-      size_max: z.number().int().min(0).optional().describe("Maximum employees"),
-    },
-    annotations: { readOnlyHint: true, openWorldHint: false },
-  }, async (a) => {
-    const icp = { industries: a.industries, locations: a.locations || [], excludeLocations: a.exclude_locations || [], sizeMin: a.size_min, sizeMax: a.size_max };
-    const r = await get(BUILDS, { view: "preview", icp: JSON.stringify(icp) });
-    if (!r.ok) return failed(r, "Couldn't preview that search.");
-    return reply({ total_matches: r.data.total, approximate: !!r.data.approx, examples: r.data.companies });
-  });
-
   server.registerTool("harvin_preview_lookalikes", {
     title: "Preview look-alike companies",
-    description: "Reads a company (what it sells and to whom) and shows a sample of similar companies, without building a list. Free. Use before harvin_create_list with lookalike_domain.",
-    inputSchema: { domain: z.string().min(3).max(200).describe("Website of the company to find look-alikes of, e.g. 'wingify.com'") },
+    description: "Reads a company (what it sells and to whom) and shows a sample of similar companies with the reason each one matches, without building a list. Free. The user can correct what it sells, who it sells to, the search terms or what is not a match, and remove companies that aren't alike; call again with those changes. Then build with harvin_create_list.",
+    inputSchema: { domain: z.string().min(3).max(200).describe("Website of the company to find look-alikes of, e.g. 'wingify.com'"), ...LOOKALIKE_EDITS },
     annotations: { readOnlyHint: true, openWorldHint: false },
-  }, async ({ domain }) => {
-    const r = await post(LOOKALIKE, { domain }, lookalikePost);
+  }, async ({ domain, remove, ...edits }) => {
+    const r = await post(LOOKALIKE, { domain, edits: editsOf(edits), removed: remove || [] }, lookalikePost);
     if (!r.ok) return failed(r, "Couldn't read that company.");
-    const hit = (r.data.hit || {}) as Record<string, unknown>;
-    const similar = (Array.isArray(hit.similar) ? hit.similar : []) as Array<Record<string, unknown>>;
+    const hit = recOf(r.data.hit);
     return reply({
-      company: { name: hit.name, domain: hit.domain, industry: hit.industry },
-      what_it_sells: hit.offerings, who_it_sells_to: hit.buyers, search_terms: hit.terms,
-      similar_total: hit.similarTotal, similar_examples: similar.slice(0, 15).map((s) => ({ name: s.name, domain: s.domain, industry: s.industry, country: s.country })),
+      company: { name: hit.name, domain: hit.domain, industry: hit.industry, known_for: hit.knownFor, business_model: hit.businessModel },
+      matching_on: { sells: hit.offerings, sells_to: hit.buyers, search_terms: hit.terms, not_a_match: hit.avoid },
+      similar_total: hit.similarTotal, similar_examples: rowsOf(hit.similar).slice(0, 12).map((c) => ({ name: c.name, domain: c.domain, linkedin: c.linkedin, industry: c.industry, country: c.country, employees: c.employees, match: c.match, why: c.reason })),
+      next_steps: [{ choice: "Build a list of companies like this", tool: "harvin_create_list", with: { lookalike_domain: hit.domain } }, { choice: "Save just these examples (free)", tool: "harvin_save_companies" }, { choice: "Change what it matches on", tool: "harvin_preview_lookalikes" }],
     });
   });
 
   server.registerTool("harvin_create_list", {
-    title: "Build a list of companies and people",
-    description: `Builds a new Harvin list: finds up to ${DISCOVER_BATCH.toLocaleString("en-US")} matching companies (by filters, or companies like a seed company), finds decision-makers with the given job titles, and optionally scores each company's fit. Runs in the background; check it with harvin_list_status. Spends credits, so the first call returns an estimate; call again with confirm: true after the user agrees.`,
+    title: "Build a big list",
+    description: `Has Harvin build a list in the background: companies like a seed company, or up to ${fmt(MAX_FIND_COMPANIES)} companies matching filters. By filters it uses ${COMPANY_RATE_TEXT} added; look-alikes use ${LOOKALIKE_RATE_TEXT}. For up to 1,000 companies from filters, harvin_search_companies plus harvin_save_companies does the same for free, so offer that first. It adds companies only; find people afterwards with harvin_find_people. First call returns the cost; call again with confirm: true.`,
     inputSchema: {
       name: z.string().max(120).optional().describe("List name"),
-      industries: z.array(z.string()).max(20).optional().describe("Target industries. Required unless lookalike_domain is given."),
-      lookalike_domain: z.string().max(200).optional().describe("Build from companies similar to this website instead of (or as well as) industries"),
-      locations: z.array(z.string()).max(30).optional(),
-      exclude_locations: z.array(z.string()).max(30).optional(),
-      size_min: z.number().int().min(0).optional(),
-      size_max: z.number().int().min(0).optional(),
-      titles: z.array(z.string()).min(1).max(25).describe("Job titles of the people to find, e.g. ['CEO', 'Head of Marketing']"),
-      people_per_company: z.number().int().min(1).max(10).optional(),
-      target_sells_to: z.enum(["B2B", "B2C", "B2B2C", "both"]).optional().describe("Only needed if Harvin asks who your target companies sell to"),
-      score_fit: z.boolean().optional().describe("Score each company against your Company Profile (free). Default true."),
+      lookalike_domain: z.string().max(200).optional().describe("Build from companies similar to this website"),
+      ...LOOKALIKE_EDITS,
+      industries: FILTERS.industries, locations: FILTERS.locations, exclude_locations: FILTERS.exclude_locations, workforce_locations: FILTERS.workforce_locations, exclude_workforce_locations: FILTERS.exclude_workforce_locations,
+      workforce_min_percent: FILTERS.workforce_min_percent, size_min: FILTERS.size_min, size_max: FILTERS.size_max,
+      max_companies: z.number().int().min(1).max(MAX_FIND_COMPANIES).describe("The most companies to add. Ask the user"),
+      target_sells_to: z.enum(["B2B", "B2C", "B2B2C", "both"]).optional().describe("Only needed if Harvin asks who your company sells to"),
+      score_fit: z.boolean().optional().describe("Score each company against your Company Profile (free). Default true"),
       confirm: z.boolean().optional(),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   }, async (a) => {
     if (!(a.industries || []).length && !a.lookalike_domain) return fail("Give at least one industry or a lookalike_domain.");
+    const { icp: filters, problems } = icpFrom(a);
+    if (problems.length) return fail(`Fix these first:\n- ${problems.join("\n- ")}`);
     const lookalike = !!a.lookalike_domain;
-    const scoring = a.score_fit !== false;
-    const estimate = (lookalike ? lookalikeCredits(DISCOVER_BATCH) : 0) + peopleCredits(DISCOVER_BATCH);
     if (!a.confirm) {
-      return needsConfirm(ctx, estimate, `This builds a list of up to ${DISCOVER_BATCH.toLocaleString("en-US")} companies${lookalike ? ` similar to ${a.lookalike_domain}` : ""} and finds people with those titles. Finding people uses ${PEOPLE_RATE_TEXT} where people are found.${lookalike ? ` Look-alikes use ${LOOKALIKE_RATE_TEXT}.` : ""}${scoring ? " Fit scoring is free." : ""} Credits are only used for what is actually found.`);
+      const free = lookalike && (await hasUnlimitedLookalikes(ctx.me.companyId));
+      return needsConfirm(ctx, free ? 0 : lookalike ? lookalikeCredits(a.max_companies) : companyCredits(a.max_companies), `This builds a list of up to ${fmt(a.max_companies)} companies${lookalike ? ` similar to ${a.lookalike_domain}, using ${LOOKALIKE_RATE_TEXT}` : `, using ${COMPANY_RATE_TEXT} added`}.${a.score_fit === false ? "" : " Fit scoring is free."} People aren't included.`);
     }
     let lookalikeIcp: Record<string, unknown> | undefined;
     if (lookalike) {
-      const p = await post(LOOKALIKE, { domain: a.lookalike_domain }, lookalikePost);
+      const p = await post(LOOKALIKE, { domain: a.lookalike_domain, edits: editsOf(a), removed: a.remove || [] }, lookalikePost);
       if (!p.ok) return failed(p, "Couldn't read the look-alike company.");
-      const hit = (p.data.hit || {}) as Record<string, unknown>;
-      lookalikeIcp = { domain: hit.domain || a.lookalike_domain, name: hit.name || "", terms: Array.isArray(hit.terms) ? hit.terms : [] };
+      const hit = recOf(p.data.hit);
+      lookalikeIcp = { domain: hit.domain || a.lookalike_domain, name: hit.name || "", terms: Array.isArray(hit.terms) ? hit.terms : [], edits: editsOf(a), removed: a.remove || [] };
     }
-    const icp = {
-      name: a.name || "", industries: a.industries || [], locations: a.locations || [], excludeLocations: a.exclude_locations || [],
-      sizeMin: a.size_min, sizeMax: a.size_max, titles: a.titles, leadsPerAccount: a.people_per_company, ...(lookalikeIcp ? { lookalike: lookalikeIcp } : {}),
-    };
-    const r = await post(BUILDS, { action: "create", journey: "generate", icp, fields: { accounts: [], leads: [] }, scoring, sellsTo: a.target_sells_to === "both" ? "both" : a.target_sells_to || "" });
+    const icp = { ...filters, name: a.name?.trim() || (lookalikeIcp ? `Companies like ${str(lookalikeIcp.name) || str(lookalikeIcp.domain)}`.slice(0, 120) : ""), titles: [], ...(lookalikeIcp ? { lookalike: lookalikeIcp } : {}) };
+    const r = await post(BUILDS, { action: "create", journey: "generate", leadMode: "selected", maxCompanies: a.max_companies, icp, fields: { accounts: [], leads: [] }, scoring: a.score_fit !== false, sellsTo: a.target_sells_to || "" });
     if (!r.ok) return failed(r, "Couldn't start the list.");
-    return reply({ list_id: r.data.id, estimated_minutes: r.data.estimateMinutes }, "The list is building. Check progress with harvin_list_status, then read it with harvin_list_companies and harvin_list_people.");
+    return reply({ list_id: r.data.id, max_companies: a.max_companies, estimated_minutes: r.data.estimateMinutes, next_steps: [{ choice: "Check progress", tool: "harvin_list_status" }, { choice: "Read the companies", tool: "harvin_list_companies" }, { choice: "Find people at them", tool: "harvin_guide", with: { stage: "people" } }] }, "The list is building. Check progress with harvin_list_status.");
+  });
+
+  server.registerTool("harvin_list_companies", {
+    title: "Companies in a list",
+    description: "Companies in a list, best fit first, with industry, size, location, fit score with the reason, and any extra details found. Free.",
+    inputSchema: { list_id: z.string().min(3).max(80), fit: z.array(z.enum(["high", "medium", "low"])).max(3).optional().describe("Only these fit bands"), offset: z.number().int().min(0).optional(), limit: z.number().int().min(1).max(200).optional().describe("Default 50") },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, async ({ list_id, fit, offset, limit }) => {
+    const r = await get(BUILDS, { view: "ranked", id: list_id });
+    if (!r.ok) return failed(r, "Couldn't read that list.");
+    const items = rowsOf(r.data.items).filter((c) => !fit?.length || (typeof c.score === "number" && fit.includes(bandOf(c.score))));
+    const from = offset || 0, page = items.slice(from, from + (limit || 50));
+    const v = page.length ? await post(EXPLORE, { action: "values", domains: page.map((c) => c.domain) }, explorePost) : null;
+    const values = recOf(v?.data.values);
+    return reply({ total: items.length, offset: from, companies: page.map((c) => {
+      const found = Object.fromEntries(Object.entries(recOf(values[str(c.domain)])).filter(([, x]) => recOf(x).value).map(([k, x]) => [k, recOf(x).value]));
+      return { name: c.name, domain: c.domain, linkedin: c.linkedin, industry: c.industry, employees: c.employees, location: c.location, fit_score: c.score, ...(typeof c.score === "number" ? { fit: bandOf(c.score) } : {}), why: c.reason, people_searched: c.searched, ...(Object.keys(found).length ? { details: found } : {}) };
+    }) });
+  });
+
+  server.registerTool("harvin_list_people", {
+    title: "People in a list",
+    description: "People found in a list: name, title, LinkedIn, company, location, and email or phone if revealed. Can be narrowed by title, seniority or which contact details they have. Free.",
+    inputSchema: {
+      list_id: z.string().min(3).max(80), search: z.string().max(120).optional(), titles: z.array(z.string().max(120)).max(25).optional(), seniority: z.array(z.string().max(40)).max(7).optional(),
+      has: z.array(z.enum(["email", "phone", "linkedin", "noemail", "nophone"])).max(5).optional(), page: z.number().int().min(1).optional(), per_page: z.number().int().min(10).max(100).optional(),
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, async ({ list_id, search, titles, seniority, has, page, per_page }) => {
+    const r = await get(BUILDS, { view: "leads", id: list_id, q: search, title: titles?.join("|"), seniority: seniority?.join("|"), has: has?.join("|"), page: page || 1, per: per_page || 25 });
+    if (!r.ok) return failed(r, "Couldn't read the people in that list.");
+    const people = rowsOf(r.data.items).map((l) => {
+      const f = recOf(l.fields);
+      return {
+        name: str(l.name), title: cell(f.job_title), linkedin: cell(f.linkedin_url), company: str(l.accountName), domain: str(l.accountDomain),
+        location: cell(f.person_location) || [cell(f.person_city), cell(f.person_country)].filter(Boolean).join(", "), email: cell(f.email), phone: cell(f.phone),
+      };
+    });
+    return reply({ total: r.data.total, page: r.data.page, pages: r.data.pages, people });
+  });
+
+  server.registerTool("harvin_find_more_companies", {
+    title: "Find more companies for a list",
+    description: `Adds more matching companies to a list Harvin built with harvin_create_list. Same credit rules as building it; first call returns the cost, call again with confirm: true.`,
+    inputSchema: { list_id: z.string().min(3).max(80), max_companies: z.number().int().min(1).max(DISCOVER_BATCH).optional().describe(`The most to add. Default ${fmt(DISCOVER_BATCH)}`), confirm: z.boolean().optional() },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+  }, async ({ list_id, max_companies, confirm }) => {
+    const run = await get(BUILDS, { view: "run", id: list_id });
+    if (!run.ok) return failed(run, "Couldn't find that list.");
+    const rd = recOf(run.data.run), more = max_companies || DISCOVER_BATCH;
+    const lookalike = !!recOf(rd.icp).lookalike;
+    const free = lookalike && (await hasUnlimitedLookalikes(ctx.me.companyId));
+    if (!confirm) return needsConfirm(ctx, free ? 0 : lookalike ? lookalikeCredits(more) : companyCredits(more), `This adds up to ${fmt(more)} more companies to “${str(rd.name)}”, using ${lookalike ? LOOKALIKE_RATE_TEXT : `${COMPANY_RATE_TEXT} added`}.`);
+    const r = await post(BUILDS, { action: "findMore", id: list_id, maxCompanies: more });
+    if (!r.ok) return failed(r, "Couldn't start the search.");
+    return reply({ ok: true, batch: r.data.batch, message: `Finding up to ${fmt(more)} more companies.` });
   });
 
   server.registerTool("harvin_lists", {
@@ -189,58 +214,6 @@ export function registerHarvinTools(server: McpServer, ctx: Ctx) {
     if (!r.ok) return failed(r, "Couldn't find that list.");
     const run = (r.data.run || {}) as Record<string, unknown>;
     return reply({ id: run.id, name: run.name, status: run.status, message: run.message, steps: run.stages, counts: run.counts, saved: run.saved });
-  });
-
-  server.registerTool("harvin_list_companies", {
-    title: "Companies in a list",
-    description: "Companies in a list, best fit first, with industry, size, location and fit score. Free.",
-    inputSchema: { list_id: z.string().min(3).max(80), offset: z.number().int().min(0).optional(), limit: z.number().int().min(1).max(200).optional() },
-    annotations: { readOnlyHint: true, openWorldHint: false },
-  }, async ({ list_id, offset, limit }) => {
-    const r = await get(BUILDS, { view: "ranked", id: list_id });
-    if (!r.ok) return failed(r, "Couldn't read that list.");
-    const items = (Array.isArray(r.data.items) ? r.data.items : []) as Array<Record<string, unknown>>;
-    const from = offset || 0, n = limit || 50;
-    return reply({ total: items.length, offset: from, companies: items.slice(from, from + n) });
-  });
-
-  server.registerTool("harvin_list_people", {
-    title: "People in a list",
-    description: "People already found in a list (name, title, LinkedIn, company, and email/phone if revealed). Free.",
-    inputSchema: { list_id: z.string().min(3).max(80), page: z.number().int().min(1).optional(), per_page: z.number().int().min(10).max(100).optional() },
-    annotations: { readOnlyHint: true, openWorldHint: false },
-  }, async ({ list_id, page, per_page }) => {
-    const r = await get(BUILDS, { view: "leads", id: list_id, page: page || 1, per: per_page || 25 });
-    if (!r.ok) return failed(r, "Couldn't read the people in that list.");
-    const items = (Array.isArray(r.data.items) ? r.data.items : []) as Array<Record<string, unknown>>;
-    const people = items.map((l) => {
-      const f = (l.fields || {}) as Record<string, unknown>;
-      return {
-        name: str(l.name), title: cell(f.job_title), linkedin: cell(f.linkedin_url), company: str(l.accountName), domain: str(l.accountDomain),
-        location: cell(f.location), email: cell(f.email), phone: cell(f.phone) || cell(f.mobile_phone),
-      };
-    });
-    return reply({ total: r.data.total, page: r.data.page, pages: r.data.pages, people });
-  });
-
-  server.registerTool("harvin_find_people", {
-    title: "Find people at companies",
-    description: `Finds decision-makers with the given job titles at the companies you pass in, as a new list. Uses ${PEOPLE_RATE_TEXT} where people are found, however many; nothing for a company with no one found. First call returns the estimate; call again with confirm: true.`,
-    inputSchema: {
-      companies: z.array(z.object({ domain: z.string().min(3).max(200), name: z.string().max(200).optional() })).min(1).max(2000),
-      titles: z.array(z.string()).min(1).max(25).describe("Job titles in priority order, e.g. ['CEO', 'Head of Sales']"),
-      people_per_company: z.number().int().min(1).max(10).optional(),
-      locations: z.array(z.string()).max(30).optional().describe("Only people based here"),
-      list_name: z.string().max(100).optional(),
-      confirm: z.boolean().optional(),
-    },
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-  }, async (a) => {
-    const n = new Set(a.companies.map((c) => c.domain.toLowerCase())).size;
-    if (!a.confirm) return needsConfirm(ctx, peopleCredits(n), `This looks for ${a.titles.join(", ")} at ${n.toLocaleString("en-US")} compan${n === 1 ? "y" : "ies"}, ${PEOPLE_RATE_TEXT} where people are found.`);
-    const r = await post(BUILDS, { action: "findPeople", name: a.list_name || "", items: a.companies.map((c) => ({ domain: c.domain, name: c.name || "" })), lead: { titles: a.titles, leadsPerAccount: a.people_per_company, leadLocations: a.locations || [] } });
-    if (!r.ok) return failed(r, "Couldn't start the people search.");
-    return reply({ list_id: r.data.id, companies: r.data.accounts, message: r.data.message }, "Searching. Check with harvin_list_status, then read the people with harvin_list_people.");
   });
 
   server.registerTool("harvin_reveal_contact", {
@@ -276,22 +249,6 @@ export function registerHarvinTools(server: McpServer, ctx: Ctx) {
     const r = await get(REVEAL, { keys: keys.join(",") }, revealGet);
     if (!r.ok) return failed(r, "Couldn't check those reveals.");
     return reply({ revealed: r.data.revealed, balance: Math.floor(Number((r.data.wallet as Record<string, unknown> | undefined)?.balance) || 0) });
-  });
-
-  server.registerTool("harvin_find_more_companies", {
-    title: "Find more companies for a list",
-    description: `Adds up to ${DISCOVER_BATCH.toLocaleString("en-US")} more matching companies to an existing list. Same credit rules as building it; first call returns the estimate, call again with confirm: true.`,
-    inputSchema: { list_id: z.string().min(3).max(80), confirm: z.boolean().optional() },
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-  }, async ({ list_id, confirm }) => {
-    const run = await get(BUILDS, { view: "run", id: list_id });
-    if (!run.ok) return failed(run, "Couldn't find that list.");
-    const rd = (run.data.run || {}) as Record<string, unknown>;
-    const estimate = ((rd.icp as Record<string, unknown> | undefined)?.lookalike ? lookalikeCredits(DISCOVER_BATCH) : 0);
-    if (!confirm) return needsConfirm(ctx, estimate, `This searches for up to ${DISCOVER_BATCH.toLocaleString("en-US")} more companies for “${str(rd.name)}”.`);
-    const r = await post(BUILDS, { action: "findMore", id: list_id });
-    if (!r.ok) return failed(r, "Couldn't start the search.");
-    return reply({ ok: true, batch: r.data.batch, message: r.data.message });
   });
 
   server.registerTool("harvin_save_list", {

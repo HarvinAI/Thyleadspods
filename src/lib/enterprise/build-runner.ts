@@ -1007,7 +1007,7 @@ async function lookalikeBatch(run: Run, t: Task) {
   });
   t.status = "running"; t.startedAt = t.startedAt || new Date();
   await applyResults(run, t, [], companies);
-  if (!run.discoverExhausted && nowTaken < quota) {
+  if (!run.discoverExhausted && nowTaken < quota && capLeft(run) > 0) {
     t.status = "pending";
     t.attempts = 0;
     t.progress = `Found ${nowTaken.toLocaleString("en-US")} companies like the one you picked`;
@@ -1900,7 +1900,7 @@ export async function requestLeads(runId: string, domains: string[]): Promise<{ 
   return { ok: true, queued: want.length };
 }
 
-export async function requestMoreAccounts(runId: string): Promise<{ ok: boolean; batch: number; error?: string }> {
+export async function requestMoreAccounts(runId: string, max: number | null = null): Promise<{ ok: boolean; batch: number; error?: string }> {
   await connectDB();
   const doc = await BuildRun.findOne({ id: runId }).lean<Run | null>();
   if (!doc) return { ok: false, batch: 0, error: "Build not found" };
@@ -1910,10 +1910,12 @@ export async function requestMoreAccounts(runId: string): Promise<{ ok: boolean;
   const order = doc.stages.findIndex((s) => s.key === "discover");
   if (order < 0) return { ok: false, batch: 0, error: "This list can't search for more accounts." };
   const batch = (doc.batches || 1) + 1;
+  const add = max !== null && max > 0 ? Math.min(DISCOVER_BATCH, Math.round(max)) : capOf(doc) !== null ? DISCOVER_BATCH : 0;
+  const cap = add ? Math.max(doc.counts?.discovered || 0, await BuildAccount.countDocuments({ runId })) + add : 0;
   const stages = doc.stages.map((s, i) => (i >= order ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
   const tasks = [...(doc.tasks || []), { id: uid(), kind: "fresh" as const, domains: [], jobId: "", status: "pending" as const, attempts: 0, progress: "", error: "", startedAt: null, endedAt: null }];
   const r = await BuildRun.updateOne({ id: runId, status: { $nin: ["queued", "running"] } }, {
-    $set: { stages, tasks, status: "running", batches: batch, batchesRequested: (doc.batchesRequested || 1) + 1, leadsBlocked: false, message: "", finishedAt: null, leadRetryAt: null, followUp: [], "counts.creditsShort": 0, "counts.leadsShort": 0, "counts.premiumShort": 0 },
+    $set: { stages, tasks, status: "running", batches: batch, batchesRequested: (doc.batchesRequested || 1) + 1, ...(cap ? { "icp.maxCompanies": cap } : {}), leadsBlocked: false, message: "", finishedAt: null, leadRetryAt: null, followUp: [], "counts.creditsShort": 0, "counts.leadsShort": 0, "counts.premiumShort": 0 },
   });
   if (r.modifiedCount !== 1) return { ok: false, batch: 0, error: "This list is already being updated." };
   return { ok: true, batch };

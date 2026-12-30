@@ -20,3 +20,8 @@ export async function callPost(handler: Handler, origin: string, path: string, a
   const url = new URL(`/dashboard${path}`, origin);
   return read(await handler(new NextRequest(url, { method: "POST", headers: { "content-type": "application/json", "x-harvin-origin": "mcp" }, body: JSON.stringify({ ...body, actor }) })));
 }
+
+export async function callPatch(handler: (req: NextRequest, ctx: { params: Promise<{ id: string }> }) => Promise<Response>, origin: string, path: string, id: string, actor: string, body: Record<string, unknown>): Promise<Called> {
+  const url = new URL(`/dashboard${path}/${encodeURIComponent(id)}`, origin);
+  return read(await handler(new NextRequest(url, { method: "PATCH", headers: { "content-type": "application/json", "x-harvin-origin": "mcp" }, body: JSON.stringify({ ...body, actor }) }), { params: Promise.resolve({ id }) }));
+}
