@@ -13,7 +13,7 @@ export type ClientDoc = {
   autoRenew: boolean; infraCost: number; billingAmount: number; currency: string; additionalBilling: string | null; meetingTarget: number; targetVolume: number; contacts: Contact[];
   notes: string | null; createdAt: Date; updatedAt: Date;
 };
-export type InvoiceDoc = { _id?: ObjectId; subscriptionId: ObjectId | null; filename: string; contentType: string; size: number; data: string; uploadedAt: Date };
+export type InvoiceDoc = { _id?: ObjectId; subscriptionId: ObjectId | null; filename: string; contentType: string; size: number; data: string; uploadedAt: Date; month?: string };
 export type MetaDoc = { _id: string; day?: string; leaseUntil?: Date | null };
 
 const holder = globalThis as unknown as { __subtrackClient?: Promise<MongoClient> | null };

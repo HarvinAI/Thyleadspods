@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { invoicesCol, subscriptionsCol, type InvoiceDoc } from "@/lib/subtrack/db";
 import { invoiceJSON } from "@/lib/subtrack/serialize";
+import { isMonth, monthOf } from "@/lib/subtrack/invoice-files";
 import { bad, subtrackGuard } from "@/lib/subtrack/access";
 
 export const dynamic = "force-dynamic";
@@ -23,11 +24,13 @@ export async function POST(req: NextRequest) {
   if (denied) return denied;
   const files = form.getAll("file").filter((f): f is File => f instanceof File);
   if (!files.length) return bad("Upload at least one file.");
+  const chosen = form.get("month");
+  const month = isMonth(chosen) ? chosen : monthOf(new Date());
   const docs: InvoiceDoc[] = [];
   const skipped: string[] = [];
   for (const file of files) {
     if (file.size === 0 || file.size > MAX_BYTES) { skipped.push(file.name || "file"); continue; }
-    docs.push({ subscriptionId: null, filename: file.name || "invoice", contentType: file.type || "application/octet-stream", size: file.size, data: Buffer.from(await file.arrayBuffer()).toString("base64"), uploadedAt: new Date() });
+    docs.push({ subscriptionId: null, filename: file.name || "invoice", contentType: file.type || "application/octet-stream", size: file.size, data: Buffer.from(await file.arrayBuffer()).toString("base64"), uploadedAt: new Date(), month });
   }
   if (docs.length) await (await invoicesCol()).insertMany(docs);
   return NextResponse.json({ created: docs.length, skipped }, { status: docs.length ? 201 : 400 });

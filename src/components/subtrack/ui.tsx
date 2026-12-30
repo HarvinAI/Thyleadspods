@@ -39,9 +39,10 @@ export function useSubtrackApi() {
     if (!r.ok) throw new Error(j.error || "That didn't save. Try again.");
     return j as T;
   }, [actor, withActor]);
-  const upload = useCallback(async (path: string, files: File[]) => {
+  const upload = useCallback(async (path: string, files: File[], extra?: Record<string, string>) => {
     const fd = new FormData();
     fd.append("actor", actor);
+    for (const [k, v] of Object.entries(extra || {})) fd.append(k, v);
     for (const f of files) fd.append("file", f);
     const r = await fetch(`/api/subtrack${path}`, { method: "POST", body: fd });
     const j = await r.json().catch(() => ({}));

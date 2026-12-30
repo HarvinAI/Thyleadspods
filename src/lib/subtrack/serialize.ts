@@ -1,4 +1,5 @@
 import type { ClientDoc, InvoiceDoc, SubscriptionDoc } from "@/lib/subtrack/db";
+import { isMonth, monthOf } from "@/lib/subtrack/invoice-files";
 import type { ClientJSON, InvoiceJSON, SubscriptionJSON } from "@/lib/subtrack/types";
 
 const iso = (d: unknown) => (d instanceof Date ? d.toISOString() : new Date(String(d || 0)).toISOString());
@@ -17,5 +18,5 @@ export const clientJSON = (d: ClientDoc): ClientJSON => ({
 
 export const invoiceJSON = (d: InvoiceDoc, subscriptionName?: string | null): InvoiceJSON => ({
   id: String(d._id), subscriptionId: d.subscriptionId ? String(d.subscriptionId) : null, ...(subscriptionName !== undefined ? { subscriptionName } : {}),
-  filename: d.filename, contentType: d.contentType, size: d.size, uploadedAt: iso(d.uploadedAt),
+  filename: d.filename, contentType: d.contentType, size: d.size, uploadedAt: iso(d.uploadedAt), month: isMonth(d.month) ? d.month : monthOf(new Date(iso(d.uploadedAt))),
 });

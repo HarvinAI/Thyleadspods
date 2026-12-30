@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Search, Wallet, Layers, Clock, CalendarDays, Check, Pencil, Trash2, FileText, Download, Upload, BellRing } from "lucide-react";
+import { Plus, Search, Wallet, Layers, Clock, CalendarDays, Check, Pencil, Trash2, FileText, Download, Eye, Upload, BellRing } from "lucide-react";
+import InvoiceViewer from "@/components/subtrack/invoice-viewer";
 import type { InvoiceJSON, SubscriptionJSON } from "@/lib/subtrack/types";
 import VendorLogo from "@/components/subtrack/vendor-logo";
 import { Btn, Card, CardHeader, Empty, ErrorNote, Field, IconBtn, Loading, MON, Modal, Page, PageHeader, Segmented, Stat, cx, fmtSize, inputBase, inputCls, inr, money, thCls, Toolbar, SearchBox, useSubtrackApi, useToast } from "@/components/subtrack/ui";
@@ -303,6 +304,8 @@ export default function Subscriptions() {
 function InvoicesModal({ sub, onClose, say }: { sub: SubscriptionJSON; onClose: () => void; say: (m: string, ok?: boolean) => void }) {
   const api = useSubtrackApi();
   const [list, setList] = useState<InvoiceJSON[] | null>(null);
+  const [viewing, setViewing] = useState<InvoiceJSON | null>(null);
+  const closeViewer = useCallback(() => setViewing(null), []);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const load = useCallback(async () => {
@@ -324,6 +327,7 @@ function InvoicesModal({ sub, onClose, say }: { sub: SubscriptionJSON; onClose: 
   }
 
   return (
+    <>
     <Modal title={`Invoices · ${sub.name}`} onClose={onClose}
       footer={<><input ref={fileRef} type="file" hidden onChange={onPick} accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx,.csv,.txt" /><Btn kind="secondary" onClick={onClose}>Close</Btn><Btn onClick={() => fileRef.current?.click()} disabled={uploading}><Upload size={15} />{uploading ? "Uploading…" : "Upload invoice"}</Btn></>}>
       {list === null ? <Loading /> : list.length === 0 ? <Empty>No invoices for {sub.name} yet.</Empty> : (
@@ -332,6 +336,7 @@ function InvoicesModal({ sub, onClose, say }: { sub: SubscriptionJSON; onClose: 
             <li key={inv.id} className="flex items-center gap-3 py-2.5">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500"><FileText size={16} /></span>
               <div className="min-w-0 flex-1"><div className="truncate text-sm font-medium text-slate-900" title={inv.filename}>{inv.filename}</div><div className="text-xs text-slate-500">{fmtSize(inv.size)} · {new Date(inv.uploadedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</div></div>
+              <IconBtn title="View" onClick={() => setViewing(inv)}><Eye size={15} /></IconBtn>
               <IconBtn title="Download" href={api.withActor(`/invoices/${inv.id}`)}><Download size={15} /></IconBtn>
               <IconBtn title="Delete" danger onClick={() => del(inv)}><Trash2 size={15} /></IconBtn>
             </li>
@@ -339,5 +344,7 @@ function InvoicesModal({ sub, onClose, say }: { sub: SubscriptionJSON; onClose: 
         </ul>
       )}
     </Modal>
+    {viewing && <InvoiceViewer key={viewing.id} invoice={viewing} onClose={closeViewer} />}
+    </>
   );
 }
