@@ -68,6 +68,18 @@ function redirectOk(u: string): boolean {
   } catch { return false; }
 }
 
+export function redirectMatches(registered: string[], requested: string): boolean {
+  if (registered.includes(requested)) return true;
+  if (!redirectOk(requested)) return false;
+  const want = new URL(requested);
+  if (want.protocol !== "http:" || want.username || want.password) return false;
+  return registered.some((r) => {
+    if (!redirectOk(r)) return false;
+    const have = new URL(r);
+    return have.protocol === "http:" && have.hostname === want.hostname && have.pathname === want.pathname && have.search === want.search;
+  });
+}
+
 const privateHost = (h: string) => /^(localhost|.*\.local|.*\.internal|\d+\.\d+\.\d+\.\d+|\[.*\])$/i.test(h);
 
 type ClientDoc = { clientId: string; secretHash: string; name: string; redirectUris: string[]; metadataDocument?: boolean; jwksUri?: string; authMethod?: string; refreshedAt?: Date };
@@ -120,7 +132,7 @@ export async function registerClient(body: Record<string, unknown>) {
 export async function startAuthorization(sp: URLSearchParams, origin: string): Promise<{ redirect: string }> {
   const client = await clientById(sp.get("client_id") || "");
   const redirectUri = sp.get("redirect_uri") || (client.redirectUris.length === 1 ? client.redirectUris[0] : "");
-  if (!redirectUri || !client.redirectUris.includes(redirectUri)) throw new OAuthError("invalid_request", "redirect_uri doesn't match the registered client.");
+  if (!redirectUri || !redirectMatches(client.redirectUris, redirectUri)) throw new OAuthError("invalid_request", "redirect_uri doesn't match the registered client.");
   const back = (error: string, description: string) => {
     const u = new URL(redirectUri);
     u.searchParams.set("error", error); u.searchParams.set("error_description", description);
