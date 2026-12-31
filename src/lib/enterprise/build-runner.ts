@@ -1325,22 +1325,26 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
       applyCompany(a, c, run);
       docs.push(a);
     }
+    const facts = await indexFacts(docs);
+    if (wantAcct(run, "annual_revenue")) revenueFrom(docs, facts);
+    profileFrom(run, docs, facts);
     const cap = capOf(run);
     if (cap !== null) {
       let added = docs.filter((a) => !before.has(a.domain)).slice(0, Math.max(0, cap - before.size));
       if (!lookalikeOf(run)) {
-        const covered = await chargeRows(run, added.length);
-        if (covered < added.length) run.counts.creditsShort = (run.counts.creditsShort || 0) + (added.length - covered);
-        added = added.slice(0, covered);
+        const listed = await exclusionCheck(run);
+        for (const a of added) a.excluded = a.excluded || listed(a);
+        const payable = added.filter((a) => !a.excluded).length;
+        const covered = await chargeRows(run, payable);
+        if (covered < payable) run.counts.creditsShort = (run.counts.creditsShort || 0) + (payable - covered);
+        let paid = 0;
+        added = added.filter((a) => a.excluded || ++paid <= covered);
       }
       const keep = new Set(added.map((a) => a.domain));
       docs = docs.filter((a) => before.has(a.domain) || keep.has(a.domain));
       const allowed = new Set(docs.map((a) => a.domain));
       results = results.filter((c) => allowed.has(normalizeDomain(c.domain || "")));
     }
-    const facts = await indexFacts(docs);
-    if (wantAcct(run, "annual_revenue")) revenueFrom(docs, facts);
-    profileFrom(run, docs, facts);
     await scoreDocs(run, docs, facts);
     const sold = matched ? [] : await guardSellsTo(run, docs);
     const dropped = new Set([...gateRanges(run, docs), ...(matched ? [] : [...gateWorkforce(run, docs, facts), ...gatePlaces(run, docs, facts)]), ...sold]);
@@ -1502,7 +1506,7 @@ async function analyse(run: Run) {
   setStage(run, "analyse", "done", `${allDomains.length.toLocaleString()} accounts${leads.length ? ` and ${leads.length.toLocaleString()} leads` : ""} ready${derived.size ? ` (${derived.size} accounts taken from your leads)` : ""}`);
 }
 
-async function applyExclusions(run: Run) {
+async function exclusionCheck(run: Run): Promise<(a: AcctDoc) => string> {
   const ctx = run.context || {};
   const meta = await companyMeta(run.companyId, run.context);
   const tokens = (s?: string) => String(s || "").split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
@@ -1513,19 +1517,25 @@ async function applyExclusions(run: Run) {
   const clientDomains = new Set(clients.map(normalizeDomain).filter((d) => d.includes(".")));
   const nameSet = (list: string[]) => new Set(list.filter((x) => !x.includes(".")).map(nameKey).filter(Boolean));
   const clientNames = nameSet(clients), dncNames = nameSet(dnc);
-  const accts = (await BuildAccount.find({ runId: run.id }).select("domain name input enriched estimated buyer excluded").lean<AcctDoc[]>()).map(fixAcct);
   const lists = await loadExclusions(run.companyId, { profileLists: false, rejected: false });
+  return (a) => {
+    const nk = nameKey(a.name);
+    const f = (k: string) => String(a.input[k] || a.enriched[k] || a.estimated[k] || "");
+    return a.domain === meta.domain ? "Your own company"
+      : clientDomains.has(a.domain) || clientNames.has(nk) ? "Active customer"
+        : dncDomains.has(a.domain) || dncNames.has(nk) ? "Do Not Contact"
+          : lists.reasonFor({ domain: a.domain, name: a.name || f("company_name"), industry: f("industry"), country: f("country") || f("location"), employees: f("employee_count"), revenue: f("annual_revenue") });
+  };
+}
+
+async function applyExclusions(run: Run) {
+  const listed = await exclusionCheck(run);
+  const accts = (await BuildAccount.find({ runId: run.id }).select("domain name input enriched estimated buyer excluded").lean<AcctDoc[]>()).map(fixAcct);
   const gate = rangeGate(run);
   const ops: Array<Record<string, unknown>> = [];
   let n = 0;
   for (const a of accts) {
-    const nk = nameKey(a.name);
-    const f = (k: string) => String(a.input[k] || a.enriched[k] || a.estimated[k] || "");
-    const reason = a.domain === meta.domain ? "Your own company"
-      : clientDomains.has(a.domain) || clientNames.has(nk) ? "Active customer"
-        : dncDomains.has(a.domain) || dncNames.has(nk) ? "Do Not Contact"
-          : lists.reasonFor({ domain: a.domain, name: a.name || f("company_name"), industry: f("industry"), country: f("country") || f("location"), employees: f("employee_count"), revenue: f("annual_revenue") })
-            || (run.journey === "generate" ? outOfRange(gate.icp, a, gate.sellsTo) : "");
+    const reason = listed(a) || (run.journey === "generate" ? outOfRange(gate.icp, a, gate.sellsTo) : "");
     if (reason) {
       const late = !a.excluded && !LIST_EXCLUDED.includes(reason);
       ops.push({ updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $set: { excluded: reason, ...(late ? { late: true } : {}), ...(/outside your Target Profile|does not match your Company Profile/.test(reason) ? { passed: false } : {}) } } } });

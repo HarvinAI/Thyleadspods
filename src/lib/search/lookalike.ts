@@ -2,7 +2,7 @@ import { createHash } from "crypto";
 import mongoose, { Schema } from "mongoose";
 import { connectDB } from "@/lib/mongodb";
 import { normalizeDomain } from "@/lib/accounts-domain";
-import { geoExclude, locationFilters, solrConfigured, solrFetch, staffAvoid } from "@/lib/search/solr";
+import { geoExclude, hqElsewhere, leaveOut, locationFilters, solrConfigured, solrFetch, staffAvoid } from "@/lib/search/solr";
 import { countryCode } from "@/lib/enterprise/countries";
 import { loadExclusions } from "@/lib/enterprise/exclusions";
 import { hasUnlimitedLookalikes } from "@/lib/enterprise/unlimited-lookalike";
@@ -120,7 +120,7 @@ export function ruleScore(fp: Fingerprint, c: { text: string; industry: string; 
 }
 
 function poolKey(fp: Fingerprint, opts: LookalikeOptions, removed: string[], all: boolean): string {
-  const raw = JSON.stringify({ v: all ? 2 : 1, c: opts.companyId || "", d: fp.domain, o: fp.offerings, t: fp.terms, a: fp.avoid, b: fp.buyers, cc: opts.countries || [], ...(opts.avoidStaffIn?.length ? { xs: opts.avoidStaffIn, ...(opts.avoidStaffMinPct && opts.avoidStaffMinPct > 10 ? { xsp: opts.avoidStaffMinPct } : {}) } : {}), ...(opts.places?.length ? { pl: opts.places.map((x) => `${x.cc}:${x.cities.length}:${x.cities[0]}`) } : {}), ...(opts.staffIn?.length ? { si: opts.staffIn, ...(opts.staffMinPct && opts.staffMinPct > 10 ? { sp: opts.staffMinPct } : {}), and: 2 } : {}), ...(opts.excludeCountries?.length || opts.excludePlaces?.length ? { xc: opts.excludeCountries || [], xp: (opts.excludePlaces || []).map((x) => `${x.cc}:${x.cities.length}:${x.cities[0]}`) } : {}), lo: opts.sizeMin ?? null, hi: opts.sizeMax ?? null, r: [...removed].sort() });
+  const raw = JSON.stringify({ v: all ? 2 : 1, c: opts.companyId || "", d: fp.domain, o: fp.offerings, t: fp.terms, a: fp.avoid, b: fp.buyers, cc: opts.countries || [], ...(opts.countries?.length || opts.places?.length ? { hq: 2 } : {}), ...(opts.avoidStaffIn?.length ? { xs: opts.avoidStaffIn, ...(opts.avoidStaffMinPct && opts.avoidStaffMinPct > 10 ? { xsp: opts.avoidStaffMinPct } : {}) } : {}), ...(opts.places?.length ? { pl: opts.places.map((x) => `${x.cc}:${x.cities.length}:${x.cities[0]}`) } : {}), ...(opts.staffIn?.length ? { si: opts.staffIn, ...(opts.staffMinPct && opts.staffMinPct > 10 ? { sp: opts.staffMinPct } : {}), and: 2 } : {}), ...(opts.excludeCountries?.length || opts.excludePlaces?.length ? { xc: opts.excludeCountries || [], xp: (opts.excludePlaces || []).map((x) => `${x.cc}:${x.cities.length}:${x.cities[0]}`) } : {}), lo: opts.sizeMin ?? null, hi: opts.sizeMax ?? null, r: [...removed].sort() });
   return createHash("sha1").update(raw).digest("hex");
 }
 
@@ -131,7 +131,9 @@ async function gatherCandidates(fp: Fingerprint, opts: LookalikeOptions, removed
   const lo = opts.sizeMin ?? (base ? Math.max(5, Math.floor(base / 25)) : null);
   const hi = opts.sizeMax ?? (base ? base * 25 + 100 : null);
   const countries = (opts.countries || []).filter((c) => /^[A-Z]{2}$/.test(c));
+  const elsewhere = await hqElsewhere(countries, opts.places);
   const filters = (p: URLSearchParams) => {
+    leaveOut(p, elsewhere);
     p.append("fq", "-junk_b:true");
     p.append("fq", `-domain_s:${quote(fp.domain)}`);
     if (lo !== null || hi !== null) p.append("fq", `emp_eff_i:[${lo ?? "*"} TO ${hi ?? "*"}]`);

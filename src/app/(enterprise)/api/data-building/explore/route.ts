@@ -106,7 +106,7 @@ async function recordCount(c: HarvestCriteria): Promise<number | undefined> {
   }).catch(() => undefined);
 }
 
-const ruleKey = (c: HarvestCriteria): unknown => (c.staffIn?.length ? { ...c, staffRule: 2 } : c);
+const ruleKey = (c: HarvestCriteria): unknown => ({ ...c, ...(c.staffIn?.length ? { staffRule: 2 } : {}), ...(c.countries.length || c.places?.length ? { hqRule: 2 } : {}) });
 
 const COUNT_WAIT = 1500;
 async function totalOf(c: HarvestCriteria): Promise<{ n: number; approx: boolean }> {

@@ -1,6 +1,7 @@
 import { hitFrom, type HarvestHit, type HarvestResult } from "@/lib/search/harvest-mongo";
 import { parseRevenue, type HarvestCriteria } from "@/lib/search/harvest-criteria";
 import { STAFF_PCT_FLOOR } from "@/lib/enterprise/data-building-rules";
+import { elsewhereFor } from "@/lib/search/main-hq";
 
 
 export const solrConfigured = () => !!(process.env.SOLR_URL || "").trim();
@@ -197,6 +198,18 @@ export function geoExclude(countries: string[] = [], places: Array<{ cc: string;
   return out;
 }
 
+export const hqElsewhere = (countries: string[] = [], places: Array<{ cc: string }> = []) => elsewhereFor(countries, places, async (p, timeoutMs) => {
+  const j = await solrFetch(`/select`, { method: "POST", body: p.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" }, timeoutMs });
+  return (j.response as { docs?: Array<Record<string, unknown>> } | undefined)?.docs || [];
+});
+
+export function leaveOut(p: URLSearchParams, domains: string[]) {
+  if (!domains.length) return;
+  p.set("everyDoc", "*:*");
+  p.set("elsewhere", terms("domain_s", domains));
+  p.append("fq", "{!bool filter=$everyDoc must_not=$elsewhere}");
+}
+
 export const staffFilter = (codes: string[], minPct = STAFF_PCT_FLOOR) => {
   const cc = codes.filter((x) => /^[A-Z]{2}$/.test(x));
   if (!cc.length) return "";
@@ -311,8 +324,10 @@ async function legacyIndex(): Promise<boolean> {
 
 export async function searchSolr(c: HarvestCriteria, offset: number, limit: number): Promise<HarvestResult> {
   const t0 = Date.now();
-  const legacy = await legacyIndex();
-  const j = await solrFetch(`/select`, { method: "POST", body: solrParams(c, offset, limit, legacy).toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+  const [legacy, elsewhere] = await Promise.all([legacyIndex(), hqElsewhere(c.countries, c.places)]);
+  const p = solrParams(c, offset, limit, legacy);
+  leaveOut(p, elsewhere);
+  const j = await solrFetch(`/select`, { method: "POST", body: p.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" } });
   const res = (j.response || {}) as { numFound?: number; docs?: Array<Record<string, unknown>> };
   return { engine: "solr", total: typeof res.numFound === "number" ? res.numFound : null, hits: (res.docs || []).map(hitFromDoc), tookMs: Date.now() - t0 };
 }
@@ -328,7 +343,9 @@ export async function solrKnownDomains(domains: string[]): Promise<Set<string>> 
 
 export async function solrMatchingDomains(c: HarvestCriteria, domains: string[]): Promise<string[]> {
   if (!domains.length) return [];
-  const p = solrParams({ ...c, onlyDomains: domains }, 0, domains.length, await legacyIndex());
+  const [legacy, elsewhere] = await Promise.all([legacyIndex(), hqElsewhere(c.countries, c.places)]);
+  const p = solrParams({ ...c, onlyDomains: domains }, 0, domains.length, legacy);
+  leaveOut(p, elsewhere);
   p.set("fl", "domain_s");
   const j = await solrFetch(`/select`, { method: "POST", body: p.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" }, timeoutMs: 20_000 });
   return ((j.response as { docs?: Array<{ domain_s?: string }> } | undefined)?.docs || []).map((d) => d.domain_s || "").filter(Boolean);
