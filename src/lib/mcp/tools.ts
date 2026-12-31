@@ -101,14 +101,14 @@ export function registerHarvinTools(server: McpServer, ctx: Ctx) {
 
   server.registerTool("harvin_create_list", {
     title: "Build a big list",
-    description: `Has Harvin build a list in the background: companies like a seed company, or up to ${fmt(MAX_FIND_COMPANIES)} companies matching filters. By filters it uses ${COMPANY_RATE_TEXT} added; look-alikes use ${LOOKALIKE_RATE_TEXT}. For up to 1,000 companies from filters, harvin_search_companies plus harvin_save_companies does the same for free, so offer that first. It adds companies only; find people afterwards with harvin_find_people. First call returns the cost; call again with confirm: true.`,
+    description: `Has Harvin build a list in the background: companies like a seed company, or every company matching filters, with no limit on how many. By filters it uses ${COMPANY_RATE_TEXT} added; look-alikes use ${LOOKALIKE_RATE_TEXT}. For up to 1,000 companies from filters, harvin_search_companies plus harvin_save_companies does the same for free, so offer that first. It adds companies only; find people afterwards with harvin_find_people. First call returns the cost; call again with confirm: true.`,
     inputSchema: {
       name: z.string().max(120).optional().describe("List name"),
       lookalike_domain: z.string().max(200).optional().describe("Build from companies similar to this website"),
       ...LOOKALIKE_EDITS,
       industries: FILTERS.industries, locations: FILTERS.locations, exclude_locations: FILTERS.exclude_locations, workforce_locations: FILTERS.workforce_locations, exclude_workforce_locations: FILTERS.exclude_workforce_locations,
       workforce_min_percent: FILTERS.workforce_min_percent, size_min: FILTERS.size_min, size_max: FILTERS.size_max,
-      max_companies: z.number().int().min(1).max(MAX_FIND_COMPANIES).describe("The most companies to add. Ask the user"),
+      max_companies: z.number().int().min(1).max(MAX_FIND_COMPANIES).optional().describe("The most companies to add. Leave out to add every match"),
       target_sells_to: z.enum(["B2B", "B2C", "B2B2C", "both"]).optional().describe("Only needed if Harvin asks who your company sells to"),
       score_fit: z.boolean().optional().describe("Score each company against your Company Profile (free). Default true"),
       confirm: z.boolean().optional(),
@@ -119,21 +119,30 @@ export function registerHarvinTools(server: McpServer, ctx: Ctx) {
     const { icp: filters, problems } = icpFrom(a);
     if (problems.length) return fail(`Fix these first:\n- ${problems.join("\n- ")}`);
     const lookalike = !!a.lookalike_domain;
-    if (!a.confirm) {
-      const free = lookalike && (await hasUnlimitedLookalikes(ctx.me.companyId));
-      return needsConfirm(ctx, free ? 0 : lookalike ? lookalikeCredits(a.max_companies) : companyCredits(a.max_companies), `This builds a list of up to ${fmt(a.max_companies)} companies${lookalike ? ` similar to ${a.lookalike_domain}, using ${LOOKALIKE_RATE_TEXT}` : `, using ${COMPANY_RATE_TEXT} added`}.${a.score_fit === false ? "" : " Fit scoring is free."} People aren't included.`);
-    }
     let lookalikeIcp: Record<string, unknown> | undefined;
+    let matches = 0;
     if (lookalike) {
       const p = await post(LOOKALIKE, { domain: a.lookalike_domain, edits: editsOf(a), removed: a.remove || [] }, lookalikePost);
       if (!p.ok) return failed(p, "Couldn't read the look-alike company.");
       const hit = recOf(p.data.hit);
+      matches = Number(hit.similarTotal) || 0;
       lookalikeIcp = { domain: hit.domain || a.lookalike_domain, name: hit.name || "", terms: Array.isArray(hit.terms) ? hit.terms : [], edits: editsOf(a), removed: a.remove || [] };
+    } else {
+      const p = await post(EXPLORE, { action: "search", icp: filters, scope: "all", profileId: "own", offset: 0, per: 1 }, explorePost);
+      if (!p.ok) return failed(p, "Couldn't count the matching companies.");
+      matches = Number(p.data.total) || 0;
+      if (!matches) return fail("No companies in the database match these filters. Offer to change or remove one.");
+    }
+    const most = matches ? Math.min(a.max_companies || matches, matches) : a.max_companies || 0;
+    if (!most) return fail("Ask the user how many companies to add, then pass max_companies.");
+    if (!a.confirm) {
+      const free = lookalike && (await hasUnlimitedLookalikes(ctx.me.companyId));
+      return needsConfirm(ctx, free ? 0 : lookalike ? lookalikeCredits(most) : companyCredits(most), `${matches ? `${fmt(matches)} companies match. ` : ""}This builds a list of up to ${fmt(most)} companies${lookalike ? ` similar to ${a.lookalike_domain}, using ${LOOKALIKE_RATE_TEXT}` : `, using ${COMPANY_RATE_TEXT} added`}.${a.score_fit === false ? "" : " Fit scoring is free and never leaves a company out."} People aren't included.`);
     }
     const icp = { ...filters, name: a.name?.trim() || (lookalikeIcp ? `Companies like ${str(lookalikeIcp.name) || str(lookalikeIcp.domain)}`.slice(0, 120) : ""), titles: [], ...(lookalikeIcp ? { lookalike: lookalikeIcp } : {}) };
-    const r = await post(BUILDS, { action: "create", journey: "generate", leadMode: "selected", maxCompanies: a.max_companies, icp, fields: { accounts: [], leads: [] }, scoring: a.score_fit !== false, sellsTo: a.target_sells_to || "" });
+    const r = await post(BUILDS, { action: "create", journey: "generate", leadMode: "selected", maxCompanies: most, icp, fields: { accounts: [], leads: [] }, scoring: a.score_fit !== false, sellsTo: a.target_sells_to || "" });
     if (!r.ok) return failed(r, "Couldn't start the list.");
-    return reply({ list_id: r.data.id, max_companies: a.max_companies, estimated_minutes: r.data.estimateMinutes, next_steps: [{ choice: "Check progress", tool: "harvin_list_status" }, { choice: "Read the companies", tool: "harvin_list_companies" }, { choice: "Find people at them", tool: "harvin_guide", with: { stage: "people" } }] }, "The list is building. Check progress with harvin_list_status.");
+    return reply({ list_id: r.data.id, matching_companies: matches, max_companies: most, estimated_minutes: r.data.estimateMinutes, next_steps: [{ choice: "Check progress", tool: "harvin_list_status" }, { choice: "Read the companies", tool: "harvin_list_companies" }, { choice: "Find people at them", tool: "harvin_guide", with: { stage: "people" } }] }, "The list is building. Check progress with harvin_list_status.");
   });
 
   server.registerTool("harvin_list_companies", {
@@ -178,7 +187,7 @@ export function registerHarvinTools(server: McpServer, ctx: Ctx) {
   server.registerTool("harvin_find_more_companies", {
     title: "Find more companies for a list",
     description: `Adds more matching companies to a list Harvin built with harvin_create_list. Same credit rules as building it; first call returns the cost, call again with confirm: true.`,
-    inputSchema: { list_id: z.string().min(3).max(80), max_companies: z.number().int().min(1).max(DISCOVER_BATCH).optional().describe(`The most to add. Default ${fmt(DISCOVER_BATCH)}`), confirm: z.boolean().optional() },
+    inputSchema: { list_id: z.string().min(3).max(80), max_companies: z.number().int().min(1).max(MAX_FIND_COMPANIES).optional().describe(`The most to add. Default ${fmt(DISCOVER_BATCH)}`), confirm: z.boolean().optional() },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   }, async ({ list_id, max_companies, confirm }) => {
     const run = await get(BUILDS, { view: "run", id: list_id });

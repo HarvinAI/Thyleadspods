@@ -326,6 +326,14 @@ export async function solrKnownDomains(domains: string[]): Promise<Set<string>> 
   return new Set(((j.response as { docs?: Array<{ domain_s: string }> } | undefined)?.docs || []).map((d) => d.domain_s));
 }
 
+export async function solrMatchingDomains(c: HarvestCriteria, domains: string[]): Promise<string[]> {
+  if (!domains.length) return [];
+  const p = solrParams({ ...c, onlyDomains: domains }, 0, domains.length, await legacyIndex());
+  p.set("fl", "domain_s");
+  const j = await solrFetch(`/select`, { method: "POST", body: p.toString(), headers: { "Content-Type": "application/x-www-form-urlencoded" }, timeoutMs: 20_000 });
+  return ((j.response as { docs?: Array<{ domain_s?: string }> } | undefined)?.docs || []).map((d) => d.domain_s || "").filter(Boolean);
+}
+
 export async function solrIdsByDomain(domains: string[]): Promise<string[]> {
   const p = new URLSearchParams({ q: "*:*", fl: "id", rows: String(domains.length), wt: "json" });
   p.append("fq", terms("domain_s", domains));

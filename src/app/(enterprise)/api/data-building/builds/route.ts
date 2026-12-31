@@ -966,7 +966,7 @@ async function handlePost(req: NextRequest) {
     const known = solrConfigured() ? await searchSolr({ ...criteriaFrom({}), onlyDomains: domains }, 0, domains.length).then((o) => new Map(o.hits.map((h) => [h.domain, h]))).catch(() => null) : null;
     const names = new Intl.DisplayNames(["en"], { type: "region" });
     const countryOf = (c: string) => { try { return /^[A-Z]{2}$/.test(c) ? names.of(c) || c : c; } catch { return c; } };
-    const rules = await loadExclusions(m.companyId);
+    const rules = await loadExclusions(m.companyId, { rejected: false });
     const keep = domains.filter((d) => {
       const h = known?.get(d);
       return !rules.reasonFor({ domain: d, name: picked.get(d)!.name, industry: h?.industry, country: h?.country ? countryOf(h.country) : "", employees: h?.employees ?? undefined, revenue: h?.revenue });

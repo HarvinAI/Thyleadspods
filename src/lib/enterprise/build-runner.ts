@@ -441,6 +441,7 @@ export async function keepDiscovering(run: Run): Promise<boolean> {
   const found = run.counts.discovered || 0;
   if (await unlimitedLookalike(run)) return true;
   if (await isFreePlan(run.companyId)) return found < FREE_PLAN.discoverAccounts;
+  if (searchesDatabase(run) && capOf(run) !== null) return true;
   if (found >= BACKGROUND_TARGET + DISCOVER_BATCH * Math.max(0, (run.batchesRequested || 1) - 1)) return false;
   return !run.scoring || !CREDIT_RATES.fitScorePerCompany || (await walletOf(run.companyId, run.actor || "")).balance >= 1;
 }
@@ -904,7 +905,7 @@ const lookalikeOf = (run: Run) => (run.journey === "generate" && run.icp?.lookal
 const unlimitedLookalike = async (run: Run) => lookalikeOf(run) != null && (await hasUnlimitedLookalikes(run.companyId));
 
 async function continueDiscovery(run: Run, t: Task) {
-  if (t.kind === "fresh" && !run.discoverExhausted && ((run.batches || 1) < MAX_DISCOVER_BATCHES || (await unlimitedLookalike(run))) && await keepDiscovering(run)) {
+  if (t.kind === "fresh" && !run.discoverExhausted && ((run.batches || 1) < MAX_DISCOVER_BATCHES || (searchesDatabase(run) && capOf(run) !== null) || (await unlimitedLookalike(run))) && await keepDiscovering(run)) {
     run.batches = (run.batches || 1) + 1;
     await BuildRun.updateOne({ id: run.id }, { $set: { batches: run.batches } });
     run.tasks.push({ id: uid(), kind: "fresh", domains: [], jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
@@ -913,9 +914,15 @@ async function continueDiscovery(run: Run, t: Task) {
 
 const LOOKALIKE_STEP = 200;
 
-const searchesPlaces = (run: Run) => run.journey === "generate" && !lookalikeOf(run) && solrConfigured() && geographyOf(includedLocations(run.icp)).places.length > 0;
+const searchesDatabase = (run: Pick<Run, "journey" | "icp">) => run.journey === "generate" && !run.icp?.lookalike?.domain && !!run.icp?.industries?.length && solrConfigured();
 
-async function placeBatch(run: Run, t: Task) {
+function rangeGate(run: Pick<Run, "journey" | "icp" | "context">): { icp: Icp | undefined; sellsTo?: unknown } {
+  if (!searchesDatabase(run)) return { icp: run.icp, sellsTo: run.context?.sellsTo };
+  const { mauMin, mauMax, storesMin, storesMax } = run.icp;
+  return { icp: { mauMin, mauMax, storesMin, storesMax } };
+}
+
+async function databaseBatch(run: Run, t: Task) {
   const state = (unpackState(run.discoverState) || {}) as { solrOffset?: number };
   const offset = Number(state.solrOffset) || 0;
   const first = offset === 0 && (run.counts.discovered || 0) === 0;
@@ -933,7 +940,7 @@ async function placeBatch(run: Run, t: Task) {
     return;
   }
   run.counts.searched = (run.counts.searched || 0) + out.hits.length;
-  run.discoverState = { solrOffset: offset + out.hits.length, via: "solr-place" };
+  run.discoverState = { solrOffset: offset + out.hits.length, via: "solr" };
   run.discoverExhausted = out.hits.length < limit;
   run.discoverTotal = Math.max(run.discoverTotal || 0, out.total ?? out.atLeast ?? 0);
   await BuildRun.updateOne({ id: run.id }, { $set: { discoverState: packState(run.discoverState), discoverExhausted: run.discoverExhausted, discoverTotal: run.discoverTotal } });
@@ -945,8 +952,14 @@ async function placeBatch(run: Run, t: Task) {
     score: Math.max(1, 100 - Math.floor((offset + i) / 10)),
   }));
   t.status = "running"; t.startedAt = t.startedAt || new Date();
+  const shortBefore = run.counts.creditsShort || 0;
   await applyResults(run, t, [], companies);
-  await continueDiscovery(run, t);
+  if ((run.counts.creditsShort || 0) > shortBefore) {
+    run.discoverState = { solrOffset: offset, via: "solr" };
+    run.discoverExhausted = false;
+    await BuildRun.updateOne({ id: run.id }, { $set: { discoverState: packState(run.discoverState), discoverExhausted: false } });
+    t.error = "credits";
+  } else await continueDiscovery(run, t);
   t.status = "done"; t.endedAt = new Date(); t.progress = "";
 }
 
@@ -1270,9 +1283,10 @@ function gateWorkforce(run: Run, accts: AcctDoc[], facts: Map<string, DomainFact
 function gateRanges(run: Run, accts: AcctDoc[]): string[] {
   if (run.journey !== "generate") return [];
   const out: string[] = [];
+  const gate = rangeGate(run);
   for (const a of accts) {
     if (a.excluded) continue;
-    const why = outOfRange(run.icp, a, run.context?.sellsTo);
+    const why = outOfRange(gate.icp, a, gate.sellsTo);
     if (!why) continue;
     a.excluded = why;
     a.passed = false;
@@ -1304,8 +1318,9 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
     const all = new Map<string, LeadgenCompany>();
     for (const c of [...companies, ...results]) { const d = normalizeDomain(c.domain || ""); if (d) all.set(d, { ...(all.get(d) || {}), ...c }); }
     let docs: AcctDoc[] = [];
+    const matched = searchesDatabase(run);
     for (const [d, c] of all) {
-      if (isJunkDomain(d)) continue;
+      if (!matched && isJunkDomain(d)) continue;
       const a: AcctDoc = { domain: d, name: cleanCompanyName(String(c.company_name || "")) || d, input: { company_name: String(c.company_name || ""), domain: d }, enriched: {}, estimated: {}, score: null, passed: null, contactStatus: "", leadSearched: false, excluded: "", source: "discovered", confidence: "", reason: "" };
       applyCompany(a, c, run);
       docs.push(a);
@@ -1313,7 +1328,11 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
     const cap = capOf(run);
     if (cap !== null) {
       let added = docs.filter((a) => !before.has(a.domain)).slice(0, Math.max(0, cap - before.size));
-      if (!lookalikeOf(run)) added = added.slice(0, await chargeRows(run, added.length));
+      if (!lookalikeOf(run)) {
+        const covered = await chargeRows(run, added.length);
+        if (covered < added.length) run.counts.creditsShort = (run.counts.creditsShort || 0) + (added.length - covered);
+        added = added.slice(0, covered);
+      }
       const keep = new Set(added.map((a) => a.domain));
       docs = docs.filter((a) => before.has(a.domain) || keep.has(a.domain));
       const allowed = new Set(docs.map((a) => a.domain));
@@ -1323,8 +1342,8 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
     if (wantAcct(run, "annual_revenue")) revenueFrom(docs, facts);
     profileFrom(run, docs, facts);
     await scoreDocs(run, docs, facts);
-    const sold = await guardSellsTo(run, docs);
-    const dropped = new Set([...gateRanges(run, docs), ...gateWorkforce(run, docs, facts), ...gatePlaces(run, docs, facts), ...sold]);
+    const sold = matched ? [] : await guardSellsTo(run, docs);
+    const dropped = new Set([...gateRanges(run, docs), ...(matched ? [] : [...gateWorkforce(run, docs, facts), ...gatePlaces(run, docs, facts)]), ...sold]);
     if (docs.length) {
       await BuildAccount.bulkWrite(docs.map((a) => ({
         updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $setOnInsert: { companyId: run.companyId, projectId: run.projectId, source: "discovered", input: a.input, batch: run.batches || 1 }, $set: { name: a.name, enriched: a.enriched, estimated: a.estimated, score: a.score, confidence: a.confidence, reason: a.reason, passed: a.passed, contactStatus: a.contactStatus, leadSearched: a.leadSearched, buyer: a.buyer || "", ...(typeof a.rank === "number" ? { rank: a.rank } : {}), ...(a.excluded ? { excluded: a.excluded } : {}) } }, upsert: true },
@@ -1337,7 +1356,7 @@ export async function applyResults(run: Run, t: Task, results: LeadgenCompany[],
     const kept = results.map((c) => ({ ...c, contacts: dropped.has(normalizeDomain(c.domain || "")) ? [] : pickLeads(run, c.contacts || [], run.icp?.titles || [], leadsPerAccount(run.icp), new Set<number>(), true).picked }));
     const leads = kept.flatMap((c) => c.contacts.map((p) => contactLead(normalizeDomain(c.domain || ""), String(c.company_name || ""), p)).filter(Boolean) as LeadDoc[]);
     const n = await addFoundLeads(run, leads);
-    run.counts.discovered = (run.counts.discovered || 0) + docs.length;
+    run.counts.discovered = (run.counts.discovered || 0) + (matched ? docs.filter((a) => !before.has(a.domain)).length : docs.length);
     if (!run.scoring) run.counts.ranked = (run.counts.ranked || 0) + docs.filter((a) => typeof a.rank === "number").length;
     const fresh = docs.filter((a) => !before.has(a.domain));
     queueColumnTasks(run, fresh.filter((a) => !a.excluded).map((a) => a.domain), fresh.filter((a) => a.passed && !a.excluded).map((a) => a.domain));
@@ -1495,7 +1514,8 @@ async function applyExclusions(run: Run) {
   const nameSet = (list: string[]) => new Set(list.filter((x) => !x.includes(".")).map(nameKey).filter(Boolean));
   const clientNames = nameSet(clients), dncNames = nameSet(dnc);
   const accts = (await BuildAccount.find({ runId: run.id }).select("domain name input enriched estimated buyer excluded").lean<AcctDoc[]>()).map(fixAcct);
-  const lists = await loadExclusions(run.companyId, { profileLists: false });
+  const lists = await loadExclusions(run.companyId, { profileLists: false, rejected: false });
+  const gate = rangeGate(run);
   const ops: Array<Record<string, unknown>> = [];
   let n = 0;
   for (const a of accts) {
@@ -1505,7 +1525,7 @@ async function applyExclusions(run: Run) {
       : clientDomains.has(a.domain) || clientNames.has(nk) ? "Active customer"
         : dncDomains.has(a.domain) || dncNames.has(nk) ? "Do Not Contact"
           : lists.reasonFor({ domain: a.domain, name: a.name || f("company_name"), industry: f("industry"), country: f("country") || f("location"), employees: f("employee_count"), revenue: f("annual_revenue") })
-            || (run.journey === "generate" ? outOfRange(run.icp, a, run.context?.sellsTo) : "");
+            || (run.journey === "generate" ? outOfRange(gate.icp, a, gate.sellsTo) : "");
     if (reason) {
       const late = !a.excluded && !LIST_EXCLUDED.includes(reason);
       ops.push({ updateOne: { filter: { runId: run.id, domain: a.domain }, update: { $set: { excluded: reason, ...(late ? { late: true } : {}), ...(/outside your Target Profile|does not match your Company Profile/.test(reason) ? { passed: false } : {}) } } } });
@@ -1591,14 +1611,17 @@ async function finish(run: Run) {
   const waiting = run.leadsBlocked ? await BuildAccount.countDocuments({ runId: run.id, leadSearched: false, excluded: "", ...(asked ? { domain: { $in: asked } } : onlyPassed(run) ? { passed: true } : {}) }) : 0;
   const retryAt = waiting > 0 && (run.leadRetries || 0) < MAX_LEAD_RETRIES ? new Date(Date.now() + LEAD_RETRY_MS) : null;
   const empty = run.journey === "generate" && accounts === 0 && !failed
-    ? `Harvin searched ${(run.counts.searched || 0).toLocaleString()} companies, but none scored ${MIN_SCORE} or higher against this Target Profile. Try broader industries, geography or company size, then run it again.`
+    ? !run.counts.searched ? "No companies in the database match these filters. Try more industries, a wider location or a different company size, then run it again."
+      : searchesDatabase(run) ? `Harvin found ${run.counts.searched.toLocaleString()} matching companies, but none could be added. They may be on your exclusion lists.`
+      : `Harvin searched ${run.counts.searched.toLocaleString()} companies, but none scored ${MIN_SCORE} or higher against this Target Profile. Try broader industries, geography or company size, then run it again.`
     : "";
   setStage(run, "prepare", "done", `${accounts.toLocaleString()} accounts and ${leads.toLocaleString()} leads ready to review`);
   const paused = retryAt
     ? `Accounts are ready. Lead search for ${waiting.toLocaleString()} account${waiting === 1 ? "" : "s"} is paused because the lead provider's daily limit was reached. Harvin retries every hour and adds the leads to this build automatically (next try around ${istClock(retryAt)} IST).`
     : waiting > 0 ? `Lead search for ${waiting.toLocaleString()} account${waiting === 1 ? "" : "s"} could not run because the lead provider's limit was reached. Run the build again to find them.` : "";
   const premiumShort = (run.counts.premiumShort || 0) + (run.counts.creditsShort || 0);
-  const credits = premiumShort ? await shortMessageFor(run, premiumShort) : "";
+  const stoppedShort = searchesDatabase(run) && !!run.counts.creditsShort;
+  const credits = stoppedShort ? `Credits ran out, so ${(run.counts.companiesBilled || 0).toLocaleString()} of ${Math.min(capOf(run) ?? Infinity, run.discoverTotal || run.counts.companiesBilled || 0).toLocaleString()} companies were added. Add credits, then find more companies to continue from here.` : premiumShort ? await shortMessageFor(run, premiumShort) : "";
   const full = run.counts.sheetFull ? "Everything is saved in this list, but it couldn't all be copied to your workspace's Accounts and Leads tabs yet. It will be copied automatically shortly." : "";
   await save(run, { followUp: [], finishedAt: new Date(), leadRetryAt: retryAt, message: credits || paused || full || (failed ? `${failed.toLocaleString()} research step${failed === 1 ? "" : "s"} could not finish, so some values are still empty. Everything else is ready. Click Retry to run them again.` : empty) });
   const note = listNote({ ...run, leadRetryAt: retryAt });
@@ -1661,7 +1684,7 @@ async function stepTask(run: Run, t: Task, companyName: string): Promise<void> {
   if (t.status === "pending" && t.kind === "leads" && blitzLeadsReady()) return blitzLeadTask(run, t);
   if (t.status === "pending") {
     if (t.kind === "fresh" && lookalikeOf(run)) return lookalikeBatch(run, t);
-    if (t.kind === "fresh" && searchesPlaces(run)) return placeBatch(run, t);
+    if (t.kind === "fresh" && searchesDatabase(run)) return databaseBatch(run, t);
     const keep = await affordable(run, t);
     if (!keep) { t.status = "done"; t.endedAt = new Date(); t.error = "credits"; if (t.kind === "fresh") run.counts.creditsShort = (run.counts.creditsShort || 0) + 1; return; }
     t.domains = keep;
@@ -1910,7 +1933,7 @@ export async function requestMoreAccounts(runId: string, max: number | null = nu
   const order = doc.stages.findIndex((s) => s.key === "discover");
   if (order < 0) return { ok: false, batch: 0, error: "This list can't search for more accounts." };
   const batch = (doc.batches || 1) + 1;
-  const add = max !== null && max > 0 ? Math.min(DISCOVER_BATCH, Math.round(max)) : capOf(doc) !== null ? DISCOVER_BATCH : 0;
+  const add = max !== null && max > 0 ? Math.round(max) : capOf(doc) !== null ? DISCOVER_BATCH : 0;
   const cap = add ? Math.max(doc.counts?.discovered || 0, await BuildAccount.countDocuments({ runId })) + add : 0;
   const stages = doc.stages.map((s, i) => (i >= order ? { ...s, status: "pending" as const, detail: "", startedAt: null, endedAt: null } : s));
   const tasks = [...(doc.tasks || []), { id: uid(), kind: "fresh" as const, domains: [], jobId: "", status: "pending" as const, attempts: 0, progress: "", error: "", startedAt: null, endedAt: null }];
@@ -2044,9 +2067,10 @@ export function fairOrder<T extends { companyId: string; lastBackendAt?: Date | 
 export async function sweepRanges(runId: string): Promise<number> {
   const run = await BuildRun.findOne({ id: runId }).select("id journey icp counts context").lean<Pick<Run, "id" | "journey" | "icp" | "counts" | "context"> | null>();
   if (!run || run.journey !== "generate") return 0;
-  if (!RANGE_CRITERIA.some((c) => c.min(run.icp) != null || c.max(run.icp) != null) && !restrictsModel(run.context?.sellsTo)) return 0;
+  const gate = rangeGate(run);
+  if (!RANGE_CRITERIA.some((c) => (gate.icp && (c.min(gate.icp) != null || c.max(gate.icp) != null))) && !restrictsModel(gate.sellsTo)) return 0;
   const accts = (await BuildAccount.find({ runId, excluded: "" }).select("domain input enriched estimated buyer").lean<AcctDoc[]>()).map(fixAcct);
-  const ops = accts.map((a) => ({ a, why: outOfRange(run.icp, a, run.context?.sellsTo) })).filter((x) => x.why)
+  const ops = accts.map((a) => ({ a, why: outOfRange(gate.icp, a, gate.sellsTo) })).filter((x) => x.why)
     .map(({ a, why }) => ({ updateOne: { filter: { runId, domain: a.domain, excluded: "" }, update: { $set: { excluded: why, passed: false, late: true } } } }));
   if (ops.length === 0) return 0;
   await BuildAccount.bulkWrite(ops as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });

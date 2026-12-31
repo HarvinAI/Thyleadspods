@@ -22,7 +22,7 @@ export const lookalikeCredits = (companies: number) => (companies > 0 ? round3(c
 export const LOOKALIKE_RATE_TEXT = `${creditsLabel(CREDIT_RATES.lookalikePerCompany)} per look-alike company found`;
 export const companyCredits = (companies: number) => (companies > 0 ? round3(companies * CREDIT_RATES.findCompanies) : 0);
 export const COMPANY_RATE_TEXT = `${creditsLabel(CREDIT_RATES.findCompanies)} per company`;
-export const MAX_FIND_COMPANIES = 10_000;
+export const MAX_FIND_COMPANIES = 10_000_000;
 export const peopleCredits = (companies: number) => (companies > 0 ? companies * CREDIT_RATES.peoplePerCompany : 0);
 export const PEOPLE_RATE_TEXT = `${creditsLabel(CREDIT_RATES.peoplePerCompany)} per company`;
 export const HIDDEN_RANK_COMPANIES = 100;

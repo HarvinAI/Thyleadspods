@@ -9,7 +9,7 @@ import { loadLeadBook } from "@/lib/enterprise/sdr-book";
 import { freeGate } from "@/lib/enterprise/free-plan";
 import { criteriaFrom, type HarvestCriteria, type IcpLike } from "@/lib/search/harvest-criteria";
 import { searchMongo, type HarvestHit } from "@/lib/search/harvest-mongo";
-import { searchSolr, solrConfigured, solrKnownDomains } from "@/lib/search/solr";
+import { searchSolr, solrConfigured, solrKnownDomains, solrMatchingDomains } from "@/lib/search/solr";
 import { isFreePlan } from "@/lib/enterprise/free-plan";
 import { PREVIEW_COMPANIES } from "@/lib/enterprise/pricing";
 import { companyCards, companyDetail, companyDetailByDomain, followersById, publicTags, type CompanyCard } from "@/lib/enterprise/company-people";
@@ -229,7 +229,8 @@ async function rankedPool(c: HarvestCriteria, icp: IcpLike & { customerProfile?:
     const each = total <= POOL ? POOL : Math.ceil(POOL / Math.max(1, parts.length));
     found = (await Promise.all(parts.map((d) => candidates({ ...c, onlyDomains: d }, terms, d.length, each)))).flat();
   } else {
-    const all = await candidates(c, terms, total, POOL);
+    const mine = scope === "new" && saved.length && solrConfigured() ? await savedMatches(c, saved) : [];
+    const all = await candidates(mine.length ? { ...c, skipDomains: mine } : c, terms, total, POOL);
     const have = scope === "new" ? new Set(saved) : null;
     found = have ? all.filter((h) => !have.has(h.domain)) : all;
   }
@@ -252,8 +253,26 @@ async function rankedPool(c: HarvestCriteria, icp: IcpLike & { customerProfile?:
 
 type Search = { counts: { all: number; saved: number; new: number }; approx: boolean; pool: Ranked };
 
+async function savedMatches(c: HarvestCriteria, saved: string[]): Promise<string[]> {
+  const parts = await Promise.all(chunks(saved).map((d) => solrMatchingDomains(c, d)));
+  return Array.from(new Set(parts.flat()));
+}
+
+async function beyondPool(c: HarvestCriteria, icp: IcpLike & { customerProfile?: string }, ctx: FitContext, scope: Scope, saved: () => Promise<string[]>, pool: Ranked, offset: number, per: number, scored: boolean): Promise<Ranked> {
+  const have = new Set(pool.map((r) => r.hit.domain));
+  const mine = scope === "all" ? [] : await saved();
+  const rest: HarvestCriteria = scope === "saved"
+    ? { ...c, excludeJunk: undefined, onlyDomains: mine.filter((d) => !have.has(d)) }
+    : { ...c, skipDomains: Array.from(new Set([...have, ...mine])) };
+  const { hits } = await searchSolr(rest, offset, per);
+  if (!scored) return hits.map((h) => ({ hit: slim(h) }));
+  const cards = new Map(hits.map((h) => [h.domain, cardOfHit(h, usualFollowers(h.employees))]));
+  const scores = scoreHits(icp, ctx, hits, cards);
+  return hits.map((h) => ({ hit: slim(h), fit: scores[h.domain] })).sort((a, b) => (b.fit?.score ?? 0) - (a.fit?.score ?? 0));
+}
+
 function searchFor(companyId: string, listId: string, lists: MyLists, version: string, c: HarvestCriteria, icp: IcpLike & { customerProfile?: string }, ctx: FitContext, scope: Scope, scored: boolean): Promise<Search> {
-  return sharedResult(`xsearch:${companyId}:${hashOf([listId, listId ? "" : lists, version, ruleKey(c), scope, ...(scored ? [fitIcpOf(icp), ctx] : ["plain"])])}`, 2 * MINUTE, DAY / 2, async () => {
+  return sharedResult(`xsearch2:${companyId}:${hashOf([listId, listId ? "" : lists, version, ruleKey(c), scope, ...(scored ? [fitIcpOf(icp), ctx] : ["plain"])])}`, 2 * MINUTE, DAY / 2, async () => {
     const [saved, all] = await Promise.all([savedDomains(companyId, listId, lists, version), totalOf(c)]);
     const own: HarvestCriteria = { ...c, excludeJunk: undefined };
     const [inBase, extra] = await Promise.all([savedCount(own, saved), notInDatabase(companyId, listId, lists, c, saved)]);
@@ -455,7 +474,7 @@ export async function POST(req: NextRequest) {
     const listId = (await openListIds(m.companyId, m.projectIds, body.listId)).join(",");
     const lists: MyLists = body.myLists === true ? [...m.projectIds].sort() : null;
     const scored = body.score === true;
-    const offset = Math.max(0, Math.min(100_000, Math.round(Number(body.offset) || 0)));
+    const offset = Math.max(0, Math.min(10_000_000, Math.round(Number(body.offset) || 0)));
     const limit = free ? PREVIEW_COMPANIES : null;
     if (limit !== null && offset >= limit) return NextResponse.json({ total: 0, approx: false, hits: [], ratings: {}, limit, next: offset });
     const per = Math.max(1, Math.min(PER, Math.round(Number(body.per) || PER), limit === null ? PER : limit - offset));
@@ -467,7 +486,17 @@ export async function POST(req: NextRequest) {
       const approx = later ? later.approx : first.approx;
       const found = later ? { ...first.counts, all: later.n, new: Math.max(0, later.n - first.counts.saved) } : first.counts;
       const counts = { ...found, ...(records ? { records } : {}) };
-      const rows = pool.slice(offset, offset + per);
+      const more = solrConfigured() && found[scope] > pool.length && (!approx || pool.length >= POOL / 2);
+      const reachable = more ? found[scope] : pool.length;
+      let rows = pool.slice(offset, offset + per);
+      if (more && limit === null && rows.length < per && offset + rows.length < reachable) {
+        const mine = async () => {
+          const saved = await savedDomains(m.companyId, listId, lists, version);
+          const base = scope === "saved" ? { ...criteria, excludeJunk: undefined } : criteria;
+          return sharedResult(`xmine:${m.companyId}:${hashOf([listId, listId ? "" : lists, version, ruleKey(base)])}`, 2 * MINUTE, DAY / 2, () => savedMatches(base, saved));
+        };
+        rows = [...rows, ...await beyondPool(criteria, icp as IcpLike & { customerProfile?: string }, ctx, scope, mine, pool, Math.max(0, offset - pool.length), per - rows.length, scored)];
+      }
       const hits = rows.map((r) => r.hit);
       const next = offset + hits.length;
       const [cards, ratings] = await Promise.all([
@@ -478,7 +507,7 @@ export async function POST(req: NextRequest) {
         total: found[scope], approx: scope !== "saved" && approx, counts, hits, next, limit, per: PER,
         ratings,
         scores: Object.fromEntries(rows.flatMap((r) => (r.fit ? [[r.hit.domain, r.fit]] : []))),
-        ranked: pool.length,
+        ranked: reachable,
         ...(offset === 0 && per > 1 ? { fits: (limit === null ? pool : pool.slice(0, limit)).map((r) => ({ domain: r.hit.domain, name: r.hit.name, score: r.fit?.score ?? 0 })) } : {}),
         cards: Object.fromEntries(cards),
       });
