@@ -1,5 +1,6 @@
 "use client";
 
+import { useCreditExport } from "@/components/enterprise/data-building/export-gate";
 import SelectBox from "@/components/enterprise/select-box";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -15,7 +16,7 @@ import { Logo } from "@/components/enterprise/head/accounts/data";
 import { TableLoading } from "@/components/enterprise/table-loading";
 import {
   CampaignModal, Field, GhostBtn, KebabMenu, LabeledSelect, LinkedInGlyph, LocationCell, Modal, Pager, PrimaryBtn, ProjectSelect, SplitButton,
-  downloadCsv, fmtAgo, inputCls, useToast, type CampaignTarget, type Option,
+  fmtAgo, inputCls, useToast, type CampaignTarget, type Option,
 } from "@/components/enterprise/sdr/accounts/ui";
 
 type Stage = "Not Started" | "In Sequence" | "In Campaign" | "Engaged" | "Meeting Booked";
@@ -118,6 +119,7 @@ export default function SdrAccounts() {
   const params = useSearchParams();
   const actor = user?.email || "";
   const [toastNode, say] = useToast();
+  const creditExport = useCreditExport(actor, say);
 
   const [q, setQ] = useState(params.get("q") || "");
   const [debQ, setDebQ] = useState(params.get("q") || "");
@@ -243,8 +245,7 @@ export default function SdrAccounts() {
     sp.set("format", "csv");
     sp.delete("page"); sp.delete("per");
     if (list && list.length) sp.set("domains", list.map((r) => r.domain).join(","));
-    const ok = await downloadCsv(`/api/sdr/accounts?${sp.toString()}`, list && list.length === 1 ? `${list[0].domain}.csv` : "my-accounts.csv");
-    if (!ok) say(false, "Couldn't export. Try again.");
+    await creditExport.run((partial, confirmed) => fetch(`/api/sdr/accounts?${sp.toString()}${partial ? "&partial=1" : ""}${confirmed ? "&confirmed=1" : ""}`, { cache: "no-store" }), list && list.length === 1 ? `${list[0].domain}.csv` : "my-accounts.csv");
   }
 
   function openAssign(list: Row[]) {
@@ -551,6 +552,7 @@ export default function SdrAccounts() {
       {modal === "single" && <SingleModal actor={actor} projects={data.projects} label={wsLabel} onClose={() => setModal("")} onDone={(msg) => { setModal(""); say(true, msg); reload(); }} />}
       {modal === "campaign" && <CampaignModal targets={campaignTargets} count={campaignRows.length} noun="account" onClose={() => setModal("")} onPick={pushToCampaign} />}
       {toastNode}
+      {creditExport.modal}
     </div>
   );
 }

@@ -138,12 +138,12 @@ export default function DbLeads({ title, lists = "", side, ctx, onOpenPerson, on
               {any && <button type="button" onClick={() => { setQ(""); setDebQ(""); setLf({}); setAf({}); setContact(""); setBuild(""); setPage(1); }} className="h-8 px-2 text-[12.5px] font-medium text-slate-500 hover:text-slate-900">Clear</button>}
               <div className="ml-auto flex items-center gap-2">
                 <div className="relative">
-                  <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={14} />} size="sm" title="Exports leads with a revealed email or phone">Export<ChevronDown size={14} /></Btn>
+                  <Btn onClick={() => setExportOpen((o) => !o)} icon={<Download size={14} />} size="sm" title="Export people as a CSV file">Export<ChevronDown size={14} /></Btn>
                   {exportOpen && (
                     <>
                       <div className="fixed inset-0 z-20" onClick={() => setExportOpen(false)} />
                       <div className="absolute right-0 mt-1.5 z-30 w-60 bg-white border border-slate-200 rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)] py-1.5">
-                        <p className="px-3.5 pt-1 pb-2 mb-1 border-b border-slate-100 text-[11.5px] font-semibold text-slate-500">1 credit per lead without an email or phone</p>
+                        <p className="px-3.5 pt-1 pb-2 mb-1 border-b border-slate-100 text-[11.5px] font-semibold text-slate-500">Exporting people uses no credits</p>
                         <button type="button" onClick={() => void exportCsv(false)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">All matching filters ({(data?.total || 0).toLocaleString()})</button>
                         <button type="button" onClick={() => void exportCsv(true)} className="w-full px-3.5 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50">Selected leads ({picked.size})</button>
                       </div>

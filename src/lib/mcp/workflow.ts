@@ -12,7 +12,7 @@ import { ENRICH_MENU } from "@/lib/enterprise/build-fields";
 import { dbHref } from "@/lib/enterprise/db-nav";
 import { chargeExport, chargeLeadExport } from "@/lib/enterprise/export-credits";
 import { isFreePlan, requireFeature } from "@/lib/enterprise/free-plan";
-import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, MAX_LEADS_PER_COMPANY, PEOPLE_RATE_TEXT, peopleCredits } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, EXPORT_RATE_TEXT, FREE_LEADS_PER_COMPANY, MAX_LEADS_PER_COMPANY, PEOPLE_RATE_TEXT, peopleCredits } from "@/lib/enterprise/pricing";
 import { costOf } from "@/lib/enterprise/reveal-rules";
 import { csvOf } from "@/lib/enterprise/sdr-book";
 import { callGet, callPatch, callPost, type Called } from "@/lib/mcp/call";
@@ -168,7 +168,7 @@ export function registerWorkflowTools(server: McpServer, ctx: Ctx) {
       stage: "companies", ready, ...(matches ? { matches_so_far: matches } : {}), filters_so_far: { ...filters, ...(a.similar_to ? { similar_to: a.similar_to } : {}) }, questions,
       ...(ready ? {
         next: a.similar_to
-          ? { tool: "harvin_preview_lookalikes", with: { domain: a.similar_to }, then: "Show the examples, then build the list with harvin_create_list and lookalike_domain. It's free." }
+          ? { tool: "harvin_preview_lookalikes", with: { domain: a.similar_to }, then: "Show the examples, then build the list with harvin_create_list and lookalike_domain. It shows the cost first." }
           : { tool: "harvin_search_companies", with: filters, then: "Show the companies, then ask what to do next from next_steps." },
       } : {}),
     }, ready ? "Everything needed to search is set." : how);
@@ -442,10 +442,10 @@ export function registerWorkflowTools(server: McpServer, ctx: Ctx) {
 
   server.registerTool("harvin_export", {
     title: "Export leads as CSV",
-    description: `Returns people or companies as CSV text the user can save as a file: people in a list or matching the people filters, or companies in a list. Up to ${EXPORT_PAGE} rows per call; use page for the rest. Exporting is free on paid plans.`,
-    inputSchema: { what: z.enum(["people", "companies"]), list_id: z.string().max(80).optional().describe("Needed for companies. For people, leave out to export across lists with filters"), filters: z.object(PEOPLE_FILTERS).optional().describe("For people without list_id"), page: z.number().int().min(1).optional() },
+    description: `Returns people or companies as CSV text the user can save as a file: people in a list or matching the people filters, or companies in a list. Up to ${EXPORT_PAGE} rows per call; use page for the rest. People use no credits. Companies Harvin found use ${EXPORT_RATE_TEXT}, charged once; the first call returns the cost, call again with confirm: true.`,
+    inputSchema: { what: z.enum(["people", "companies"]), list_id: z.string().max(80).optional().describe("Needed for companies. For people, leave out to export across lists with filters"), filters: z.object(PEOPLE_FILTERS).optional().describe("For people without list_id"), page: z.number().int().min(1).optional(), confirm: z.boolean().optional() },
     annotations: READ,
-  }, async ({ what, list_id, filters, page }) => {
+  }, async ({ what, list_id, filters, page, confirm }) => {
     const locked = await requireFeature(ctx.me.companyId, "csvExport");
     if (locked) return fail(str(((await locked.json().catch(() => ({}))) as Row).error) || "CSV export isn't included in this plan.");
     const no = page || 1;
@@ -455,8 +455,12 @@ export function registerWorkflowTools(server: McpServer, ctx: Ctx) {
       if (!r.ok) return failed(r, "Couldn't read that list.");
       const all = rowsOf(r.data.items), rows = all.slice((no - 1) * EXPORT_PAGE, no * EXPORT_PAGE);
       if (!rows.length) return fail("There are no companies to export on this page.");
-      const paid = await chargeExport(ctx.me.companyId, actor, rows.map((c) => ({ domain: str(c.domain), company: str(c.name), leads: [] })), { source: `List: ${str(recOf(r.data.run).name)} (AI assistant)` });
-      if (paid.denied) return fail(str(((await paid.denied.json().catch(() => ({}))) as Row).error) || "Couldn't export.");
+      const paid = await chargeExport(ctx.me.companyId, actor, rows.map((c) => ({ domain: str(c.domain), company: str(c.name), leads: [] })), { source: `List: ${str(recOf(r.data.run).name)} (AI assistant)`, confirmed: !!confirm });
+      if (paid.denied) {
+        const no402 = (await paid.denied.json().catch(() => ({}))) as Row;
+        if (no402.code === "confirm_export") return needsConfirm(ctx, Number(no402.need) || 0, `This exports ${companiesText(rows.length)}, using ${EXPORT_RATE_TEXT} not exported before.`);
+        return fail(str(no402.error) || "Couldn't export.");
+      }
       const csv = csvOf(["Company", "Website", "Industry", "Employees", "Location", "Funding", "Revenue", "LinkedIn", "Fit score", "Fit reason"], rows.map((c) => [c.name, c.domain, c.industry, c.employees, c.location, c.funding, c.revenue, c.linkedin, c.score, c.reason].map((v) => (v == null ? "" : str(v)))));
       return csvOut(csv, rows.length, all.length, no, link(ctx, "builds", { list: list_id }));
     }

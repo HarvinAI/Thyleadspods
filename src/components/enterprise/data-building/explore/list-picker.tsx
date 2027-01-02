@@ -6,6 +6,7 @@ import { Download, ListChecks, Loader2, Pencil, Play, Send, Square, Star, Trash2
 import { Modal } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn } from "@/components/enterprise/data-building/shared";
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
+import { EXPORT_RATE_TEXT } from "@/lib/enterprise/pricing";
 import { useCreditExport } from "@/components/enterprise/data-building/export-gate";
 import { stagesOf } from "@/components/enterprise/data-building/build-stages";
 import { live, type Run } from "@/components/enterprise/data-building/build-progress";
@@ -53,7 +54,7 @@ export default function ListPicker({ ctx, runs, values, onChange }: { ctx: Ctx; 
     if (!cur) return;
     setAsk(""); setBusy("export");
     const q = new URLSearchParams({ actor: ctx.actor, view, id: cur.id, format: "csv", ...(view === "results" ? { filter: "all" } : {}) });
-    await creditExport.run((partial) => fetch(`/api/data-building/builds?${q}${partial ? "&partial=1" : ""}`, { cache: "no-store" }), `${cur.name || "list"}-${view === "results" ? "companies" : "people"}.csv`);
+    await creditExport.run((partial, confirmed) => fetch(`/api/data-building/builds?${q}${partial ? "&partial=1" : ""}${confirmed ? "&confirmed=1" : ""}`, { cache: "no-store" }), `${cur.name || "list"}-${view === "results" ? "companies" : "people"}.csv`);
     setBusy("");
   }
   const rename = () => { if (name.trim()) void send(unnamed ? "save" : "rename", "Couldn't rename this list. Try again.", { name: name.trim() }); };
@@ -111,7 +112,7 @@ export default function ListPicker({ ctx, runs, values, onChange }: { ctx: Ctx; 
       {cur && ask === "export" && createPortal(
         <Modal title="Export list" subtitle={cur.name} onClose={() => setAsk("")} width={440}
           footer={<><Btn onClick={() => void download("results")} icon={<Download size={14} />}>Companies</Btn><Btn onClick={() => void download("leads")} icon={<Download size={14} />}>People</Btn></>}>
-          <p className="text-[13.5px] text-slate-700">Choose what to download as a CSV file. Exporting is free.</p>
+          <p className="text-[13.5px] text-slate-700">{`Choose what to download as a CSV file. Companies Harvin found use ${EXPORT_RATE_TEXT}, charged once. You'll see the total before anything is charged. People use no credits.`}</p>
         </Modal>, document.body)}
     </div>
   );

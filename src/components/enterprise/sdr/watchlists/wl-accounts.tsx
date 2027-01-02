@@ -1,5 +1,6 @@
 "use client";
 
+import { chargedCsv, useCreditExport } from "@/components/enterprise/data-building/export-gate";
 import SelectBox from "@/components/enterprise/select-box";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -13,7 +14,7 @@ import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { DATA_BUILDING_ONLY } from "@/lib/enterprise/modules";
 import { TableLoading } from "@/components/enterprise/table-loading";
 import {
-  Checkbox, FitPill, Kebab, Logo, Pager, Popover, SortHead, WlTitle, downloadCsv, fmtDate, readError, readSession, selKey, useToast, writeSession,
+  Checkbox, FitPill, Kebab, Logo, Pager, Popover, SortHead, WlTitle, csvText, fmtDate, readError, readSession, selKey, useToast, writeSession,
 } from "./ui";
 
 type Row = {
@@ -56,6 +57,7 @@ export default function WatchlistAccounts({ id }: { id: string }) {
   const [peopleOpen, setPeopleOpen] = useState(false);
   const [finding, setFinding] = useState(false);
   const [toastNode, toast] = useToast();
+  const creditExport = useCreditExport(actor, toast);
 
   useEffect(() => { const t = window.setTimeout(() => { setQDebounced(q); setPage(1); }, 250); return () => window.clearTimeout(t); }, [q]);
 
@@ -142,10 +144,10 @@ export default function WatchlistAccounts({ id }: { id: string }) {
       const columns: Array<{ key: string; label: string }> = j.columns || [];
       let all: Row[] = j.rows || [];
       if (selected.size > 0) all = all.filter((r) => selected.has(r.ref));
-      downloadCsv(`${(meta?.name || "watchlist").replace(/[^\w-]+/g, "_")}-accounts.csv`,
-        ["Account", "Domain", "Industry", "Country", "Employees", "Total leads", "Fit score", "Date added", ...columns.map((c) => c.label)],
-        all.map((r) => [r.company, r.domain, r.industry, r.country, r.employees, r.leads, r.fit, fmtDate(r.addedAt), ...columns.map((c) => r.fields?.[c.key] ?? "")]));
-      toast(true, `Exported ${all.length} account${all.length === 1 ? "" : "s"}`);
+      if (all.length === 0) { toast(false, "There are no accounts to export."); return; }
+      const head = ["Account", "Domain", "Industry", "Country", "Employees", "Total leads", "Fit score", "Date added", ...columns.map((c) => c.label)];
+      const csv = (list: Row[]) => csvText(head, list.map((r) => [r.company, r.domain, r.industry, r.country, r.employees, r.leads, r.fit, fmtDate(r.addedAt), ...columns.map((c) => r.fields?.[c.key] ?? "")]));
+      await creditExport.run((partial, confirmed) => chargedCsv(all, { actor, source: `Watchlist: ${meta?.name || ""}`, partial, confirmed, company: (r) => ({ domain: r.domain, name: r.company }), csv }), `${(meta?.name || "watchlist").replace(/[^\w-]+/g, "_")}-accounts.csv`);
     } catch (e) {
       toast(false, e instanceof Error ? e.message : "Couldn't export. Try again.");
     } finally {
@@ -360,6 +362,7 @@ export default function WatchlistAccounts({ id }: { id: string }) {
           onClose={() => setPeopleOpen(false)} onSubmit={(req) => void findPeople(req)} />
       )}
       {toastNode}
+      {creditExport.modal}
     </div>
   );
 }

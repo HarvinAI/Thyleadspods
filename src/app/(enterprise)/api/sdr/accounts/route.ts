@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { chargeExport } from "@/lib/enterprise/export-credits";
 import { isDemoIdentity } from "@/lib/enterprise/demo-company";
 import { narrowToWorkspace, sdrIdentity } from "@/lib/enterprise/sdr-scope";
 import { ACCOUNT_STAGES, SIZE_ORDER, countBy, csvOf, loadAccountBook, type SdrAccountRow } from "@/lib/enterprise/sdr-book";
@@ -80,7 +81,10 @@ export async function GET(req: NextRequest) {
 
   if (sp.get("format") === "csv") {
     const pick = new Set((sp.get("domains") || "").split(",").map((d) => d.trim().toLowerCase()).filter(Boolean));
-    const out = pick.size > 0 ? rows.filter((a) => pick.has(a.domain)) : filtered;
+    const wanted = pick.size > 0 ? rows.filter((a) => pick.has(a.domain)) : filtered;
+    const paid = live && wanted.length > 0 ? await chargeExport(me.companyId, me.email, wanted.map((a) => ({ domain: a.domain, company: a.name, leads: [] })), { partial: sp.get("partial") === "1", confirmed: sp.get("confirmed") === "1", source: "My accounts" }) : null;
+    if (paid?.denied) return paid.denied;
+    const out = paid ? wanted.filter((_, i) => paid.keepAccount[i]) : wanted;
     const raws = new Map<string, Record<string, unknown>>();
     if (live && out.length > 0) {
       await connectDB();
@@ -97,7 +101,7 @@ export async function GET(req: NextRequest) {
       leads: a.leads, priority: a.priority ? "Yes" : "No", verified: a.verified ? "Yes" : "No", added_at: a.addedAt || "", engaged_at: a.engagedAt || "", client: a.clientName,
     })));
     return new NextResponse(csv, {
-      headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="my-accounts.csv"` },
+      headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="my-accounts.csv"`, "X-Export-Count": String(out.length), "X-Export-Total": String(wanted.length) },
     });
   }
 

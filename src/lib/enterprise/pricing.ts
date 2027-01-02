@@ -8,9 +8,9 @@ export const CREDIT_RATES = {
   verifiedEmail: 1,
   phone: 8,
   leadExport: 0,
-  accountExport: 0,
+  accountExport: 1,
   signalMonitorMonth: 5,
-  lookalikePerCompany: 0,
+  lookalikePerCompany: 0.005,
 } as const;
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -19,6 +19,8 @@ export const creditsLabel = (n: number) => `${n.toLocaleString("en-US", { maximu
 export const scoringCredits = (companies: number) => (companies > 0 ? round3(companies * CREDIT_RATES.fitScorePerCompany) : 0);
 export const SCORING_RATE_TEXT = "Free";
 export const lookalikeCredits = (companies: number) => (companies > 0 ? round3(companies * CREDIT_RATES.lookalikePerCompany) : 0);
+export const LOOKALIKE_RATE_TEXT = `${creditsLabel(CREDIT_RATES.lookalikePerCompany)} per look-alike company found`;
+export const EXPORT_RATE_TEXT = `${creditsLabel(CREDIT_RATES.accountExport)} per company`;
 export const companyCredits = (companies: number) => (companies > 0 ? round3(companies * CREDIT_RATES.findCompanies) : 0);
 export const MAX_FIND_COMPANIES = 10_000_000;
 export const peopleCredits = (companies: number) => (companies > 0 ? companies * CREDIT_RATES.peoplePerCompany : 0);
@@ -113,9 +115,9 @@ export const CREDIT_RULES_TEXT = [
   "Searching, previewing and building company lists is free, however many companies a list has.",
   `Finding people uses ${creditsLabel(CREDIT_RATES.peoplePerCompany)} per company where Harvin finds people, however many it finds there (up to ${FREE_LEADS_PER_COMPANY} per company on the Free plan and ${MAX_LEADS_PER_COMPANY} on paid plans). Nothing is charged for a company with no one found.`,
   "Company Fit scoring is free and runs on every list.",
-  "Look-alike lists (companies like one you pick) are free too, including the preview. They need a paid plan.",
+  `A look-alike list (companies like one you pick) uses ${creditsLabel(CREDIT_RATES.lookalikePerCompany)} per company found and needs a paid plan. Previewing look-alikes before you start the list is free.`,
   `Premium filters: annual revenue, website traffic, store count and funding stage use ${creditsLabel(CREDIT_RATES.deepField)} per company, charged only when a value is found. Category, business model, technologies, industry, employee size, headquarters and country are free.`,
   `A work email found uses ${creditsLabel(CREDIT_RATES.verifiedEmail)} and a phone number ${creditsLabel(CREDIT_RATES.phone)}, only when found. Invalid contacts are refunded automatically. Emails and phone numbers are locked on the Free plan; upgrade to Starter or above to reveal them.`,
-  `Exporting companies and people is free. Signal monitoring uses ${CREDIT_RATES.signalMonitorMonth} credits per account per month.`,
+  `Exporting a company Harvin found uses ${creditsLabel(CREDIT_RATES.accountExport)}, charged once; exporting it again is free, and so are companies you uploaded. Exporting people adds no credits. Signal monitoring uses ${CREDIT_RATES.signalMonitorMonth} credits per account per month.`,
   "Monthly plan credits roll over for one month, then expire. Annual plans receive all credits up front. Credit packs last 12 months.",
 ];

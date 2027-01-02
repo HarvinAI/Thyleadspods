@@ -867,7 +867,7 @@ async function accountsSheet(me: SdrIdentity, rows: AccountExportRow[], profileN
   return { head: [...headOf(acols), ...headOf(lcols)], body };
 }
 
-async function accountsExport(me: SdrIdentity, rows: Array<{ u: UniverseEntry; r: TalDoc }>, profileName: Map<string, string>, opts: { withLeads: boolean; partial: boolean; fileName: string }): Promise<NextResponse> {
+async function accountsExport(me: SdrIdentity, rows: Array<{ u: UniverseEntry; r: TalDoc }>, profileName: Map<string, string>, opts: { withLeads: boolean; partial: boolean; confirmed: boolean; fileName: string }): Promise<NextResponse> {
   if (rows.length === 0) return bad("There are no accounts to export.");
   const leadsBy = new Map<string, SdrLeadRow[]>();
   if (opts.withLeads) {
@@ -875,7 +875,7 @@ async function accountsExport(me: SdrIdentity, rows: Array<{ u: UniverseEntry; r
     for (const l of book.rows) { const k = keyOf(l.projectId, l.accountDomain); const list = leadsBy.get(k); if (list) list.push(l); else leadsBy.set(k, [l]); }
   }
   const groups = rows.map(({ u }) => ({ u, leads: opts.withLeads ? leadsBy.get(u.key) || [] : [] }));
-  const paid = await chargeExport(me.companyId, me.email, groups.map((g) => ({ domain: g.u.row.domain, company: g.u.row.name, leads: g.leads.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })) })), { partial: opts.partial, withLeads: opts.withLeads, source: "Discover" });
+  const paid = await chargeExport(me.companyId, me.email, groups.map((g) => ({ domain: g.u.row.domain, company: g.u.row.name, leads: g.leads.map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })) })), { partial: opts.partial, confirmed: opts.confirmed, withLeads: opts.withLeads, source: "Discover" });
   if (paid.denied) return paid.denied;
   const kept = rows.map((x, i) => ({ ...x, leads: groups[i].leads.filter((_, j) => paid.keepLead[i][j]) })).filter((_, i) => paid.keepAccount[i]);
   const sheet = await accountsSheet(me, kept, profileName, opts.withLeads);
@@ -1278,7 +1278,7 @@ async function handleGet(req: NextRequest) {
     });
     const formatCols = await formatColumnsFor(me);
     if (sp.get("format") === "csv") {
-      return accountsExport(me, filtered, profileName, { withLeads: sp.get("leads") === "1", partial: sp.get("partial") === "1", fileName: "accounts.csv" });
+      return accountsExport(me, filtered, profileName, { withLeads: sp.get("leads") === "1", partial: sp.get("partial") === "1", confirmed: sp.get("confirmed") === "1", fileName: "accounts.csv" });
     }
     if (sp.get("all") === "1") {
       return NextResponse.json({ items: unlocked(filtered, (x) => x.r.domain, 0, 5000).map(({ u, r }) => ({ ...rowOut(u, r, profileName), linkedin: u.extra.linkedin || "", category: u.category || "", hq: u.hq || "" })), total: filtered.length });
@@ -1784,7 +1784,7 @@ async function handlePost(req: NextRequest) {
     const include = (body.include || {}) as Record<string, boolean>;
     const withPeople = !!(include.stakeholders || include.emails || include.phones);
     const peopleOf = (r: { projectId: string; domain: string }) => (withPeople ? tal.leadsByKey.get(keyOf(r.projectId, r.domain)) || [] : []);
-    const paid = await chargeExport(me.companyId, me.email, rows.map((r) => ({ domain: r.domain, company: r.name, leads: peopleOf(r).map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })) })), { partial: body.partial === true, withLeads: withPeople, source: "Target List" });
+    const paid = await chargeExport(me.companyId, me.email, rows.map((r) => ({ domain: r.domain, company: r.name, leads: peopleOf(r).map((l) => ({ linkedin: l.linkedin, name: l.name, domain: l.accountDomain, company: l.accountName, email: l.email, phone: l.phone })) })), { partial: body.partial === true, confirmed: body.confirmed === true, withLeads: withPeople, source: "Target List" });
     if (paid.denied) return paid.denied;
     const leadsByKey = new Map(tal.leadsByKey);
     if (withPeople) rows.forEach((r, i) => leadsByKey.set(keyOf(r.projectId, r.domain), peopleOf(r).filter((_, j) => paid.keepLead[i][j])));
@@ -1830,7 +1830,7 @@ async function handlePost(req: NextRequest) {
     const profiles = await IcpProfile.find({ companyId: me.companyId }).select("id name").lean<Array<{ id: string; name: string }>>();
     const order = new Map(items.map((i, n) => [keyOf(i.projectId, i.domain), n]));
     rows.sort((a, b) => (order.get(a.u.key) ?? 0) - (order.get(b.u.key) ?? 0));
-    return accountsExport(me, rows, new Map(profiles.map((p) => [p.id, p.name])), { withLeads: body.withLeads === true, partial: body.partial === true, fileName: "accounts-selected.csv" });
+    return accountsExport(me, rows, new Map(profiles.map((p) => [p.id, p.name])), { withLeads: body.withLeads === true, partial: body.partial === true, confirmed: body.confirmed === true, fileName: "accounts-selected.csv" });
   }
 
   if (action === "logUpload") {

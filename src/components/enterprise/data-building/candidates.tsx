@@ -1,5 +1,6 @@
 "use client";
 
+import { EXPORT_RATE_TEXT } from "@/lib/enterprise/pricing";
 import SelectBox from "@/components/enterprise/select-box";
 import { GlideIndicator, GlideTabs } from "@/components/ui/motion";
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
@@ -191,14 +192,14 @@ function ExportAccountsModal({ total, selected, onExport, onClose }: { total: nu
   }
   return (
     <Modal title="Export accounts" onClose={onClose} width={520}
-      footer={<><span className="mr-auto text-[12.5px] font-semibold text-[#8B2E3A]">Up to {count.toLocaleString()} credit{count === 1 ? "" : "s"} + leads</span><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={() => void go()}>Export</PrimaryBtn></>}>
+      footer={<><span className="mr-auto text-[12.5px] font-semibold text-[#8B2E3A]">Up to {count.toLocaleString()} credit{count === 1 ? "" : "s"}</span><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={() => void go()}>Export</PrimaryBtn></>}>
       <div className="space-y-5">
         <div className="space-y-2.5">
           <p className="text-[14px] font-bold text-slate-900">Accounts</p>
           {radio("filtered", `All matching filters (${total.toLocaleString()})`)}
           {radio("selected", `Selected accounts (${selected.toLocaleString()})`, selected === 0)}
         </div>
-        <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-[12.5px] text-slate-500">1 credit per account · 1 credit per lead without an email or phone</p>
+        <p className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-[12.5px] text-slate-500">{`${EXPORT_RATE_TEXT} Harvin found, charged once. People use no credits. Companies you uploaded or exported before are free.`}</p>
       </div>
     </Modal>
   );
@@ -299,15 +300,15 @@ function Accounts({ ctx }: { ctx: Ctx }) {
     if (onlySelected && selected.length === 0) { ctx.say(false, "Select accounts to export."); return false; }
     const fileName = onlySelected ? "accounts-selected.csv" : "accounts.csv";
     if (onlySelected) {
-      return creditExport.run((partial) => fetch("/api/data-building", {
+      return creditExport.run((partial, confirmed) => fetch("/api/data-building", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actor: ctx.actor, action: "exportAccounts", items: selected.map(itemOf), withLeads, partial }),
+        body: JSON.stringify({ actor: ctx.actor, action: "exportAccounts", items: selected.map(itemOf), withLeads, partial, confirmed }),
       }), fileName);
     }
     const sp = new URLSearchParams({ actor: ctx.actor, format: "csv" });
     for (const [k, v] of Object.entries(query)) if (v !== "" && k !== "page" && k !== "per") sp.set(k, String(v));
     if (withLeads) sp.set("leads", "1");
-    return creditExport.run((partial) => { if (partial) sp.set("partial", "1"); return fetch(`/api/data-building?${sp.toString()}`, { cache: "no-store" }); }, fileName);
+    return creditExport.run((partial, confirmed) => { if (partial) sp.set("partial", "1"); if (confirmed) sp.set("confirmed", "1"); return fetch(`/api/data-building?${sp.toString()}`, { cache: "no-store" }); }, fileName);
   }
 
   async function regenerate() {
@@ -374,7 +375,7 @@ function Accounts({ ctx }: { ctx: Ctx }) {
           <div className="ml-auto flex items-center gap-1.5">
             <EnrichColumnsButton size="sm" align="right" added={[]} accounts={data?.total || 0} scope="every account matching your filters" onEnrich={enrichColumns} />
             <div className="relative">
-              <Btn onClick={() => setExportOpen(true)} icon={<Download size={14} />} size="sm" title="1 credit per account, charged once">Export</Btn>
+              <Btn onClick={() => setExportOpen(true)} icon={<Download size={14} />} size="sm" title={`${EXPORT_RATE_TEXT}, charged once`}>Export</Btn>
             </div>
           </div>
         </div>

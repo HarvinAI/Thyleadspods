@@ -1,5 +1,6 @@
 "use client";
 
+import { CREDIT_RATES, EXPORT_RATE_TEXT, creditsLabel } from "@/lib/enterprise/pricing";
 import SelectBox from "@/components/enterprise/select-box";
 import { SquashSwitch } from "@/components/ui/motion";
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
@@ -267,9 +268,9 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
   const creditExport = useCreditExport(ctx.actor, ctx.say);
   async function go() {
     setBusy(true);
-    const ok = await creditExport.run((partial) => fetch("/api/data-building", {
+    const ok = await creditExport.run((partial, confirmed) => fetch("/api/data-building", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ actor: ctx.actor, action: "export", scope, filters, include: { stakeholders: withPeople }, format, items: selected.map(itemOf), partial }),
+      body: JSON.stringify({ actor: ctx.actor, action: "export", scope, filters, include: { stakeholders: withPeople }, format, items: selected.map(itemOf), partial, confirmed }),
     }), format === "xlsx" ? "active-tal.xlsx" : "active-tal.csv");
     setBusy(false);
     if (ok) onClose();
@@ -284,7 +285,7 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
     <>
     {creditExport.modal}
     <Modal title="Export companies" onClose={onClose} width={760}
-      footer={<><span className="mr-auto text-[12.5px] font-semibold text-[#8B2E3A]">{withPeople ? "1 credit per account · 1 per lead without an email or phone" : `Up to ${cost.toLocaleString()} credit${cost === 1 ? "" : "s"} · 1 per account`}</span><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={go}>Export</PrimaryBtn></>}>
+      footer={<><span className="mr-auto text-[12.5px] font-semibold text-[#8B2E3A]">{`Up to ${creditsLabel(cost * CREDIT_RATES.accountExport)}`}</span><GhostBtn onClick={onClose}>Cancel</GhostBtn><PrimaryBtn busy={busy} onClick={go}>Export</PrimaryBtn></>}>
       <div className="grid grid-cols-1 @min-[600px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-6">
         <div className="space-y-5">
           <div className="space-y-2.5">
@@ -304,7 +305,7 @@ function ExportModal({ ctx, total, filtered, selected, filters, onClose }: { ctx
             <label className="flex items-center gap-2.5 text-[13.5px] text-slate-700 cursor-pointer">
               <Checkbox label="Include people" checked={withPeople} onChange={() => setWithPeople((v) => !v)} />Include people
             </label>
-            <p className="text-[12px] text-slate-500">Including people exports one row per person, with all person fields (name, title, email, phone, LinkedIn and profile details) alongside the account columns. Leads with a revealed email or phone, and leads exported before, are free.</p>
+            <p className="text-[12px] text-slate-500">Including people exports one row per person, with all person fields (name, title, email, phone, LinkedIn and profile details) alongside the account columns. People use no credits. Companies you uploaded or exported before are free.</p>
           </div>
           <div>
             <p className="text-[14px] font-bold text-slate-900 mb-2.5">Format</p>
@@ -401,7 +402,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
 
   const headerActions = (
     <>
-      <Btn onClick={() => setModal("export")} icon={<Download size={14} />} size="sm" title="1 credit per account · 1 credit per lead without an email or phone">Export</Btn>
+      <Btn onClick={() => setModal("export")} icon={<Download size={14} />} size="sm" title={`${EXPORT_RATE_TEXT}, charged once`}>Export</Btn>
       <Btn variant="primary" onClick={() => setModal("add")} icon={<Plus size={14} />} size="sm">Add companies</Btn>
       <KebabMenu width={230} trigger={<span className="grid place-items-center w-8 h-8 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"><MoreHorizontal size={16} /></span>} items={[
         { label: "Assign companies", icon: UserCog, hidden: !head, onClick: () => { if (selected.length === 0) { ctx.say(false, "Select accounts to assign."); return; } setTarget(selected); setModal("assign"); } },
@@ -485,7 +486,7 @@ export default function ActiveTal({ ctx }: { ctx: Ctx }) {
             <WatchlistButton actor={ctx.actor} rows={selected} onDone={(text) => { setChecked(new Map()); ctx.say(true, text); }} />
             <Btn onClick={() => { setTarget(selected); setModal("move"); }} icon={<Shuffle size={14} />} size="sm">Move to Target Profile</Btn>
             <Btn onClick={() => { setTarget(selected); setModal("replace"); }} icon={<Repeat size={14} />} size="sm">Replace</Btn>
-            <Btn onClick={() => setModal("export")} icon={<Download size={14} />} size="sm" title="1 credit per account · 1 credit per lead without an email or phone">Export</Btn>
+            <Btn onClick={() => setModal("export")} icon={<Download size={14} />} size="sm" title={`${EXPORT_RATE_TEXT}, charged once`}>Export</Btn>
             <Btn variant="danger" onClick={() => remove(selected)} icon={<UserMinus size={14} />} size="sm">Remove from Target List</Btn>
             <button type="button" onClick={() => setChecked(new Map())} className="ml-auto inline-flex items-center gap-1 text-[12.5px] font-semibold text-slate-500 hover:text-slate-800"><X size={14} />Clear selection</button>
           </div>

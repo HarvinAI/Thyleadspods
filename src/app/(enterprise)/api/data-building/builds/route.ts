@@ -30,7 +30,7 @@ import { FREE_LEADS_PER_COMPANY, FREE_PLAN, MAX_FIND_COMPANIES, MAX_LEADS_PER_CO
 import { photoOf, photosFor } from "@/lib/enterprise/photos";
 import { seniorityOf } from "@/lib/enterprise/inbound/fields";
 import { moreMatcher, moreOptions } from "@/lib/enterprise/lead-more-filters";
-import { chargeExport, chargeLeadExport, fromBuildLead } from "@/lib/enterprise/export-credits";
+import { chargeExport, chargeLeadExport, fromBuildLead, keepFoundByHarvin, rememberPicked } from "@/lib/enterprise/export-credits";
 import { nameParts } from "@/lib/enterprise/person-name";
 import { splitTitles, titleMatcher, titleSuggestions } from "@/lib/enterprise/title-suggest";
 import { ensurePoolProject, ensureSdrProject } from "@/lib/enterprise/enterprise";
@@ -466,7 +466,7 @@ export async function GET(req: NextRequest) {
       const pick = new Set((sp.get("domains") || "").split(",").map((d) => d.trim()).filter(Boolean));
       const chosen = pick.size ? allAccts.filter((a) => pick.has(a.domain)) : allAccts;
       if (chosen.length === 0) return bad("There are no accounts to export.");
-      const paid = await chargeExport(run.companyId, m.email, chosen.map((a) => ({ domain: a.domain, company: a.name, leads: [] })), { partial: sp.get("partial") === "1", source: `List: ${run.name}` });
+      const paid = await chargeExport(run.companyId, m.email, chosen.map((a) => ({ domain: a.domain, company: a.name, leads: [] })), { partial: sp.get("partial") === "1", confirmed: sp.get("confirmed") === "1", source: `List: ${run.name}` });
       if (paid.denied) return paid.denied;
       const exported = chosen.filter((_, i) => paid.keepAccount[i]);
       const custom: Col[] = (run.customFields || []).filter((f) => !ACCOUNT_FIELDS.some((x) => x.key === f.key)).map((f) => ({ key: `c:${f.key}`, label: f.label }));
@@ -892,6 +892,7 @@ async function handlePost(req: NextRequest) {
       fields: { accounts: ["company_name", "domain"], leads: [] }, customFields: [], leadCustomFields: [], profileFields: { leads: collect, accounts: [] }, uploads: {},
       stages: stagesFor("enrich").filter((s) => s.key === "find_leads" || s.key === "enrich_leads" || s.key === "prepare"), tasks: [], counts: { all: picked.size }, estimateMinutes: Math.max(2, Math.round(picked.size * 0.2)), status: "draft",
     });
+    await rememberPicked(m.companyId, [projectId, ...m.projectIds], Array.from(picked.keys()));
     const docs = Array.from(picked, ([domain, company]) => ({ runId, companyId: m.companyId, projectId, domain, name: company, source: "uploaded", input: { domain, company_name: company } }));
     for (let i = 0; i < docs.length; i += 500) await BuildAccount.insertMany(docs.slice(i, i + 500), { ordered: false });
     const r = await requestLeads(runId, Array.from(picked.keys()));
@@ -928,6 +929,7 @@ async function handlePost(req: NextRequest) {
     const labels = columns.map((k) => ENRICH_COLUMNS.find((c) => c.key === k)?.label || k);
     const name = `Enrich ${labels.join(", ")}`.slice(0, 120);
     const ids: string[] = [];
+    await rememberPicked(m.companyId, [...m.projectIds, ...byProject.keys()], Array.from(byProject.values()).flatMap((g) => Array.from(g.keys())));
     for (const [projectId, group] of byProject) {
       const runId = `bld_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       await BuildRun.create({
@@ -1026,6 +1028,7 @@ async function handlePost(req: NextRequest) {
   if (action === "delete") {
     if (run.status === "queued" || run.status === "running") return bad("Stop this list before deleting it.");
     if (!m.head && String((run as { actor?: string }).actor || "").toLowerCase() !== m.email.toLowerCase()) return bad("Only the person who created this list, or an admin, can delete it.", 403);
+    await keepFoundByHarvin(m.companyId, id);
     await Promise.all([BuildAccount.deleteMany({ runId: id }), BuildLead.deleteMany({ runId: id })]);
     await BuildRun.deleteOne({ id });
     await bumpResponses(m.companyId);

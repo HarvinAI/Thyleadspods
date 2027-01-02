@@ -214,7 +214,7 @@ export default function Integrations({ actor }: { actor: string }) {
   return (
     <div className="px-8 pt-6 pb-10 max-w-[1100px] space-y-5">
       <div className="flex items-center justify-between gap-4 flex-wrap"><h1 className="text-[22px] leading-tight font-semibold tracking-tight text-slate-900">Integrations</h1><HeadCorner /></div>
-      <p className="text-[14px] text-slate-600 max-w-[760px]">Connect HubSpot or Salesforce and keep both sides up to date. Changes sync about every 10 minutes, and syncing is free.</p>
+      <p className="text-[14px] text-slate-600 max-w-[760px]">Connect HubSpot or Salesforce and keep both sides up to date. Changes sync about every 10 minutes.</p>
       {note && <p role={note.ok ? "status" : "alert"} className={cx("flex items-start justify-between gap-3 rounded-lg px-4 py-2.5 text-[13.5px]", note.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-800")}>{note.text}<button type="button" aria-label="Dismiss" onClick={() => setNote(null)} className="shrink-0 mt-0.5"><X size={14} /></button></p>}
       {!status && !failed && <div className="py-16 grid place-items-center text-slate-400"><Loader2 size={20} className="animate-spin" aria-label="Loading" /></div>}
 

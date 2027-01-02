@@ -3,7 +3,9 @@ import { logAudit } from "@/lib/enterprise/audit-log";
 import { connectDB } from "@/lib/mongodb";
 import { LeadExportCharge } from "@/lib/models/reveal-credits";
 import { normDomain } from "@/lib/enterprise/build-fields";
-import { CREDIT_RATES } from "@/lib/enterprise/pricing";
+import { BuildAccount, BuildRun, HarvinFound } from "@/lib/models/build-run";
+import ProjectAccount from "@/lib/models/project-account";
+import { CREDIT_RATES, creditsLabel } from "@/lib/enterprise/pricing";
 import { contactKeyOf } from "@/lib/enterprise/reveal-rules";
 import { refundCredits, spendExactly, walletOf } from "@/lib/enterprise/reveal";
 
@@ -112,9 +114,63 @@ async function chargeLeadExportInner(companyId: string, actor: string, leads: Ex
 }
 
 export type ExportGroup = { domain?: string; company?: string; leads: ExportLead[] };
+export type ExportOpts = { partial?: boolean; confirmed?: boolean; withLeads?: boolean; source?: string };
 export type GroupCharge = { denied: NextResponse; keepAccount?: undefined; keepLead?: undefined } | { denied?: undefined; keepAccount: boolean[]; keepLead: boolean[][] };
 
 const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
+
+const companyProjects = async (companyId: string) => (await BuildRun.distinct("projectId", { companyId })).map(String);
+
+const cleanDomains = (domains: string[]) => Array.from(new Set(domains.map((d) => normDomain(d)).filter(Boolean)));
+
+export async function foundByHarvin(companyId: string, domains: string[]): Promise<Set<string>> {
+  const list = cleanDomains(domains);
+  const found = new Set<string>();
+  if (!companyId || list.length === 0) return found;
+  await connectDB();
+  const projectIds = await companyProjects(companyId);
+  for (let i = 0; i < list.length; i += 5000) {
+    const part = { $in: list.slice(i, i + 5000) };
+    const [built, kept] = await Promise.all([
+      BuildAccount.aggregate<{ _id: string; source: string }>([
+        { $match: { projectId: { $in: projectIds }, companyId, domain: part } },
+        { $project: { domain: 1, source: 1, createdAt: 1 } },
+        { $sort: { createdAt: 1, _id: 1 } },
+        { $group: { _id: "$domain", source: { $first: "$source" } } },
+      ]).allowDiskUse(true),
+      HarvinFound.find({ companyId, domain: part }).distinct("domain"),
+    ]);
+    for (const b of built) if (b.source === "discovered") found.add(b._id);
+    for (const d of kept) found.add(String(d));
+  }
+  return found;
+}
+
+async function rememberFound(companyId: string, domains: string[]) {
+  for (let i = 0; i < domains.length; i += 1000) {
+    await HarvinFound.bulkWrite(domains.slice(i, i + 1000).map((domain) => ({
+      updateOne: { filter: { _id: `${companyId}|${domain}` }, update: { $setOnInsert: { companyId, domain } }, upsert: true },
+    })), { ordered: false });
+  }
+}
+
+export async function keepFoundByHarvin(companyId: string, runId: string) {
+  const domains = (await BuildAccount.find({ runId, source: "discovered" }).select("domain").lean<Array<{ domain: string }>>()).map((a) => a.domain);
+  if (domains.length) await rememberFound(companyId, Array.from(await foundByHarvin(companyId, domains)));
+}
+
+export async function rememberPicked(companyId: string, projectIds: string[], domains: string[]) {
+  const list = cleanDomains(domains);
+  if (!companyId || list.length === 0) return;
+  await connectDB();
+  const projects = Array.from(new Set([...projectIds, ...(await companyProjects(companyId))]));
+  const [owned, built] = await Promise.all([
+    ProjectAccount.find({ projectId: { $in: projects }, domain: { $in: list } }).distinct("domain"),
+    BuildAccount.find({ projectId: { $in: projects }, domain: { $in: list } }).distinct("domain"),
+  ]);
+  const have = new Set([...owned, ...built].map(String));
+  await rememberFound(companyId, list.filter((d) => !have.has(d)));
+}
 
 export function accountExportKey(g: { domain?: string; company?: string }): string {
   const d = normDomain(clean(g.domain));
@@ -123,19 +179,21 @@ export function accountExportKey(g: { domain?: string; company?: string }): stri
   return c ? `acct:name:${c}` : "";
 }
 
-async function chargeExportInner(companyId: string, actor: string, groups: ExportGroup[], opts: { partial?: boolean; withLeads?: boolean } = {}): Promise<GroupCharge> {
+async function chargeExportInner(companyId: string, actor: string, groups: ExportGroup[], opts: ExportOpts = {}): Promise<GroupCharge> {
   const acctRate = CREDIT_RATES.accountExport;
   const leadRate = CREDIT_RATES.leadExport;
   const due: Array<{ key: string; rate: number }> = [];
   const seen = new Set<string>();
   const add = (key: string, rate: number) => { if (key && rate > 0 && !seen.has(key)) { seen.add(key); due.push({ key, rate }); } };
+  const found = acctRate > 0 ? await foundByHarvin(companyId, groups.map((g) => clean(g.domain))) : new Set<string>();
+  const acctKey = (g: ExportGroup) => (found.has(normDomain(clean(g.domain))) ? accountExportKey(g) : "");
   for (const g of groups) {
-    add(accountExportKey(g), acctRate);
+    add(acctKey(g), acctRate);
     for (const l of g.leads) if (!hasContactData(l)) add(exportLeadKey(l), leadRate);
   }
   const plan = (paid: Set<string>, already: Set<string>) => {
     const ok = (key: string) => !key || already.has(key) || paid.has(key);
-    const keepAccount = groups.map((g) => acctRate <= 0 || ok(accountExportKey(g)));
+    const keepAccount = groups.map((g) => acctRate <= 0 || ok(acctKey(g)));
     const keepLead = groups.map((g, i) => g.leads.map((l) => keepAccount[i] && (hasContactData(l) || leadRate <= 0 || ok(exportLeadKey(l)))));
     return { keepAccount, keepLead };
   };
@@ -176,6 +234,13 @@ async function chargeExportInner(companyId: string, actor: string, groups: Expor
   if (balance < need) {
     if (!opts.partial) return tooFew(balance);
     pay = affordable(balance);
+  } else if (!opts.partial && !opts.confirmed) {
+    return {
+      denied: NextResponse.json({
+        error: `Exporting ${fresh.length.toLocaleString()} compan${fresh.length === 1 ? "y" : "ies"} uses ${creditsLabel(need)}.`,
+        code: "confirm_export", need, balance: Math.floor(balance), exportable: groups.length, total: groups.length,
+      }, { status: 402 }),
+    };
   }
   const cost = pay.reduce((n, d) => n + d.rate, 0);
   if (cost > 0) {
@@ -210,7 +275,7 @@ export async function chargeLeadExport(companyId: string, actor: string, leads: 
   return r;
 }
 
-export async function chargeExport(companyId: string, actor: string, groups: ExportGroup[], opts: { partial?: boolean; withLeads?: boolean; source?: string } = {}): Promise<GroupCharge> {
+export async function chargeExport(companyId: string, actor: string, groups: ExportGroup[], opts: ExportOpts = {}): Promise<GroupCharge> {
   const r = await chargeExportInner(companyId, actor, groups, opts);
   if (!r.denied) {
     const accts = r.keepAccount.filter(Boolean).length;

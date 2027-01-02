@@ -181,6 +181,15 @@ function model(name: string, schema: Schema) {
 }
 
 export const BuildRun = model("BuildRun", BuildRunSchema);
+const HarvinFoundSchema = new Schema({
+  _id: { type: String, required: true },
+  companyId: { type: String, required: true },
+  domain: { type: String, required: true },
+}, { versionKey: false });
+HarvinFoundSchema.index({ companyId: 1, domain: 1 });
+
+export const HarvinFound = (mongoose.models.HarvinFound as mongoose.Model<mongoose.InferSchemaType<typeof HarvinFoundSchema>>)
+  || mongoose.model("HarvinFound", HarvinFoundSchema);
 export const BuildAccount = model("BuildAccount", BuildAccountSchema);
 export const BuildLead = model("BuildLead", BuildLeadSchema);
 export const BuildContext = model("BuildContext", BuildContextSchema);

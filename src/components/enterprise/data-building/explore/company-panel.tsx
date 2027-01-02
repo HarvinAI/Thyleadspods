@@ -7,6 +7,7 @@ import { PANE_HEIGHT } from "@/components/enterprise/data-building/dropdown";
 import CompanyAvatar from "@/components/company-avatar";
 import { Card, cx } from "@/components/enterprise/head/kit";
 import { LinkedInLink } from "@/components/enterprise/data-building/shared";
+import { CREDIT_RATES, creditsLabel } from "@/lib/enterprise/pricing";
 import { WatchAdd } from "@/components/enterprise/data-building/watchlist-button";
 import CompanyPeopleCard from "@/components/enterprise/data-building/explore/company-people-card";
 import CompanyTable, { ScoreSelect } from "@/components/enterprise/data-building/explore/company-table";
@@ -257,7 +258,7 @@ export default function CompanyPanel({ scored = false, actor, domain, fallbackNa
               {building ? <Loader2 size={13} className="animate-spin" /> : locked ? <Lock size={13} /> : <ListPlus size={14} />}{building ? "Starting your list" : "Build a look-alike list"}
             </button>
           ) : undefined}>
-          {onBuildLookalike && like && like.companies.length > 0 && <p className="-mt-1 mb-3 text-[12.5px] text-slate-500">{`Building a list is free.${filtered ? " Your filters apply to the list, not to this preview." : ""}`}</p>}
+          {onBuildLookalike && like && like.companies.length > 0 && <p className="-mt-1 mb-3 text-[12.5px] text-slate-500">{`A list uses ${creditsLabel(CREDIT_RATES.lookalikePerCompany)} per company found.${filtered ? " Your filters apply to the list, not to this preview." : ""}`}</p>}
           {!like || !likeScored ? <TableLoading rows={4} label={`Finding companies like ${name}`} />
             : like.error ? <p className="text-[13px] text-slate-500">Look-alikes for {name} aren&apos;t available right now. Try again later.</p>
             : like.companies.length === 0 ? <p className="text-[13px] text-slate-500">No look-alikes found yet.</p>

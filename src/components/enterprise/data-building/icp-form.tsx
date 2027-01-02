@@ -12,6 +12,7 @@ import { INDUSTRY_OPTIONS } from "@/lib/enterprise/industries";
 import { COUNTRIES } from "@/lib/enterprise/countries";
 import placeOptions from "@/lib/enterprise/place-options.json";
 import { KNOWN_TECHNOLOGIES } from "@/lib/techscan/tech-icons";
+import { CREDIT_RATES, creditsLabel } from "@/lib/enterprise/pricing";
 
 const STORE_STEPS = [1, 5, 10, 25, 50, 100, 250, 500, 1000, 5000];
 
@@ -582,7 +583,7 @@ function LookalikeCard({ actor, value, onPick, filter }: { actor: string; value:
             </div>
           )}
           <p className="text-[11.5px] text-slate-400 mt-2.5">
-            {[value.source && SOURCE_LABEL[value.source], "Free to find"].filter(Boolean).join(" · ")}
+            {[value.source && SOURCE_LABEL[value.source], `Preview is free · ${creditsLabel(CREDIT_RATES.lookalikePerCompany)} per company in the list`].filter(Boolean).join(" · ")}
           </p>
           {!lookalikeReady(value) && <p className="text-[12.5px] text-rose-600 mt-1.5">Harvin couldn&apos;t find companies like {who}. Edit what it sells below, pick another company, or choose industries instead.</p>}
         </div>
@@ -858,7 +859,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
         const pickLookalike = (h: LookalikePick | null) => { stash.current.lookalike = h; onChange(h ? { ...value, lookalike: h, industries: h.industry ? [h.industry] : [], customerProfile: h.profile || value.customerProfile } : { ...value, lookalike: null, industries: [], ...(fromLookalike ? { customerProfile: "" } : {}) }); };
         const modes = [
           { key: "industries" as const, icon: Layers, title: "By industry", sub: "Search one or more industries", price: "Free to find", hint: "Finding companies by industry uses no credits" },
-          { key: "lookalike" as const, icon: Building2, title: "Like a company", sub: "Find look-alikes of a company you know", price: "Free to find", hint: "Finding look-alike companies uses no credits" },
+          { key: "lookalike" as const, icon: Building2, title: "Like a company", sub: "Find look-alikes of a company you know", price: `${creditsLabel(CREDIT_RATES.lookalikePerCompany)} / company`, hint: `${creditsLabel(CREDIT_RATES.lookalikePerCompany)} per company found. The preview is free.` },
         ];
         const industryInput = (
           <TagInput value={value.industries} onChange={(v) => onChange({ ...value, industries: anyAware(value.industries, v) })}
@@ -969,7 +970,7 @@ export default function IcpForm({ value, onChange, errors, profiles, onPickProfi
                     <span>Company</span><span>Industry</span><span>HQ</span><span className="text-right">Employees</span>
                   </div>
                   <PreviewNote text="Pick a company on the left to see companies like it." />
-                  <p className="px-6 py-4 border-t border-slate-100 text-[12.5px] text-slate-500">Finding look-alikes and building the list is free.</p>
+                  <p className="px-6 py-4 border-t border-slate-100 text-[12.5px] text-slate-500">Previewing look-alikes is free. Credits are used only for companies in the list you start.</p>
                 </section>
                 : results ? results(() => onChange({ ...value, industries: [], locations: [], excludeLocations: [], staffLocations: [], excludeStaffLocations: [], sizeMin: null, sizeMax: null }))
                 : <FilterPreview actor={actor} value={value}

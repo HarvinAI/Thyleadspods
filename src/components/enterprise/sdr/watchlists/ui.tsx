@@ -47,12 +47,16 @@ export function ago(iso?: string | null): string {
   return `${mo} month${mo === 1 ? "" : "s"} ago`;
 }
 
-export function downloadCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
+export function csvText(headers: string[], rows: Array<Array<string | number>>): string {
   const esc = (v: string | number) => {
     const s = String(v ?? "");
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const csv = [headers, ...rows].map((r) => r.map(esc).join(",")).join("\n");
+  return [headers, ...rows].map((r) => r.map(esc).join(",")).join("\n");
+}
+
+export function downloadCsv(filename: string, headers: string[], rows: Array<Array<string | number>>) {
+  const csv = csvText(headers, rows);
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
