@@ -7,10 +7,9 @@ import { GET as dataGet, POST as dataPost } from "@/app/(enterprise)/api/data-bu
 import { GET as watchlistsGet } from "@/app/(enterprise)/api/sdr/watchlists/route";
 import { GET as signalsGet, POST as signalsPost } from "@/app/(enterprise)/api/enterprise/signals/route";
 import { costOf } from "@/lib/enterprise/reveal-rules";
-import { COMPANY_RATE_TEXT, CREDIT_RATES, CREDIT_RULES_TEXT, LOOKALIKE_RATE_TEXT, MAX_FIND_COMPANIES, companyCredits, lookalikeCredits } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, CREDIT_RULES_TEXT, MAX_FIND_COMPANIES } from "@/lib/enterprise/pricing";
 import { DISCOVER_BATCH } from "@/lib/enterprise/build-runner";
 import { POST as explorePost } from "@/app/(enterprise)/api/data-building/explore/route";
-import { hasUnlimitedLookalikes } from "@/lib/enterprise/unlimited-lookalike";
 import { callGet, callPost } from "@/lib/mcp/call";
 import { FILTERS, bandOf, icpFrom } from "@/lib/mcp/filters";
 import { balanceOf, cell, fail, failed, fmt, needsConfirm, recOf, reply, rowsOf, str, type Ctx } from "@/lib/mcp/reply";
@@ -101,7 +100,7 @@ export function registerHarvinTools(server: McpServer, ctx: Ctx) {
 
   server.registerTool("harvin_create_list", {
     title: "Build a big list",
-    description: `Has Harvin build a list in the background: companies like a seed company, or every company matching filters, with no limit on how many. By filters it uses ${COMPANY_RATE_TEXT} added; look-alikes use ${LOOKALIKE_RATE_TEXT}. For up to 1,000 companies from filters, harvin_search_companies plus harvin_save_companies does the same for free, so offer that first. It adds companies only; find people afterwards with harvin_find_people. First call returns the cost; call again with confirm: true.`,
+    description: `Has Harvin build a list in the background: companies like a seed company, or every company matching filters, with no limit on how many. Free, and it starts straight away. It adds companies only; find people afterwards with harvin_find_people.`,
     inputSchema: {
       name: z.string().max(120).optional().describe("List name"),
       lookalike_domain: z.string().max(200).optional().describe("Build from companies similar to this website"),
@@ -111,7 +110,6 @@ export function registerHarvinTools(server: McpServer, ctx: Ctx) {
       max_companies: z.number().int().min(1).max(MAX_FIND_COMPANIES).optional().describe("The most companies to add. Leave out to add every match"),
       target_sells_to: z.enum(["B2B", "B2C", "B2B2C", "both"]).optional().describe("Only needed if Harvin asks who your company sells to"),
       score_fit: z.boolean().optional().describe("Score each company against your Company Profile (free). Default true"),
-      confirm: z.boolean().optional(),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   }, async (a) => {
@@ -135,10 +133,6 @@ export function registerHarvinTools(server: McpServer, ctx: Ctx) {
     }
     const most = matches ? Math.min(a.max_companies || matches, matches) : a.max_companies || 0;
     if (!most) return fail("Ask the user how many companies to add, then pass max_companies.");
-    if (!a.confirm) {
-      const free = lookalike && (await hasUnlimitedLookalikes(ctx.me.companyId));
-      return needsConfirm(ctx, free ? 0 : lookalike ? lookalikeCredits(most) : companyCredits(most), `${matches ? `${fmt(matches)} companies match. ` : ""}This builds a list of up to ${fmt(most)} companies${lookalike ? ` similar to ${a.lookalike_domain}, using ${LOOKALIKE_RATE_TEXT}` : `, using ${COMPANY_RATE_TEXT} added`}.${a.score_fit === false ? "" : " Fit scoring is free and never leaves a company out."} People aren't included.`);
-    }
     const icp = { ...filters, name: a.name?.trim() || (lookalikeIcp ? `Companies like ${str(lookalikeIcp.name) || str(lookalikeIcp.domain)}`.slice(0, 120) : ""), titles: [], ...(lookalikeIcp ? { lookalike: lookalikeIcp } : {}) };
     const r = await post(BUILDS, { action: "create", journey: "generate", leadMode: "selected", maxCompanies: most, icp, fields: { accounts: [], leads: [] }, scoring: a.score_fit !== false, sellsTo: a.target_sells_to || "" });
     if (!r.ok) return failed(r, "Couldn't start the list.");
@@ -186,16 +180,13 @@ export function registerHarvinTools(server: McpServer, ctx: Ctx) {
 
   server.registerTool("harvin_find_more_companies", {
     title: "Find more companies for a list",
-    description: `Adds more matching companies to a list Harvin built with harvin_create_list. Same credit rules as building it; first call returns the cost, call again with confirm: true.`,
-    inputSchema: { list_id: z.string().min(3).max(80), max_companies: z.number().int().min(1).max(MAX_FIND_COMPANIES).optional().describe(`The most to add. Default ${fmt(DISCOVER_BATCH)}`), confirm: z.boolean().optional() },
+    description: `Adds more matching companies to a list Harvin built with harvin_create_list. Free, and it starts straight away.`,
+    inputSchema: { list_id: z.string().min(3).max(80), max_companies: z.number().int().min(1).max(MAX_FIND_COMPANIES).optional().describe(`The most to add. Default ${fmt(DISCOVER_BATCH)}`) },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
-  }, async ({ list_id, max_companies, confirm }) => {
+  }, async ({ list_id, max_companies }) => {
     const run = await get(BUILDS, { view: "run", id: list_id });
     if (!run.ok) return failed(run, "Couldn't find that list.");
-    const rd = recOf(run.data.run), more = max_companies || DISCOVER_BATCH;
-    const lookalike = !!recOf(rd.icp).lookalike;
-    const free = lookalike && (await hasUnlimitedLookalikes(ctx.me.companyId));
-    if (!confirm) return needsConfirm(ctx, free ? 0 : lookalike ? lookalikeCredits(more) : companyCredits(more), `This adds up to ${fmt(more)} more companies to “${str(rd.name)}”, using ${lookalike ? LOOKALIKE_RATE_TEXT : `${COMPANY_RATE_TEXT} added`}.`);
+    const more = max_companies || DISCOVER_BATCH;
     const r = await post(BUILDS, { action: "findMore", id: list_id, maxCompanies: more });
     if (!r.ok) return failed(r, "Couldn't start the search.");
     return reply({ ok: true, batch: r.data.batch, message: `Finding up to ${fmt(more)} more companies.` });

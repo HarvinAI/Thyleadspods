@@ -8,7 +8,7 @@ import { cx } from "@/components/enterprise/head/kit";
 import { HeadCorner } from "@/components/enterprise/head/head-corner";
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
 import { HARVIN_LOGO } from "@/lib/base-path";
-import { CREDIT_RATES, LOOKALIKE_RATE_TEXT, PEOPLE_RATE_TEXT, PLAN_TIERS, creditsLabel } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, PEOPLE_RATE_TEXT, PLAN_TIERS, creditsLabel } from "@/lib/enterprise/pricing";
 import { ACCOUNT_FIELDS, premiumPrice } from "@/lib/enterprise/build-fields";
 
 type Group = { key: string; credits: number; name?: string };
@@ -352,24 +352,23 @@ function About() {
     rate("Finding people", PEOPLE_RATE_TEXT, "Per company where Harvin finds people, however many it finds there. Nothing is charged when no one is found."),
     rate("Verified email", creditsLabel(CREDIT_RATES.verifiedEmail), "Per email found. Nothing is charged when no email is found. Locked on the Free plan."),
     rate("Phone number", creditsLabel(CREDIT_RATES.phone), "Per number found. Nothing is charged when no number is found. Locked on the Free plan."),
-    rate("Look-alike companies", LOOKALIKE_RATE_TEXT),
     rate("Premium filters", "See the table below", "Per company, charged only when a value is found."),
     rate("Signal monitoring", `${creditsLabel(CREDIT_RATES.signalMonitorMonth)} per company per month`),
   ];
   const premium = ACCOUNT_FIELDS.filter((f) => f.premium).map((f) => ({ label: f.label, cost: premiumPrice(f.key) })).filter((f) => f.cost > 0).sort((a, b) => a.label.localeCompare(b.label));
-  const free = ["Finding companies by industry", "Business model, category and technologies", "Creating Target Profiles", "Exporting companies and people", "Previewing look-alike companies", "Company Fit scoring on every list"];
+  const free = ["Building company lists of any size", "Business model, category and technologies", "Creating Target Profiles", "Exporting companies and people", "Look-alike companies", "Company Fit scoring on every list"];
   return (
     <div className="space-y-8">
       <div className="rounded-2xl bg-slate-100 px-8 py-14 text-center">
         <img src={HARVIN_LOGO} alt="Harvin" width={56} height={56} className="mx-auto w-14 h-14" />
         <h2 className="mt-6 text-[34px] leading-tight font-semibold tracking-tight text-slate-900">What are Harvin credits?</h2>
-        <p className="mt-3 max-w-[620px] mx-auto text-[15px] leading-relaxed text-slate-600">Credits pay for the work Harvin does for you: finding people and verified contacts, and scoring and researching companies. Finding companies and exporting your lists is free.</p>
+        <p className="mt-3 max-w-[620px] mx-auto text-[15px] leading-relaxed text-slate-600">Credits pay for the work Harvin does for you: finding people and verified contacts, and researching companies. Building company lists, fit scoring and exporting your lists is free.</p>
       </div>
       <div>
         <h3 className="text-center text-[24px] font-semibold tracking-tight text-slate-900">How it works</h3>
         <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-5">
-          {[["Find companies for free", "Search by industry for free. Finding people uses 1 credit per company, however many people Harvin finds there."],
-            ["Pay for what you use", "Credits are spent only when Harvin returns something: people at a company, a verified email, a phone number, a score or a premium filter value."],
+          {[["Find companies for free", "Build lists by industry or from a look-alike company for free. Finding people uses 1 credit per company, however many people Harvin finds there."],
+            ["Pay for what you use", "Credits are spent only when Harvin returns something: people at a company, a verified email, a phone number or a premium filter value."],
             ["Share credits with your team", "Your plan's credits are shared by your team. Admins can cap how many credits each person uses."]].map(([t, s]) => (
             <div key={t} className="rounded-xl border border-slate-200 bg-white px-6 py-6 text-center">
               <p className="text-[16px] font-semibold text-slate-900">{t}</p>

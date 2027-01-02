@@ -11,6 +11,7 @@ import { normalizeDomain } from "@/lib/accounts-domain";
 import { startFlow, jobStatus, jobResults, type LeadgenCompany, type LeadgenContact } from "@/lib/enterprise/leadgen";
 import { blitzFindLeads, blitzLeadsReady } from "@/lib/enterprise/blitz-leads";
 import { mergeAccounts, mergeLeads, leadKeyOf } from "@/lib/enterprise/build-import";
+import { isCrmList } from "@/lib/crm/context";
 import { ACCOUNT_FIELDS, defaultAccountKeys, ENRICH_COLUMN_KEYS, ENRICH_COLUMN_MAX_ACCOUNTS, LEAD_FIELDS, PREMIUM_KEYS, premiumPrice } from "@/lib/enterprise/build-fields";
 import { businessModels, buyerModelOf, fmtCompact, priorityFor, sellsToList, sellsToMismatch, sellsToSentence, splitLocations, staffMinPct, withoutAny, type BuyerModel } from "@/lib/enterprise/data-building-rules";
 import { cleanCompanyName, splitPersonName } from "@/lib/enterprise/normalize";
@@ -965,7 +966,7 @@ async function databaseBatch(run: Run, t: Task) {
 
 async function chargeLookalike(run: Run, n: number): Promise<number> {
   if (n <= 0) return 0;
-  if (await hasUnlimitedLookalikes(run.companyId)) return n;
+  if (!CREDIT_RATES.lookalikePerCompany || (await hasUnlimitedLookalikes(run.companyId))) return n;
   const billed = run.counts.lookalikeBilled || 0, creditsSoFar = run.counts.lookalikeCredits || 0;
   const want = lookalikeCredits(n);
   const got = want > 0 ? await spendUpTo(run.companyId, want, run.actor || "", { feature: "Lists", action: "Look-alike companies", description: run.name }) : 0;
@@ -1479,7 +1480,7 @@ async function analyse(run: Run) {
     })) as Parameters<typeof BuildAccount.bulkWrite>[0], { ordered: false });
     await mergeAccounts(run.projectId, Array.from(derived.entries()).map(([domain, company]) => ({ domain, company, fields: { company_name: company } })));
   }
-  if (leads.length) await mergeLeads(run.projectId, leads.map((l) => ({ fields: l.input })), leadExtraFields(run));
+  if (leads.length && !isCrmList(run.id)) await mergeLeads(run.projectId, leads.map((l) => ({ fields: l.input })), leadExtraFields(run));
   const allDomains = [...accts.map((a) => a.domain), ...derived.keys()];
   const task = (kind: Task["kind"], domains: string[]): Task => ({ id: uid(), kind, domains, jobId: "", status: "pending", attempts: 0, progress: "", error: "", startedAt: null, endedAt: null });
   for (const c of firstFast(allDomains)) run.tasks.push(task("score", c));
@@ -1564,7 +1565,7 @@ async function fill(run: Run) {
     ...found.filter((l) => !excludedDomains.has(l.accountDomain)).map((l) => ({ fields: { ...l.input, ...l.enriched } })),
     ...fixed.map((l) => ({ fields: { ...l.input, ...l.enriched } })),
   ];
-  if (leadRows.length) await mergeLeads(run.projectId, leadRows, leadExtraFields(run)).catch((e) => { if (!sheetFull(e)) throw e; run.counts.sheetFull = 1; });
+  if (leadRows.length && !isCrmList(run.id)) await mergeLeads(run.projectId, leadRows, leadExtraFields(run)).catch((e) => { if (!sheetFull(e)) throw e; run.counts.sheetFull = 1; });
   run.counts.fieldsFilled = fieldsFilled;
   return { accounts: enrichedAccts.length, fieldsFilled, leads: leadRows.length };
 }

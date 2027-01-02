@@ -7,7 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Building2, CalendarDays, CreditCard, Eye, Globe2, Target, FileText, LogOut, Mail, Megaphone, Phone,
-  PanelLeftClose, PanelLeftOpen, Radio, Settings, SquareTerminal, Trophy, Users, Inbox as InboxIcon, Workflow, Crown, ChevronRight, Coins, Activity as ActivityIcon, Loader2, KeyRound,
+  PanelLeftClose, PanelLeftOpen, Radio, Settings, SquareTerminal, Trophy, Users, Inbox as InboxIcon, Workflow, Crown, ChevronRight, Coins, Activity as ActivityIcon, Loader2, KeyRound, Plug,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCredits } from "@/components/enterprise/reveal-contact";
@@ -295,6 +295,7 @@ const ADMIN_LINKS: Array<{ href: string; label: string; icon: LucideIcon }> = [
   { href: "/billing", label: "Plan overview", icon: CreditCard },
   { href: dbHref("company"), label: "Company Profile", icon: Building2 },
   { href: "/data-requests", label: "System activity", icon: ActivityIcon },
+  { href: "/integrations", label: "Integrations", icon: Plug },
   { href: "/api-access", label: "API & MCP", icon: KeyRound },
 ];
 

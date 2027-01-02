@@ -12,7 +12,7 @@ import { ENRICH_MENU } from "@/lib/enterprise/build-fields";
 import { dbHref } from "@/lib/enterprise/db-nav";
 import { chargeExport, chargeLeadExport } from "@/lib/enterprise/export-credits";
 import { isFreePlan, requireFeature } from "@/lib/enterprise/free-plan";
-import { COMPANY_RATE_TEXT, CREDIT_RATES, FREE_LEADS_PER_COMPANY, MAX_LEADS_PER_COMPANY, PEOPLE_RATE_TEXT, peopleCredits } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, FREE_LEADS_PER_COMPANY, MAX_LEADS_PER_COMPANY, PEOPLE_RATE_TEXT, peopleCredits } from "@/lib/enterprise/pricing";
 import { costOf } from "@/lib/enterprise/reveal-rules";
 import { csvOf } from "@/lib/enterprise/sdr-book";
 import { callGet, callPatch, callPost, type Called } from "@/lib/mcp/call";
@@ -168,7 +168,7 @@ export function registerWorkflowTools(server: McpServer, ctx: Ctx) {
       stage: "companies", ready, ...(matches ? { matches_so_far: matches } : {}), filters_so_far: { ...filters, ...(a.similar_to ? { similar_to: a.similar_to } : {}) }, questions,
       ...(ready ? {
         next: a.similar_to
-          ? { tool: "harvin_preview_lookalikes", with: { domain: a.similar_to }, then: "Show the examples, then build the list with harvin_create_list and lookalike_domain. It shows the cost first." }
+          ? { tool: "harvin_preview_lookalikes", with: { domain: a.similar_to }, then: "Show the examples, then build the list with harvin_create_list and lookalike_domain. It's free." }
           : { tool: "harvin_search_companies", with: filters, then: "Show the companies, then ask what to do next from next_steps." },
       } : {}),
     }, ready ? "Everything needed to search is set." : how);
@@ -212,7 +212,7 @@ export function registerWorkflowTools(server: McpServer, ctx: Ctx) {
       next_steps: companies.length ? [
         ...(f.score_fit ? [] : [{ choice: "Score them against my Company Profile, best first (free)", tool: "harvin_search_companies", with: { score_fit: true } }]),
         { choice: total > 1000 ? "Save up to the first 1,000 to a list (free)" : "Save some or all of them to a list (free)", tool: "harvin_save_companies" },
-        ...(total > 1000 ? [{ choice: `Build a list with all ${fmt(total)} matches (${COMPANY_RATE_TEXT} added, cost shown first)`, tool: "harvin_create_list" }] : []),
+        ...(total > 1000 ? [{ choice: `Build a list with all ${fmt(total)} matches (free)`, tool: "harvin_create_list" }] : []),
         { choice: `Find people at them (${PEOPLE_RATE_TEXT} where people are found)`, tool: "harvin_guide", with: { stage: "people" } },
         { choice: "Add details such as website traffic, funding stage or revenue", tool: "harvin_add_details" },
         { choice: "Open one company: about, fit, people, signals, technologies (free)", tool: "harvin_company_details" },

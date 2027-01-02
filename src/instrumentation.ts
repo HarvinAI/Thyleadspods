@@ -65,6 +65,8 @@ export async function register() {
   startBillingSweep();
   const { startSignalMonitor } = await import("@/lib/enterprise/signal-reveal");
   startSignalMonitor();
+  const { startCrmSync } = await import("@/lib/crm/sync");
+  startCrmSync();
   const { startTelephonyWorker } = await import("@/lib/telephony/service");
   startTelephonyWorker();
 }

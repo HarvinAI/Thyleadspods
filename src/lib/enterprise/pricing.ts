@@ -1,5 +1,5 @@
 export const CREDIT_RATES = {
-  findCompanies: 0.2,
+  findCompanies: 0,
   peoplePerCompany: 1,
   targetProfile: 0,
   fitScorePerCompany: 0,
@@ -10,7 +10,7 @@ export const CREDIT_RATES = {
   leadExport: 0,
   accountExport: 0,
   signalMonitorMonth: 5,
-  lookalikePerCompany: 0.005,
+  lookalikePerCompany: 0,
 } as const;
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -19,9 +19,7 @@ export const creditsLabel = (n: number) => `${n.toLocaleString("en-US", { maximu
 export const scoringCredits = (companies: number) => (companies > 0 ? round3(companies * CREDIT_RATES.fitScorePerCompany) : 0);
 export const SCORING_RATE_TEXT = "Free";
 export const lookalikeCredits = (companies: number) => (companies > 0 ? round3(companies * CREDIT_RATES.lookalikePerCompany) : 0);
-export const LOOKALIKE_RATE_TEXT = `${creditsLabel(CREDIT_RATES.lookalikePerCompany)} per look-alike company found`;
 export const companyCredits = (companies: number) => (companies > 0 ? round3(companies * CREDIT_RATES.findCompanies) : 0);
-export const COMPANY_RATE_TEXT = `${creditsLabel(CREDIT_RATES.findCompanies)} per company`;
 export const MAX_FIND_COMPANIES = 10_000_000;
 export const peopleCredits = (companies: number) => (companies > 0 ? companies * CREDIT_RATES.peoplePerCompany : 0);
 export const PEOPLE_RATE_TEXT = `${creditsLabel(CREDIT_RATES.peoplePerCompany)} per company`;
@@ -112,10 +110,10 @@ export const FEATURE_LABEL: Record<Feature, string> = {
 };
 
 export const CREDIT_RULES_TEXT = [
-  `Searching, previewing and saving the companies you select to a list is free. Asking Harvin to build a list from a Target Profile uses ${creditsLabel(CREDIT_RATES.findCompanies)} per company added.`,
+  "Searching, previewing and building company lists is free, however many companies a list has.",
   `Finding people uses ${creditsLabel(CREDIT_RATES.peoplePerCompany)} per company where Harvin finds people, however many it finds there (up to ${FREE_LEADS_PER_COMPANY} per company on the Free plan and ${MAX_LEADS_PER_COMPANY} on paid plans). Nothing is charged for a company with no one found.`,
   "Company Fit scoring is free and runs on every list.",
-  `A look-alike list (companies like one you pick) uses ${creditsLabel(CREDIT_RATES.lookalikePerCompany)} per company found. Previewing look-alikes before you start the list is free.`,
+  "Look-alike lists (companies like one you pick) are free too, including the preview. They need a paid plan.",
   `Premium filters: annual revenue, website traffic, store count and funding stage use ${creditsLabel(CREDIT_RATES.deepField)} per company, charged only when a value is found. Category, business model, technologies, industry, employee size, headquarters and country are free.`,
   `A work email found uses ${creditsLabel(CREDIT_RATES.verifiedEmail)} and a phone number ${creditsLabel(CREDIT_RATES.phone)}, only when found. Invalid contacts are refunded automatically. Emails and phone numbers are locked on the Free plan; upgrade to Starter or above to reveal them.`,
   `Exporting companies and people is free. Signal monitoring uses ${CREDIT_RATES.signalMonitorMonth} credits per account per month.`,

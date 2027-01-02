@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Download, ListChecks, Loader2, Pencil, Play, Square, Star, Trash2 } from "lucide-react";
+import { Download, ListChecks, Loader2, Pencil, Play, Send, Square, Star, Trash2 } from "lucide-react";
 import { Modal } from "@/components/enterprise/sdr/accounts/ui";
 import { Btn } from "@/components/enterprise/data-building/shared";
 import { Dropdown } from "@/components/enterprise/data-building/dropdown";
@@ -10,6 +10,7 @@ import { useCreditExport } from "@/components/enterprise/data-building/export-ga
 import { stagesOf } from "@/components/enterprise/data-building/build-stages";
 import { live, type Run } from "@/components/enterprise/data-building/build-progress";
 import { forgetRun } from "@/components/enterprise/data-building/builds-list";
+import { SendToCrm } from "@/components/enterprise/crm/send-to-crm";
 import type { Ctx } from "@/components/enterprise/data-building/data-building";
 
 const isDraft = (status: string) => status === "draft" || status === "cancelled" || status === "error";
@@ -24,7 +25,7 @@ function progressOf(run: Run) {
 }
 
 export default function ListPicker({ ctx, runs, values, onChange }: { ctx: Ctx; runs: Run[] | null; values: string[]; onChange: (ids: string[]) => void }) {
-  const [ask, setAsk] = useState<"" | "delete" | "rename" | "export">("");
+  const [ask, setAsk] = useState<"" | "delete" | "rename" | "export" | "crm">("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState("");
   const creditExport = useCreditExport(ctx.actor, ctx.say);
@@ -72,6 +73,7 @@ export default function ListPicker({ ctx, runs, values, onChange }: { ctx: Ctx; 
             <Star size={14} className={cur.favorite ? "fill-[#C9A47E] text-[#C9A47E]" : ""} />
           </button>
           <button type="button" onClick={() => setAsk("export")} disabled={busy === "export"} title="Export list" aria-label="Export list" className={iconBtn}>{busy === "export" ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}</button>
+          {!cur.id.startsWith("crm_") && <button type="button" onClick={() => setAsk("crm")} disabled={working} title="Send to CRM" aria-label="Send to CRM" className={iconBtn}><Send size={14} /></button>}
           <button type="button" onClick={() => setAsk("delete")} disabled={working} title={working ? "Stop this list before deleting it" : "Delete list"} aria-label="Delete list" className={iconBtn}><Trash2 size={14} /></button>
         </div>
       )}
@@ -93,6 +95,7 @@ export default function ListPicker({ ctx, runs, values, onChange }: { ctx: Ctx; 
         </div>
       )}
       {creditExport.modal && createPortal(creditExport.modal, document.body)}
+      {cur && ask === "crm" && <SendToCrm actor={ctx.actor} listId={cur.id} listName={cur.name || "Untitled list"} onClose={() => setAsk("")} say={ctx.say} />}
       {cur && ask === "delete" && createPortal(
         <Modal title="Delete this list?" subtitle={cur.name} onClose={() => setAsk("")} width={480}
           footer={<><Btn onClick={() => setAsk("")}>Cancel</Btn><Btn variant="danger" onClick={() => void send("delete", "Couldn't delete this list. Try again.")} busy={busy === "delete"} icon={<Trash2 size={14} />}>Delete list</Btn></>}>

@@ -1,6 +1,6 @@
 import { countryCode } from "@/lib/enterprise/countries";
 import { ENRICH_MENU } from "@/lib/enterprise/build-fields";
-import { CREDIT_RATES, LOOKALIKE_RATE_TEXT, PEOPLE_RATE_TEXT, creditsLabel } from "@/lib/enterprise/pricing";
+import { CREDIT_RATES, PEOPLE_RATE_TEXT, creditsLabel } from "@/lib/enterprise/pricing";
 import { FIT_BANDS, SENIORITIES, SIZE_BANDS, searchIndustries, searchPlaces, searchTitles, type Filters, type OptionField } from "@/lib/mcp/filters";
 
 export type Choice = { label: string; set?: Record<string, unknown>; note?: string };
@@ -19,7 +19,7 @@ export function companyQuestions(a: GuideArgs, done: Set<string>, freePlan: bool
   if (!done.has("target") && !has(a.industries) && !a.similar_to && !a.name) {
     out.push({
       id: "target", question: "Which companies do you want?", choose: "many", optional: false,
-      about: `Pick one or more industries, or name one company and Harvin finds companies like it. Searching by industry is free. A look-alike list uses ${LOOKALIKE_RATE_TEXT}${freePlan ? " and needs a paid plan; the preview is free" : ""}.`,
+      about: `Pick one or more industries, or name one company and Harvin finds companies like it. Searching by industry is free. Look-alike lists are free too${freePlan ? ", but need a paid plan; the preview doesn't" : ""}.`,
       options: [...many("industries", searchIndustries(a.hint || "", 10)), { label: "Companies similar to one I name", note: "Ask for its name or website and pass it as similar_to" }],
       other: "Any industry: harvin_options field=industries with a search word. A single company by name: pass name",
     });

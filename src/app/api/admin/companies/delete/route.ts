@@ -1,3 +1,4 @@
+import { removeCompanyCrm } from "@/lib/crm/connect";
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import UserModel from "@/lib/models/user";
@@ -84,6 +85,7 @@ export async function POST(req: NextRequest) {
   const memberEmails = found.members.map((m) => (m.email || "").toLowerCase()).filter(Boolean);
   await UserModel.deleteMany({ companyId, accountType: "enterprise" });
   await Project.deleteMany({ companyId });
+  await removeCompanyCrm(companyId).catch((e) => console.error("[delete company crm]", e instanceof Error ? e.message : e));
   await EnterpriseCompany.deleteOne({ companyId });
 
   await ExecutionAudit.create({
